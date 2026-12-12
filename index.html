@@ -4501,12 +4501,13 @@ body.aahl-locked #aahlAuthGate{display:flex}
           state.catalog = (parsed.catalog && parsed.catalog.length) ? parsed.catalog : JSON.parse(JSON.stringify(DEFAULT_CATALOG));
           const existingCodes = new Set(state.catalog.map(t=>t.code));
           DEFAULT_CATALOG.forEach(dt=>{ if(!existingCodes.has(dt.code)) state.catalog.push(JSON.parse(JSON.stringify(dt))); });
+          let needSaveAfterLoad = false;
           if(state.settings.priceListVersion !== 'RETAIL_PLUS_L2L_2026'){
             const defPriceMap = {};
             DEFAULT_CATALOG.forEach(dt=>{ defPriceMap[dt.code] = dt.price; });
             state.catalog.forEach(t=>{ if(defPriceMap[t.code] !== undefined) t.price = defPriceMap[t.code]; });
             state.settings.priceListVersion = 'RETAIL_PLUS_L2L_2026';
-            saveState();
+            needSaveAfterLoad = true;
           }
           // Sync updated URINE structured options & PT formulas into saved catalog
           const defUrine = DEFAULT_CATALOG.find(x=>x.code==='URINE');
@@ -4527,6 +4528,7 @@ body.aahl-locked #aahlAuthGate{display:flex}
           state.reagents = parsed.reagents || [];
           state.auditLog = parsed.auditLog || [];
           loadedFromStorage = true;
+          if(needSaveAfterLoad) lsSet(STORAGE_KEY, JSON.stringify(state));
         }
       }catch(e){}
     }
@@ -4573,31 +4575,256 @@ body.aahl-locked #aahlAuthGate{display:flex}
     }
   }
 
-  function saveState(){
+  let mainCloudSyncTimer = null;
+  let mainCloudPullDone = false;
+
+  function saveState(skipCloudPush){
     lsSet(STORAGE_KEY, JSON.stringify(state));
     if(typeof updateL2LBadges === 'function') try{ updateL2LBadges(); }catch(e){}
     if(typeof rhScheduleAutoSync === 'function') try{ rhScheduleAutoSync(); }catch(e){}
+    if(!skipCloudPush && mainCloudPullDone){
+      scheduleMainCloudSync();
+    }
   }
 
-  /* ==================== FIREBASE ISOLATED CLOUD SYNC ==================== */
-  async function syncWithFirebase(){
+  function scheduleMainCloudSync(){
+    if(mainCloudSyncTimer) clearTimeout(mainCloudSyncTimer);
+    mainCloudSyncTimer = setTimeout(()=>{
+      syncWithFirebase(true, false);
+    }, 2500);
+  }
+
+  /* ==================== FIREBASE ISOLATED 2-WAY CLOUD SYNC & RECOVERY ==================== */
+  function getMainSnapshotUrl(){
+    const proj = (state.settings && state.settings.fbProject ? state.settings.fbProject : 'aahl-lab').trim() || 'aahl-lab';
+    const ns = (state.settings && state.settings.fbNamespace ? state.settings.fbNamespace : 'lis_labs/aahl-lab-v1').trim() || 'lis_labs/aahl-lab-v1';
+    return `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(proj)}/databases/(default)/documents/${ns}/meta/snapshot`;
+  }
+
+  function countRealVisits(arr){
+    return (Array.isArray(arr) ? arr : []).filter(v => v && !v.demo).length;
+  }
+
+  function visitFreshnessScore(v){
+    if(!v) return 0;
+    const resCnt = v.results ? Object.keys(v.results).filter(k => v.results[k] !== '' && v.results[k] != null).length : 0;
+    const mrCnt = v.microReports ? Object.keys(v.microReports).length : 0;
+    const stScore = v.status === 'approved' ? 300 : v.status === 'review' ? 200 : 100;
+    const ts = Date.parse(v.updatedAt || v.approvedAt || v.createdAt || '') || 0;
+    return stScore + resCnt * 10 + mrCnt * 25 + (ts / 1e13);
+  }
+
+  function mergeCloudSnapshotIntoState(cloudData){
+    if(!cloudData || typeof cloudData !== 'object') return { merged: false, restoredVisits: 0 };
+    const localReal = countRealVisits(state.visits);
+    const cloudReal = countRealVisits(cloudData.visits);
+
+    // Merge Patients (preserve all unique real patients from both local and cloud)
+    const pMap = new Map();
+    const localPatients = (localReal === 0 && cloudReal > 0)
+      ? (state.patients || []).filter(p => p && !/^AAHL-100[123]$/.test(p.id))
+      : (state.patients || []);
+    localPatients.forEach(p => { if(p && p.id) pMap.set(p.id, p); });
+    (cloudData.patients || []).forEach(p => {
+      if(p && p.id){
+        const ex = pMap.get(p.id);
+        if(!ex || (!ex.phone && p.phone) || (!ex.age && p.age)) pMap.set(p.id, Object.assign({}, ex || {}, p));
+      }
+    });
+
+    // Merge Visits (drop demo visits automatically whenever real visits exist in cloud or local)
+    const hasAnyReal = (localReal > 0 || cloudReal > 0);
+    const vMap = new Map();
+    (state.visits || []).forEach(v => {
+      if(!v || !v.id) return;
+      if(hasAnyReal && v.demo) return;
+      vMap.set(v.id, v);
+    });
+    let restoredVisits = 0;
+    (cloudData.visits || []).forEach(cv => {
+      if(!cv || !cv.id) return;
+      if(hasAnyReal && cv.demo) return;
+      const lv = vMap.get(cv.id);
+      if(!lv){
+        vMap.set(cv.id, cv);
+        restoredVisits++;
+      }else if(visitFreshnessScore(cv) > visitFreshnessScore(lv)){
+        vMap.set(cv.id, Object.assign({}, lv, cv));
+      }
+    });
+
+    const mergedVisits = Array.from(vMap.values()).sort((a, b) => (Date.parse(b.createdAt || '') || 0) - (Date.parse(a.createdAt || '') || 0));
+    state.patients = Array.from(pMap.values());
+    state.visits = mergedVisits;
+
+    // Merge Partners (preserve custom partners & prices without losing defaults)
+    if(Array.isArray(cloudData.partners) && cloudData.partners.length){
+      const partMap = new Map((state.partners || []).map(p => [p.id, p]));
+      cloudData.partners.forEach(cp => {
+        if(!cp || !cp.id) return;
+        const lp = partMap.get(cp.id);
+        if(!lp){
+          partMap.set(cp.id, cp);
+        }else{
+          lp.prices = Object.assign({}, cp.prices || {}, lp.prices || {});
+          lp.bundlePrices = Object.assign({}, cp.bundlePrices || {}, lp.bundlePrices || {});
+          if(cp.portalPin && !lp.portalPin) lp.portalPin = cp.portalPin;
+        }
+      });
+      state.partners = Array.from(partMap.values());
+    }
+
+    // Merge auxiliary modules if local is empty
+    ['expenses', 'homeVisits', 'outlabs', 'qcLogs', 'reagents'].forEach(k => {
+      if(Array.isArray(cloudData[k]) && cloudData[k].length && (!Array.isArray(state[k]) || state[k].length === 0)){
+        state[k] = cloudData[k];
+      }
+    });
+    if(cloudData.doctorRates && Object.keys(cloudData.doctorRates).length && (!state.doctorRates || !Object.keys(state.doctorRates).length)){
+      state.doctorRates = cloudData.doctorRates;
+    }
+    return { merged: true, restoredVisits };
+  }
+
+  // Fallback recovery: if Elrahma visits are missing locally, recover published Elrahma visits from lab_to_lab/elrahma
+  async function recoverElrahmaFromPortalIfMissing(){
+    try{
+      const hasRh = (state.visits || []).some(v => v && !v.demo && (v.partnerId === 'AL_RAHMA' || /الرحمة|rahma/i.test(v.partnerName || '')));
+      if(hasRh) return 0;
+      const proj = (state.settings && state.settings.fbProject ? state.settings.fbProject : 'aahl-lab').trim() || 'aahl-lab';
+      const ns = (state.settings && state.settings.fbNamespace ? state.settings.fbNamespace : 'lis_labs/aahl-lab-v1').trim() || 'lis_labs/aahl-lab-v1';
+      const rhUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(proj)}/databases/(default)/documents/${ns}/lab_to_lab/elrahma?t=${Date.now()}`;
+      const r = await fetch(rhUrl, { cache: 'no-store' });
+      if(!r.ok) return 0;
+      const doc = await r.json();
+      const raw = doc && doc.fields && doc.fields.dataJson && doc.fields.dataJson.stringValue;
+      if(!raw) return 0;
+      const parsed = JSON.parse(raw);
+      const pVisits = Array.isArray(parsed && parsed.visits) ? parsed.visits : [];
+      if(!pVisits.length) return 0;
+      const catByName = new Map((state.catalog || []).map(t => [String(t.name || '').toLowerCase(), t.code]));
+      const existingIds = new Set((state.visits || []).map(v => v.id));
+      let recovered = 0;
+      pVisits.forEach((pv, idx) => {
+        const vid = pv.id || ('RH-REC-' + (idx + 1));
+        if(existingIds.has(vid)) return;
+        const pid = pv.patientId || ('AAHL-RH-' + (idx + 1));
+        if(!state.patients.some(p => p.id === pid)){
+          state.patients.push({
+            id: pid,
+            name: pv.patientName || pv.name || 'مريض الرحمة',
+            age: pv.age || '',
+            ageUnit: pv.ageUnit || 'Years',
+            sex: pv.sex || 'Male',
+            phone: pv.phone || '',
+            createdAt: pv.createdAt || pv.date || new Date().toISOString()
+          });
+        }
+        const tests = [];
+        const results = {};
+        const microReports = {};
+        (pv.rows || []).forEach(row => {
+          const code = row.code || catByName.get(String(row.name || '').toLowerCase()) || String(row.name || 'TEST').replace(/[^A-Za-z0-9]/g,'').toUpperCase().slice(0,10);
+          if(code && !tests.includes(code)) tests.push(code);
+          if(code && row.result !== undefined) results[code] = row.result;
+          if(code && row.microReport) microReports[code] = row.microReport;
+        });
+        state.visits.unshift({
+          id: vid,
+          patientId: pid,
+          partnerId: 'AL_RAHMA',
+          partnerName: 'الرحمة',
+          createdAt: pv.createdAt || pv.date || new Date().toISOString(),
+          approvedAt: pv.approvedAt || pv.createdAt || new Date().toISOString(),
+          refDoc: pv.refDoc || 'الرحمة',
+          branch: 'Main Lab',
+          tests,
+          results,
+          microReports,
+          status: 'approved',
+          total: Number(pv.total || 0),
+          paid: Number(pv.paid || 0),
+          discount: 0,
+          customOverrides: {}
+        });
+        existingIds.add(vid);
+        recovered++;
+      });
+      if(recovered > 0){
+        // Drop demo visits once real Elrahma visits are recovered
+        state.visits = state.visits.filter(v => !v.demo);
+      }
+      return recovered;
+    }catch(_e){ return 0; }
+  }
+
+  async function pullFromFirebase(silent){
+    const btn = document.getElementById('cloudBtn');
+    const lbl = document.getElementById('cloudLabel');
+    if(btn) btn.classList.add('syncing');
+    if(lbl && !silent) lbl.textContent = 'Loading...';
+    let restored = 0;
+    let cloudReached = false;
+    try{
+      const res = await fetch(getMainSnapshotUrl() + '?t=' + Date.now(), { cache: 'no-store' });
+      if(res.ok){
+        cloudReached = true;
+        const doc = await res.json();
+        const raw = doc && doc.fields && doc.fields.dataJson && doc.fields.dataJson.stringValue;
+        if(raw){
+          const cloudData = JSON.parse(raw);
+          const m = mergeCloudSnapshotIntoState(cloudData);
+          restored += (m.restoredVisits || 0);
+        }
+      }
+    }catch(_e){}
+    // Also recover Elrahma visits from lab_to_lab/elrahma if still missing locally
+    const rhRec = await recoverElrahmaFromPortalIfMissing();
+    restored += rhRec;
+    mainCloudPullDone = true;
+    if(restored > 0){
+      lsSet(STORAGE_KEY, JSON.stringify(state));
+      if(typeof renderAll === 'function') renderAll();
+      if(typeof toast === 'function') toast(`☁️ تم استرجاع ${restored} حالة من السحابة بنجاح!`, 'ok');
+    }
+    if(btn){
+      btn.classList.remove('syncing');
+      if(cloudReached) btn.classList.remove('offline');
+    }
+    if(lbl) lbl.textContent = `Cloud: Synced (${countRealVisits(state.visits) || state.visits.length})`;
+    return { cloudReached, restored };
+  }
+
+  async function syncWithFirebase(silent, force){
     const btn = document.getElementById('cloudBtn');
     const lbl = document.getElementById('cloudLabel');
     const proj = (state.settings.fbProject||'').trim();
     const ns = (state.settings.fbNamespace||'lis_labs/aahl-lab-v1').trim();
-    if(!proj){ toast('Set Firebase Project ID in Settings first', 'err'); return; }
-    btn.classList.add('syncing');
-    lbl.textContent = 'Syncing...';
-    const docUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(proj)}/databases/(default)/documents/${ns}/meta/snapshot`;
+    if(!proj){ if(!silent) toast('Set Firebase Project ID in Settings first', 'err'); return; }
+    // On manual click, always pull & merge first so we never overwrite newer cloud data!
+    if(!silent){
+      await pullFromFirebase(true);
+    }
+    // EMPTY-OVERWRITE GUARD: never push 0 real visits over an existing cloud snapshot!
+    const realCnt = countRealVisits(state.visits);
+    if(!force && realCnt === 0){
+      if(btn) btn.classList.remove('syncing');
+      if(lbl) lbl.textContent = `Cloud: Ready (${state.visits.length})`;
+      if(!silent) toast('تم التحقق من السحابة — لا توجد حالات جديدة للرفع', '');
+      return;
+    }
+    if(btn) btn.classList.add('syncing');
+    if(lbl) lbl.textContent = 'Syncing...';
+    const docUrl = getMainSnapshotUrl();
     try{
       const payload = {
         fields: {
           updatedAt: { stringValue: new Date().toISOString() },
-          app: { stringValue: 'AAHL_LIS_v1_1' },
+          app: { stringValue: 'AAHL_LIS_v1_2' },
+          realVisitCount: { integerValue: String(realCnt) },
           dataJson: { stringValue: JSON.stringify({
             patients: state.patients,
             visits: state.visits,
-            catalog: state.catalog,
             partners: state.partners,
             expenses: state.expenses,
             doctorRates: state.doctorRates,
@@ -4611,14 +4838,13 @@ body.aahl-locked #aahlAuthGate{display:flex}
       };
       const res = await fetch(docUrl, { method:'PATCH', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload) });
       if(!res.ok) throw new Error('HTTP ' + res.status);
-      btn.classList.remove('syncing','offline');
-      lbl.textContent = `Cloud: Synced (${state.visits.length})`;
-      toast('Synced safely to isolated path: ' + ns, 'ok');
+      if(btn) btn.classList.remove('syncing','offline');
+      if(lbl) lbl.textContent = `Cloud: Synced (${realCnt})`;
+      if(!silent) toast(`✅ تمت المزامنة السحابية بنجاح (${realCnt} حالة محفوظة)`, 'ok');
     }catch(err){
-      btn.classList.remove('syncing');
-      btn.classList.add('offline');
-      lbl.textContent = `Local Mode (${state.visits.length})`;
-      toast('Saved locally (Cloud sync works on live site)', '');
+      if(btn){ btn.classList.remove('syncing'); btn.classList.add('offline'); }
+      if(lbl) lbl.textContent = `Local Mode (${state.visits.length})`;
+      if(!silent) toast('Saved locally (Cloud sync works on live site)', '');
     }
   }
 
@@ -7089,7 +7315,7 @@ body.aahl-locked #aahlAuthGate{display:flex}
     if(tab && tab.dataset.view) switchView(tab.dataset.view);
   });
   document.getElementById('quickNewVisitBtn').addEventListener('click', ()=>{ resetRegForm(); switchView('register'); });
-  document.getElementById('cloudBtn').addEventListener('click', syncWithFirebase);
+  document.getElementById('cloudBtn').addEventListener('click', ()=>syncWithFirebase(false, false));
 
   document.getElementById('visitSearch').addEventListener('input', e=>{ ui.visitSearch = e.target.value; renderVisits(); });
   document.getElementById('visitStatusPills').addEventListener('click', e=>{
@@ -8191,6 +8417,8 @@ body.aahl-locked #aahlAuthGate{display:flex}
   /* ==================== INIT ==================== */
   loadState();
   renderAll();
+  // Auto-pull & merge Main Lab + Elrahma cases from Firebase on startup (matches Blockchain auto-sync)
+  setTimeout(()=>{ pullFromFirebase(true); }, 350);
 
   /* ==================== LIS v3.0: THEME, LANG, BARCODE SCAN, AI, WHATSAPP, QR, TREND, EXPENSES, COMMISSIONS, HOME/OUTLAB, WESTGARD QC, INVENTORY, AUDIT & ROLES ==================== */
 
