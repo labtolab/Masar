@@ -7711,11 +7711,23 @@ body.aahl-locked #aahlAuthGate{display:flex}
   function parseShorthandToMap(text){
     const out = {};
     const ord = [];
-    const parsed = parseAnyCatalogText(text || '');
-    (parsed.tests || []).forEach(t => {
-      if(t && t.code && t.val !== undefined && t.val !== ''){
-        if(out[t.code] === undefined) ord.push(t.code);
-        out[t.code] = t.val;
+    const cleanTxt = String(text || '').replace(/```[a-z]*\s*/gi, '').replace(/```/g, '').trim();
+    const parsed = parseAnyCatalogText(cleanTxt);
+    const resObj = (parsed && parsed.results) ? parsed.results : {};
+    (parsed && parsed.tests ? parsed.tests : []).forEach(t => {
+      const code = (typeof t === 'string') ? t : (t && t.code);
+      const val = (typeof t === 'string') ? resObj[t] : (t && t.val);
+      if(code && val !== undefined && val !== null && String(val).trim() !== ''){
+        if(out[code] === undefined) ord.push(code);
+        out[code] = String(val).trim();
+      }
+    });
+    // Also merge any multi-word or line-based pairs recognized by extractOcrMap
+    const extra = extractOcrMap(cleanTxt);
+    (extra.order || []).forEach(code => {
+      if(out[code] === undefined && extra.found[code] !== undefined){
+        ord.push(code);
+        out[code] = String(extra.found[code]).trim();
       }
     });
     return { map: out, order: ord };
