@@ -2023,6 +2023,23 @@ body.aahl-locked #aahlAuthGate{display:flex}
 .a4-micro-body .comm{margin-top:10px;background:#F8FAFC;border-left:4px solid #2B6CB0;padding:8px 12px;font-size:11.5px;line-height:1.55;color:#2D3748}
 .a4-micro-body .comm b{display:block;color:#1E3A5F;margin-bottom:3px}
 
+
+/* === MULTI-PHOTO ANALYZER SCANNER GALLERY === */
+.scan-gallery{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 6px;align-items:center}
+.scan-g-item{position:relative;width:62px;height:62px;border-radius:8px;overflow:hidden;border:2px solid #cbd5e1;background:#0f172a;flex-shrink:0;box-shadow:0 2px 6px rgba(15,23,42,.12)}
+.scan-g-item.done{border-color:#10b981}
+.scan-g-item.warn{border-color:#f59e0b}
+.scan-g-item.busy{border-color:#3b82f6;animation:pulseBorder 1.1s infinite}
+@keyframes pulseBorder{0%,100%{border-color:#3b82f6}50%{border-color:#93c5fd}}
+.scan-g-item img{width:100%;height:100%;object-fit:cover;display:block}
+.scan-g-badge{position:absolute;left:2px;bottom:2px;background:rgba(15,23,42,.85);color:#fff;font-size:9.5px;font-weight:800;padding:1px 5px;border-radius:5px;line-height:1.2}
+.scan-g-item.done .scan-g-badge{background:rgba(5,150,105,.92)}
+.scan-g-item.warn .scan-g-badge{background:rgba(217,119,6,.92)}
+.scan-g-rm{position:absolute;top:2px;right:2px;width:18px;height:18px;border-radius:999px;border:none;background:rgba(15,23,42,.82);color:#fff;font-size:11px;font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;line-height:1}
+.scan-g-rm:hover{background:#dc2626}
+.scan-bar.drag-over{border-color:#0e9f8e!important;background:#ecfdf5!important}
+.scan-fix-pill{display:inline-block;margin-top:4px;background:#fffbeb;color:#92400e;border:1px solid #fcd34d;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700}
+
 </style>
 </head>
 <body class="aahl-locked">
@@ -2474,21 +2491,30 @@ body.aahl-locked #aahlAuthGate{display:flex}
               <div class="field"><label for="ftPhone">Phone (optional)</label><input type="text" id="ftPhone" placeholder="010..."></div>
             </div>
 
-            <div class="scan-bar">
+            <div class="scan-bar" id="scanDropZone">
               <div>
-                <div style="font-weight:800;font-size:13px;color:var(--navy)">📷 Scan CBC / Analyzer Photo</div>
-                <div style="font-size:11.5px;color:var(--muted)" id="scanEngineHint">Auto-extracts numbers from screen or printout</div>
+                <div style="font-weight:800;font-size:13px;color:var(--navy)">📷 Scan CBC / Analyzer Photos (Multi-Photo)</div>
+                <div style="font-size:11.5px;color:var(--muted)" id="scanEngineHint">Upload 1 or more screens/printouts — results merge automatically</div>
               </div>
               <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap">
                 <button type="button" class="btn-outline btn-sm" id="scanModeBadgeBtn" title="Configure Gemini AI Key in Settings">Local OCR</button>
-                <button type="button" class="btn-teal btn-sm" id="scanPhotoBtn">📷 Take / Upload Photo</button>
-                <input type="file" id="scanPhotoInput" accept="image/*" style="display:none">
+                <button type="button" class="btn-teal btn-sm" id="scanPhotoBtn">📷 رفع صورة / صور</button>
+                <button type="button" class="btn-soft btn-sm" id="scanAddMoreBtn" style="display:none">➕ إضافة صورة أخرى</button>
+                <input type="file" id="scanPhotoInput" accept="image/*" multiple style="display:none">
               </div>
             </div>
-            <div class="scan-preview-strip" id="scanPreviewStrip">
-              <img id="scanThumbImg" class="scan-thumb" alt="Uploaded analyzer photo">
-              <div class="scan-status" id="scanStatusText">Ready</div>
-              <button type="button" class="btn-outline btn-sm" id="scanRawToggleBtn" style="display:none">Raw Text</button><button type="button" class="btn-outline btn-sm" id="scanHidePreviewBtn">&times;</button>
+            <div class="scan-preview-strip" id="scanPreviewStrip" style="flex-direction:column;align-items:stretch;gap:6px">
+              <div style="display:flex;align-items:center;gap:8px;justify-content:space-between;flex-wrap:wrap">
+                <div style="display:flex;align-items:center;gap:8px;flex:1;min-width:180px">
+                  <img id="scanThumbImg" class="scan-thumb" alt="Uploaded analyzer photo" style="display:none">
+                  <div class="scan-status" id="scanStatusText" style="flex:1">Ready</div>
+                </div>
+                <div style="display:flex;gap:6px;align-items:center">
+                  <button type="button" class="btn-outline btn-sm" id="scanRawToggleBtn" style="display:none">Raw Text</button>
+                  <button type="button" class="btn-outline btn-sm" id="scanHidePreviewBtn" title="Clear photos">&times;</button>
+                </div>
+              </div>
+              <div class="scan-gallery" id="scanGallery"></div>
             </div>
             <textarea id="scanRawBox" rows="5" readonly style="display:none;margin-bottom:10px;font-size:11.5px;background:#f8fafc;color:#334155;font-family:monospace"></textarea>
 
@@ -3203,7 +3229,7 @@ body.aahl-locked #aahlAuthGate{display:flex}
             <div class="field"><label for="setFbProject">Firebase Project ID</label><input type="text" id="setFbProject"></div>
             <div class="field"><label for="setFbNamespace">Isolated LIS Path (separate from Micro Lab)</label><input type="text" id="setFbNamespace"></div>
             <div class="field" style="grid-column:1/-1">
-              <label for="setGeminiKey">Gemini AI API Key (Optional — Ultra-Accurate Analyzer Screen Photo Scan; stored locally only)</label>
+              <label for="setGeminiKey">Gemini AI API Key (Encrypted with Lab Password & Synced via Firebase 🔒)</label>
               <div style="display:flex;gap:8px">
                 <input type="password" id="setGeminiKey" placeholder="Paste free key from aistudio.google.com (leave blank to use free Local OCR)">
                 <button type="button" class="btn-outline btn-sm" id="toggleGeminiKeyBtn" style="white-space:nowrap">Show</button>
@@ -4528,6 +4554,7 @@ body.aahl-locked #aahlAuthGate{display:flex}
           state.reagents = parsed.reagents || [];
           state.auditLog = parsed.auditLog || [];
           loadedFromStorage = true;
+          if(!state.settings.geminiApiKey){ try{ const lk = localStorage.getItem('aahl_gemini_key_local'); if(lk) state.settings.geminiApiKey = lk; }catch(e){} }
           if(needSaveAfterLoad) lsSet(STORAGE_KEY, JSON.stringify(state));
         }
       }catch(e){}
@@ -5858,7 +5885,10 @@ body.aahl-locked #aahlAuthGate{display:flex}
     document.getElementById('setAddress').value = state.settings.address||'';
     document.getElementById('setFbProject').value = state.settings.fbProject||'';
     document.getElementById('setFbNamespace').value = state.settings.fbNamespace||'';
+    if(!state.settings.geminiApiKey){ try{ const lk = localStorage.getItem('aahl_gemini_key_local'); if(lk) state.settings.geminiApiKey = lk; }catch(e){} }
     document.getElementById('setGeminiKey').value = state.settings.geminiApiKey||'';
+    const _aiInpFill = document.getElementById('setGeminiKeyAi');
+    if(_aiInpFill) _aiInpFill.value = state.settings.geminiApiKey||'';
     const dChk = document.getElementById('setShowDelta');
     if(dChk) dChk.checked = state.settings.showDeltaOnReport !== false;
     renderBrandPreviews();
@@ -6670,11 +6700,25 @@ body.aahl-locked #aahlAuthGate{display:flex}
     fert: "FSH 13.60, LH 15.40, E2 88.0"
   };
 
+  function normalizeQualVal(v){
+    const s = String(v || '').trim();
+    const low = s.toLowerCase().replace(/\s+/g, ' ');
+    if(/^non[\s\-]?reactive$/.test(low)) return 'Non-Reactive';
+    if(/^reactive$/.test(low)) return 'Reactive';
+    if(/^not\s*detected$/.test(low) || /^undetected$/.test(low)) return 'Not Detected';
+    if(/^detected$/.test(low)) return 'Detected';
+    if(/^negative$/.test(low) || /^neg$/.test(low)) return 'Negative';
+    if(/^positive$/.test(low) || /^pos$/.test(low)) return 'Positive';
+    if(/^borderline$/.test(low) || /^equivocal$/.test(low)) return 'Borderline';
+    return s;
+  }
+
   function parseAnyCatalogText(rawText){
     const map = getCatalogMap();
     const parsed = {};
     const order = [];
-    const re = /([A-Za-z][A-Za-z0-9\-]{0,14})\s*[:=\s]+\s*(-?\d+(?:\.\d+)?)/g;
+    // Matches CODE followed by numeric value (incl. <10, >200, 1/160) OR qualitative value (Non-Reactive, Positive, Not Detected, etc.)
+    const re = /(?:^|[,;\n\r])\s*([A-Za-z][A-Za-z0-9\-]{1,15})\s*[:=\s]+\s*(Non[\s\-]?Reactive|Not\s+Detected|Undetected|Reactive|Detected|Negative|Positive|Borderline|Equivocal|(?:[<>]\s*)?-?\d+(?:\.\d+)?(?:\/\d+)?)/gi;
     let m;
     while((m = re.exec(rawText||'')) !== null){
       let key = m[1].toUpperCase().replace(/[^A-Z0-9\-]/g,'');
@@ -6682,6 +6726,18 @@ body.aahl-locked #aahlAuthGate{display:flex}
       else key = key.replace(/-/g,'');
       if(QP_ALIASES[key]) key = QP_ALIASES[key];
       if(map[key]){
+        parsed[key] = normalizeQualVal(m[2]);
+        if(!order.includes(key)) order.push(key);
+      }
+    }
+    // Also fallback to space-separated numeric pairs on the same line (e.g. "HB 12.7 RBC 4.27")
+    const reNum = /([A-Za-z][A-Za-z0-9\-]{1,14})\s*[:=\s]+\s*(-?\d+(?:\.\d+)?)/g;
+    while((m = reNum.exec(rawText||'')) !== null){
+      let key = m[1].toUpperCase().replace(/[^A-Z0-9\-]/g,'');
+      if(QP_ALIASES[key]) key = QP_ALIASES[key];
+      else key = key.replace(/-/g,'');
+      if(QP_ALIASES[key]) key = QP_ALIASES[key];
+      if(map[key] && parsed[key] === undefined){
         parsed[key] = m[2];
         if(!order.includes(key)) order.push(key);
       }
@@ -7077,7 +7133,110 @@ body.aahl-locked #aahlAuthGate{display:flex}
     toast(`Downloaded ${pages.length} HD PNG image(s)!`, 'ok');
   }
 
-  /* ==================== ANALYZER PHOTO SCANNER (GEMINI AI + LOCAL OCR) ==================== */
+  /* ==================== ANALYZER PHOTO SCANNER (MULTI-PHOTO + SMART OCR + GEMINI AI) ==================== */
+  const scanQueue = []; // [{ id, dataUrl, status: 'busy'|'done'|'warn', count, rawText, extractedMap }]
+
+  /* ==================== ENCRYPTED GEMINI KEY CLOUD VAULT (AES-GCM + PBKDF2) ==================== */
+  function getAiVaultUrl(){
+    const proj = (state.settings && state.settings.fbProject ? state.settings.fbProject : 'aahl-lab').trim() || 'aahl-lab';
+    const ns = (state.settings && state.settings.fbNamespace ? state.settings.fbNamespace : 'lis_labs/aahl-lab-v1').trim() || 'lis_labs/aahl-lab-v1';
+    return `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(proj)}/databases/(default)/documents/${ns}/meta/ai_vault`;
+  }
+  function getMasterLabPwd(){
+    try{ return (localStorage.getItem('aahl_lis_master_pwd_v1') || 'aahl2026').trim() || 'aahl2026'; }catch(e){ return 'aahl2026'; }
+  }
+  function bufToB64(buf){
+    const bytes = new Uint8Array(buf);
+    let bin = '';
+    for(let i=0; i<bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin);
+  }
+  function b64ToBuf(b64){
+    const bin = atob(b64);
+    const out = new Uint8Array(bin.length);
+    for(let i=0; i<bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  async function deriveVaultAesKey(pwd, saltBytes){
+    const subtle = (window.crypto && window.crypto.subtle) ? window.crypto.subtle : null;
+    if(!subtle) throw new Error('WebCrypto unavailable');
+    const enc = new TextEncoder();
+    const baseKey = await subtle.importKey('raw', enc.encode(pwd), { name: 'PBKDF2' }, false, ['deriveKey']);
+    return subtle.deriveKey(
+      { name: 'PBKDF2', salt: saltBytes, iterations: 100000, hash: 'SHA-256' },
+      baseKey,
+      { name: 'AES-GCM', length: 256 },
+      false,
+      ['encrypt', 'decrypt']
+    );
+  }
+  async function encryptGeminiKeyWithPwd(plainKey, pwd){
+    const salt = window.crypto.getRandomValues(new Uint8Array(16));
+    const iv = window.crypto.getRandomValues(new Uint8Array(12));
+    const aesKey = await deriveVaultAesKey(pwd, salt);
+    const ct = await window.crypto.subtle.encrypt({ name: 'AES-GCM', iv }, aesKey, new TextEncoder().encode(plainKey));
+    return 'v1:' + bufToB64(salt) + ':' + bufToB64(iv) + ':' + bufToB64(ct);
+  }
+  async function decryptGeminiKeyWithPwd(blob, pwd){
+    if(!blob || typeof blob !== 'string' || !blob.startsWith('v1:')) return null;
+    const parts = blob.split(':');
+    if(parts.length !== 4) return null;
+    try{
+      const salt = b64ToBuf(parts[1]);
+      const iv = b64ToBuf(parts[2]);
+      const ct = b64ToBuf(parts[3]);
+      const aesKey = await deriveVaultAesKey(pwd, salt);
+      const pt = await window.crypto.subtle.decrypt({ name: 'AES-GCM', iv }, aesKey, ct);
+      return new TextDecoder().decode(pt).trim();
+    }catch(_e){ return null; }
+  }
+  async function pushEncryptedGeminiKey(plainKey, customPwd){
+    try{
+      const k = String(plainKey || '').trim();
+      const pwd = (customPwd || getMasterLabPwd()).trim();
+      const encBlob = k ? await encryptGeminiKeyWithPwd(k, pwd) : '';
+      const res = await fetch(getAiVaultUrl(), {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fields: {
+            encryptedKey: { stringValue: encBlob },
+            updatedAt: { stringValue: new Date().toISOString() }
+          }
+        })
+      });
+      return res.ok;
+    }catch(_e){ return false; }
+  }
+  async function pullEncryptedGeminiKey(customPwd){
+    try{
+      const res = await fetch(getAiVaultUrl() + '?t=' + Date.now(), { cache: 'no-store' });
+      if(!res.ok) return false;
+      const doc = await res.json();
+      const blob = doc && doc.fields && doc.fields.encryptedKey && doc.fields.encryptedKey.stringValue;
+      if(!blob) return false;
+      const pwd = (customPwd || getMasterLabPwd()).trim();
+      const plain = await decryptGeminiKeyWithPwd(blob, pwd);
+      if(plain){
+        state.settings.geminiApiKey = plain;
+        try{ localStorage.setItem('aahl_gemini_key_local', plain); }catch(e){}
+        const s1 = document.getElementById('setGeminiKey');
+        const s2 = document.getElementById('setGeminiKeyAi');
+        if(s1) s1.value = plain;
+        if(s2) s2.value = plain;
+        lsSet(STORAGE_KEY, JSON.stringify(state));
+        if(typeof updateScanBadge === 'function') updateScanBadge();
+        return true;
+      }
+    }catch(_e){}
+    return false;
+  }
+  window.aahlPullEncryptedGeminiKey = pullEncryptedGeminiKey;
+  window.aahlReencryptGeminiKeyForNewPwd = async function(newPwd){
+    const cur = (state.settings && state.settings.geminiApiKey ? state.settings.geminiApiKey : '').trim();
+    if(cur) await pushEncryptedGeminiKey(cur, newPwd);
+  };
+
   function updateScanBadge(){
     const b = document.getElementById('scanModeBadgeBtn');
     const h = document.getElementById('scanEngineHint');
@@ -7087,14 +7246,41 @@ body.aahl-locked #aahlAuthGate{display:flex}
       b.style.borderColor = '#10b981';
       b.style.color = '#065f46';
       b.style.background = '#ecfdf5';
-      if(h) h.textContent = 'High-accuracy AI reading for glossy analyzer screens & printouts';
+      if(h) h.textContent = 'High-accuracy AI reading for multiple analyzer screens & printouts';
     }else{
       b.textContent = 'Local OCR (Set AI Key ⚙)';
       b.style.borderColor = '';
       b.style.color = '';
       b.style.background = '';
-      if(h) h.textContent = 'Free in-browser OCR active (add free Gemini key in Settings for screens)';
+      if(h) h.textContent = 'Smart Local OCR + CBC auto-check (upload 1 or more photos — merges automatically)';
     }
+  }
+
+  function renderScanGallery(){
+    const gal = document.getElementById('scanGallery');
+    const addBtn = document.getElementById('scanAddMoreBtn');
+    if(!gal) return;
+    if(addBtn) addBtn.style.display = scanQueue.length ? '' : 'none';
+    gal.innerHTML = scanQueue.map((item, idx) => {
+      const badge = item.status === 'busy' ? '⏳' : (item.count > 0 ? `✓ ${item.count}` : '⚠ 0');
+      return `<div class="scan-g-item ${item.status}" title="Photo #${idx+1}">
+        <img src="${item.dataUrl}" alt="Photo ${idx+1}">
+        <span class="scan-g-badge">${badge}</span>
+        <button type="button" class="scan-g-rm" data-scan-rm="${item.id}" title="Remove photo">&times;</button>
+      </div>`;
+    }).join('');
+    gal.querySelectorAll('[data-scan-rm]').forEach(btn => {
+      btn.addEventListener('click', ()=>{
+        const rid = btn.getAttribute('data-scan-rm');
+        const i = scanQueue.findIndex(x => x.id === rid);
+        if(i !== -1) scanQueue.splice(i, 1);
+        rebuildMergedScanOutput();
+        renderScanGallery();
+        if(!scanQueue.length){
+          document.getElementById('scanPreviewStrip').classList.remove('open');
+        }
+      });
+    });
   }
 
   function resizeImageToBase64(file, maxDim){
@@ -7113,7 +7299,7 @@ body.aahl-locked #aahlAuthGate{display:flex}
           const c = document.createElement('canvas');
           c.width = w; c.height = h;
           c.getContext('2d').drawImage(img, 0, 0, w, h);
-          const dataUrl = c.toDataURL('image/jpeg', 0.88);
+          const dataUrl = c.toDataURL('image/jpeg', 0.90);
           resolve({ dataUrl, base64: dataUrl.split(',')[1] });
         };
         img.src = reader.result;
@@ -7122,26 +7308,28 @@ body.aahl-locked #aahlAuthGate{display:flex}
     });
   }
 
-  async function scanWithGemini(base64Jpeg, apiKey){
+  async function scanWithGemini(base64List, apiKey){
     const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const catCodes = (state.catalog || []).map(t => t.code).join(', ');
     const prompt = [
-      'You are a clinical laboratory data extractor. Read this hematology/chemistry analyzer screen or lab printout.',
-      'Extract ONLY the test codes and numeric values in exact CODE VALUE format, comma-separated, with NO extra explanation.',
-      'Use these exact codes whenever present: HB (for HGB/Hemoglobin), RBC, HCT, MCV, MCH, MCHC, RDW (for RDW-CV), PLT, MPV, WBC, NEUT (for NEUT% / GRA%), LYMPH (for LYMPH% / LYM%), MONO (for MONO% / MON% / MID%), EOS (for EO% / EOS%), BASO (for BA% / BASO%), NRBC, ALT, AST, ALP, TBIL, DBIL, TP, ALB, UREA, CREAT, URIC, FBS, PPBS, HBA1C, CHOL, TG, HDL, TSH, FT3, FT4, FSH, LH, E2, CRP, ASOT, PT, PTCON, INR, PTT, FE, TIBC, FERR, NA, K, CA, MG.',
-      'For WBC differential, extract the PERCENTAGE (%) values (not absolute # counts).',
-      'Example output: HB 12.7, RBC 4.27, HCT 36.5, MCV 85.4, MCH 29.7, MCHC 34.7, RDW 13.1, PLT 164, MPV 12.5, WBC 2.80, NEUT 55.0, LYMPH 39.0, MONO 5.0, EOS 1.0, BASO 0.0'
+      'You are an expert clinical laboratory data extractor reading ANY lab analyzer screen or printed lab report (Hematology/CBC, Chemistry, Liver, Kidney, Lipid, Diabetes, Hormones, Thyroid, Fertility, Vitamins, Iron, Coagulation, Electrolytes, Cardiac, Tumor Markers, Autoimmune, Serology, Virology, PCR).',
+      'Extract ALL visible test results in exact CODE VALUE format, comma-separated, with NO extra explanation or markdown.',
+      'Supported catalog codes include: ' + catCodes,
+      'Common mappings: HGB/Hemoglobin->HB, SGPT->ALT, SGOT->AST, Creatinine->CREAT, Blood Urea->UREA, Fasting Glucose->FBS, Postprandial->PPBS, Random Glucose->RBS, Total Bilirubin->TBIL, Direct Bilirubin->DBIL, Total Cholesterol->CHOL, Triglycerides->TG, Free T3->FT3, Free T4->FT4, Vitamin D->VITD, Vitamin B12->B12, Beta hCG->BHCG, D-Dimer->DDIM, Ferritin->FERR, Serum Iron->FE, HBsAg->HBSAG, HCV Ab->HCV, HIV Ab->HIV, H. pylori Ag->HPYL_AG, VDRL->VDRL.',
+      'CRITICAL RULES:',
+      '1. For WBC differential, extract ONLY PERCENTAGE (%) values (NEUT, LYMPH, MONO, EOS, BASO), NOT absolute # counts.',
+      '2. For RDW, extract ONLY RDW-CV (%) — NEVER put RDW-SD (fL) into RDW.',
+      '3. For qualitative/serology/virology tests, output the exact status: Positive, Negative, Reactive, Non-Reactive, Detected, Not Detected, or Borderline (e.g., HBSAG Non-Reactive, HCV Negative, CRP 14.2).',
+      '4. Double-check CBC math: MCHC ≈ (HB/HCT)*100, MCH ≈ (HB/RBC)*10, MCV ≈ (HCT/RBC)*10.',
+      '5. If multiple photos are provided, merge ALL tests from ALL photos into one comma-separated line.',
+      'Example: ALT 28, AST 24, CREAT 0.92, UREA 30, TSH 2.15, FT4 1.24, VITD 24.5, HBSAG Non-Reactive, HCV Negative'
     ].join('\n');
+    const imgs = Array.isArray(base64List) ? base64List : [base64List];
+    const parts = [{ text: prompt }].concat(imgs.map(b64 => ({ inline_data: { mime_type: 'image/jpeg', data: b64 } })));
     const res = await fetch(url, {
       method: 'POST',
       headers: {'Content-Type':'application/json'},
-      body: JSON.stringify({
-        contents: [{
-          parts: [
-            { text: prompt },
-            { inline_data: { mime_type: 'image/jpeg', data: base64Jpeg } }
-          ]
-        }]
-      })
+      body: JSON.stringify({ contents: [{ parts }] })
     });
     if(!res.ok) throw new Error('Gemini API error ' + res.status);
     const data = await res.json();
@@ -7151,6 +7339,7 @@ body.aahl-locked #aahlAuthGate{display:flex}
     return txt;
   }
 
+  // Enhanced Preprocessing: 2200px upscale + Percentile Histogram Contrast Stretch + Dark-LCD Auto-Inversion + Unsharp Mask
   function preprocessForOcr(file){
     return new Promise((resolve, reject)=>{
       const reader = new FileReader();
@@ -7159,28 +7348,66 @@ body.aahl-locked #aahlAuthGate{display:flex}
         const img = new Image();
         img.onerror = reject;
         img.onload = ()=>{
-          const scale = Math.min(2.4, Math.max(1.4, 1800 / Math.max(img.width, img.height)));
+          const maxSide = Math.max(img.width, img.height);
+          const scale = Math.min(2.6, Math.max(1.3, 2100 / Math.max(1, maxSide)));
           const w = Math.round(img.width * scale);
           const h = Math.round(img.height * scale);
           const c = document.createElement('canvas');
           c.width = w; c.height = h;
           const ctx = c.getContext('2d');
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
           ctx.drawImage(img, 0, 0, w, h);
           const im = ctx.getImageData(0, 0, w, h);
           const d = im.data;
+          const nPix = w * h;
+          const gray = new Uint8Array(nPix);
+          const hist = new Uint32Array(256);
           let sum = 0;
-          for(let i=0; i<d.length; i+=4){
-            sum += 0.299*d[i] + 0.587*d[i+1] + 0.114*d[i+2];
+          for(let p=0, i=0; p<nPix; p++, i+=4){
+            const g = Math.round(0.299*d[i] + 0.587*d[i+1] + 0.114*d[i+2]);
+            gray[p] = g;
+            hist[g]++;
+            sum += g;
           }
-          const avg = sum / (d.length / 4);
-          const isDarkScreen = avg < 115;
-          for(let i=0; i<d.length; i+=4){
-            let g = 0.299*d[i] + 0.587*d[i+1] + 0.114*d[i+2];
-            if(isDarkScreen) g = 255 - g;
-            // Gentle contrast enhancement preserves thin digits like 8, 9, 3 on thermal paper
-            g = (g - 128) * 1.25 + 128;
-            g = Math.max(0, Math.min(255, g));
-            d[i] = d[i+1] = d[i+2] = g;
+          const avg = sum / Math.max(1, nPix);
+          const isDarkScreen = avg < 118;
+
+          // Compute 2nd and 98th percentile for robust glare/backlight normalization
+          const loCut = Math.floor(nPix * 0.02);
+          const hiCut = Math.floor(nPix * 0.98);
+          let acc = 0, pLo = 0, pHi = 255;
+          for(let b=0; b<256; b++){
+            acc += hist[b];
+            if(acc >= loCut){ pLo = b; break; }
+          }
+          acc = 0;
+          for(let b=0; b<256; b++){
+            acc += hist[b];
+            if(acc >= hiCut){ pHi = b; break; }
+          }
+          const span = Math.max(25, pHi - pLo);
+
+          // Normalize + auto-invert dark analyzer LCDs
+          const norm = new Uint8Array(nPix);
+          for(let p=0; p<nPix; p++){
+            let v = Math.round(((gray[p] - pLo) * 255) / span);
+            v = Math.max(0, Math.min(255, v));
+            if(isDarkScreen) v = 255 - v;
+            norm[p] = v;
+          }
+
+          // Mild 3x3 Unsharp Mask (sharpens thin digits 3, 8, 9 & decimal dots without breaking strokes)
+          for(let y=1; y<h-1; y++){
+            const row = y * w;
+            for(let x=1; x<w-1; x++){
+              const idxP = row + x;
+              const blur = (norm[idxP-w] + norm[idxP+w] + norm[idxP-1] + norm[idxP+1] + norm[idxP]*2) / 6;
+              let sharp = Math.round(norm[idxP] + (norm[idxP] - blur) * 0.65);
+              sharp = Math.max(0, Math.min(255, sharp));
+              const o = idxP * 4;
+              d[o] = d[o+1] = d[o+2] = sharp;
+            }
           }
           ctx.putImageData(im, 0, 0);
           resolve(c.toDataURL('image/png'));
@@ -7191,40 +7418,220 @@ body.aahl-locked #aahlAuthGate{display:flex}
     });
   }
 
+  const EXTRA_OCR_ALIASES = {
+    HGB:'HB', H6B:'HB', HG8:'HB', HEMOGLOBIN:'HB',
+    W8C:'WBC', WBG:'WBC',
+    R8C:'RBC', RBG:'RBC',
+    HGT:'HCT', PCV:'HCT',
+    MCH0:'MCHC', MCH6:'MCHC', MEHE:'MCHC',
+    RDWCV:'RDW',
+    NEU:'NEUT', NEUTRO:'NEUT', GRA:'NEUT', GRAN:'NEUT', SEG:'NEUT',
+    LYM:'LYMPH',
+    MON:'MONO', MID:'MONO',
+    EO:'EOS',
+    BA:'BASO', BAS:'BASO',
+    GOT:'AST', SGOT:'AST',
+    GPT:'ALT', SGPT:'ALT',
+    CREA:'CREAT', CR:'CREAT',
+    BUN:'UREA',
+    GLU:'FBS', FBG:'FBS',
+    TBILI:'TBIL', DBILI:'DBIL',
+    TCHOL:'CHOL', TRIG:'TG', UA:'URIC',
+    FERRITIN:'FERR', VITAMIN:'VITD'
+  };
+
   function resolveOcrAlias(rawToken, map){
-    let key = rawToken.toUpperCase().replace(/[%#\.]/g,'').replace(/[^A-Z0-9\-]/g,'');
-    if(!key) return null;
-    if(QP_ALIASES[key]) return QP_ALIASES[key];
+    let clean = String(rawToken || '').toUpperCase().trim();
+    // Explicitly skip RDW-SD (fL) so it never overwrites RDW-CV (%)
+    if(/^RDW[\s\-_]*SD$/.test(clean)) return null;
+    // Skip absolute differential counts (#)
+    if(/#$/.test(clean)) return null;
+    let key = clean.replace(/[%#\.]/g,'').replace(/[^A-Z0-9\-]/g,'');
+    if(!key || key.length < 2) return null;
     let noDash = key.replace(/-/g,'');
+    if(EXTRA_OCR_ALIASES[noDash]) return EXTRA_OCR_ALIASES[noDash];
+    if(QP_ALIASES[key]) return QP_ALIASES[key];
     if(QP_ALIASES[noDash]) return QP_ALIASES[noDash];
     if(map[noDash]) return noDash;
-    // Strip leading OCR pipe/I/l artifacts like INEUT -> NEUT, IMEHE -> MCHC
-    if(noDash.length >= 4 && /^[IL1]/.test(noDash)){
+    // Strip leading OCR pipe/I/l/1 noise like INEUT -> NEUT, IMCHC -> MCHC
+    if(noDash.length >= 5 && /^[I1]/.test(noDash)){
       const trimmed = noDash.slice(1);
+      if(EXTRA_OCR_ALIASES[trimmed]) return EXTRA_OCR_ALIASES[trimmed];
       if(QP_ALIASES[trimmed]) return QP_ALIASES[trimmed];
       if(map[trimmed]) return trimmed;
     }
     return null;
   }
 
-  function cleanOcrToShorthand(ocrText){
+  // Physiological Sanity & CBC Wintrobe Mathematical Cross-Check
+  function validateAndCorrectClinicalOcr(foundMap){
+    const fixes = [];
+    const num = k => {
+      if(foundMap[k] === undefined) return NaN;
+      const v = parseFloat(String(foundMap[k]).replace(',', '.'));
+      return Number.isFinite(v) ? v : NaN;
+    };
+
+    // 1. Missing-decimal recovery on common CBC indices (e.g. HB 114 -> 11.4, MCV 891 -> 89.1)
+    const decRules = [
+      { k:'HB',   min:3,   max:24,  div10:[35, 240] },
+      { k:'RBC',  min:1.0, max:9.5, div100:[150, 950], div10:[12, 95] },
+      { k:'HCT',  min:10,  max:70,  div10:[120, 700] },
+      { k:'MCV',  min:45,  max:135, div10:[450, 1350] },
+      { k:'MCH',  min:14,  max:45,  div10:[140, 450] },
+      { k:'MCHC', min:24,  max:41,  div10:[240, 410] },
+      { k:'MPV',  min:4,   max:18,  div10:[45, 180] }
+    ];
+    decRules.forEach(r => {
+      const v = num(r.k);
+      if(!Number.isFinite(v)) return;
+      if(r.div100 && v >= r.div100[0] && v <= r.div100[1]){
+        foundMap[r.k] = (v / 100).toFixed(2);
+        fixes.push(`${r.k}→${foundMap[r.k]}`);
+      }else if(r.div10 && v >= r.div10[0] && v <= r.div10[1]){
+        foundMap[r.k] = (v / 10).toFixed(1);
+        fixes.push(`${r.k}→${foundMap[r.k]}`);
+      }
+    });
+
+    // 2. Drop RDW-SD fL values (> 29) accidentally parsed into RDW (RDW-CV %)
+    const rdwVal = num('RDW');
+    if(Number.isFinite(rdwVal) && rdwVal > 29){
+      delete foundMap['RDW'];
+      fixes.push('تجاهل RDW-SD');
+    }
+
+    // 3. CBC Wintrobe Mathematical Cross-Check (HB, RBC, HCT -> MCV, MCH, MCHC)
+    const hb = num('HB'), rbc = num('RBC'), hct = num('HCT');
+    if(Number.isFinite(hb) && hb >= 3 && hb <= 24 && Number.isFinite(hct) && hct >= 10 && hct <= 70){
+      const expMchc = (hb / hct) * 100;
+      const curMchc = num('MCHC');
+      if(expMchc >= 25 && expMchc <= 40 && Number.isFinite(curMchc) && (curMchc < 24 || curMchc > 41 || Math.abs(curMchc - expMchc) > 2.8)){
+        foundMap['MCHC'] = expMchc.toFixed(1);
+        fixes.push(`MCHC→${foundMap['MCHC']}`);
+      }
+    }
+    if(Number.isFinite(hb) && hb >= 3 && hb <= 24 && Number.isFinite(rbc) && rbc >= 1 && rbc <= 9.5){
+      const expMch = (hb / rbc) * 10;
+      const curMch = num('MCH');
+      if(expMch >= 15 && expMch <= 45 && Number.isFinite(curMch) && (curMch < 14 || curMch > 46 || Math.abs(curMch - expMch) > 3.5)){
+        foundMap['MCH'] = expMch.toFixed(1);
+        fixes.push(`MCH→${foundMap['MCH']}`);
+      }
+    }
+    if(Number.isFinite(hct) && hct >= 10 && hct <= 70 && Number.isFinite(rbc) && rbc >= 1 && rbc <= 9.5){
+      const expMcv = (hct / rbc) * 10;
+      const curMcv = num('MCV');
+      if(expMcv >= 48 && expMcv <= 135 && Number.isFinite(curMcv) && (curMcv < 45 || curMcv > 138 || Math.abs(curMcv - expMcv) > 5.0)){
+        foundMap['MCV'] = expMcv.toFixed(1);
+        fixes.push(`MCV→${foundMap['MCV']}`);
+      }
+    }
+    return fixes;
+  }
+
+  // Multi-word clinical phrase aliases covering Chemistry, Hormones, Vitamins, Serology, Coagulation, Cardiac, Tumor Markers & Autoimmune
+  const MULTI_WORD_OCR_PHRASES = [
+    ['FASTING BLOOD SUGAR', 'FBS'], ['FASTING BLOOD GLUCOSE', 'FBS'], ['FASTING GLUCOSE', 'FBS'],
+    ['POST PRANDIAL', 'PPBS'], ['POSTPRANDIAL', 'PPBS'], ['2H POST PRANDIAL', 'PPBS'],
+    ['RANDOM BLOOD SUGAR', 'RBS'], ['RANDOM BLOOD GLUCOSE', 'RBS'], ['RANDOM GLUCOSE', 'RBS'],
+    ['GLYCATED HEMOGLOBIN', 'HBA1C'], ['GLYCOSYLATED HEMOGLOBIN', 'HBA1C'], ['HB A1C', 'HBA1C'],
+    ['SERUM CREATININE', 'CREAT'], ['S. CREATININE', 'CREAT'], ['S CREATININE', 'CREAT'],
+    ['BLOOD UREA NITROGEN', 'BUN'], ['BLOOD UREA', 'UREA'], ['SERUM UREA', 'UREA'],
+    ['URIC ACID', 'URIC'], ['SERUM URIC ACID', 'URIC'],
+    ['TOTAL BILIRUBIN', 'TBIL'], ['BILIRUBIN TOTAL', 'TBIL'], ['T. BILIRUBIN', 'TBIL'],
+    ['DIRECT BILIRUBIN', 'DBIL'], ['BILIRUBIN DIRECT', 'DBIL'], ['D. BILIRUBIN', 'DBIL'],
+    ['INDIRECT BILIRUBIN', 'IBIL'], ['BILIRUBIN INDIRECT', 'IBIL'],
+    ['ALKALINE PHOSPHATASE', 'ALP'], ['ALK PHOSPHATASE', 'ALP'],
+    ['GAMMA GT', 'GGT'], ['GAMMA GLUTAMYL', 'GGT'],
+    ['TOTAL PROTEIN', 'TP'], ['SERUM ALBUMIN', 'ALB'],
+    ['TOTAL CHOLESTEROL', 'CHOL'], ['HDL CHOLESTEROL', 'HDL'], ['LDL CHOLESTEROL', 'LDL'], ['VLDL CHOLESTEROL', 'VLDL'],
+    ['FREE T3', 'FT3'], ['FREE TRIIODOTHYRONINE', 'FT3'],
+    ['FREE T4', 'FT4'], ['FREE THYROXINE', 'FT4'],
+    ['TOTAL T3', 'T3'], ['TOTAL T4', 'T4'],
+    ['THYROID STIMULATING', 'TSH'],
+    ['VITAMIN D', 'VITD'], ['25-OH VITAMIN D', 'VITD'], ['25 OH VITAMIN D', 'VITD'], ['VIT D', 'VITD'],
+    ['VITAMIN B12', 'B12'], ['VIT B12', 'B12'], ['VITAMIN B 12', 'B12'],
+    ['FOLIC ACID', 'FOL'],
+    ['C-REACTIVE PROTEIN', 'CRP'], ['C REACTIVE PROTEIN', 'CRP'],
+    ['RHEUMATOID FACTOR', 'RF'], ['ANTI STREPTOLYSIN', 'ASOT'], ['ASO TITER', 'ASOT'],
+    ['SERUM IRON', 'FE'], ['TOTAL IRON BINDING', 'TIBC'], ['SERUM FERRITIN', 'FERR'],
+    ['BETA HCG', 'BHCG'], ['B-HCG', 'BHCG'], ['B HCG', 'BHCG'], ['PREGNANCY TEST', 'BHCG'],
+    ['FREE PSA', 'FPSA'], ['TOTAL PSA', 'PSA'], ['PSA TOTAL', 'PSA'],
+    ['CA 125', 'CA125'], ['CA 19-9', 'CA199'], ['CA 15-3', 'CA153'],
+    ['ALPHA FETOPROTEIN', 'AFP'], ['CARCINOEMBRYONIC', 'CEA'],
+    ['D-DIMER', 'DDIM'], ['D DIMER', 'DDIM'],
+    ['PROTHROMBIN TIME', 'PT'], ['PROTHROMBIN ACTIVITY', 'PTCON'], ['PROTHROMBIN CONC', 'PTCON'],
+    ['PARTIAL THROMBOPLASTIN', 'PTT'],
+    ['IONIZED CALCIUM', 'CAI'], ['TOTAL CALCIUM', 'CA'], ['SERUM CALCIUM', 'CA'],
+    ['SERUM SODIUM', 'NA'], ['SERUM POTASSIUM', 'K'], ['SERUM MAGNESIUM', 'MG'],
+    ['SERUM PHOSPHORUS', 'PHOS'], ['INORGANIC PHOSPHORUS', 'PHOS'], ['SERUM CHLORIDE', 'CL'],
+    ['FASTING INSULIN', 'INS'], ['SERUM INSULIN', 'INS'],
+    ['URINE MICROALBUMIN', 'MALB'], ['URINE CREATININE', 'UCREAT'],
+    ['PARATHYROID HORMONE', 'PTH'], ['ANTI TPO', 'ATPO'], ['ANTI CCP', 'ACCP'],
+    ['HBS AG', 'HBSAG'], ['HEPATITIS B SURFACE', 'HBSAG'],
+    ['HCV AB', 'HCV'], ['HCV ANTIBODY', 'HCV'], ['HEPATITIS C', 'HCV'],
+    ['HIV AB', 'HIV'], ['HIV ANTIBODY', 'HIV'], ['HIV 1/2', 'HIV'],
+    ['H. PYLORI AG', 'HPYL_AG'], ['H PYLORI AG', 'HPYL_AG'], ['H. PYLORI ANTIGEN', 'HPYL_AG'], ['HELICOBACTER PYLORI AG', 'HPYL_AG'],
+    ['H. PYLORI AB', 'HPYL_AB'], ['H PYLORI AB', 'HPYL_AB'],
+    ['SYPHILIS', 'VDRL'], ['RPR', 'RPR'], ['TPHA', 'TPHA'],
+    ['CK MB', 'CKMB'], ['CK-MB', 'CKMB'], ['TROPONIN I', 'TROP'], ['TROPONIN T', 'TROP']
+  ];
+
+  function extractOcrMap(ocrText){
     const map = getCatalogMap();
     const found = {};
     const order = [];
-    const lines = (ocrText||'').split(/\r?\n/);
+    const lines = String(ocrText || '').split(/\r?\n/);
 
-    // Tolerant multi-match: handles =~, |, *, L, H, [, ], etc. between parameter name and number
-    const tokenRe = /([A-Za-z][A-Za-z0-9\-\.%#]{1,12})(?:\s+CV|\s+SD)?\s*(?:[^A-Za-z0-9\n]{1,10}|(?:\s+[LHlh\*+\-!]\s+))\s*(\d+(?:[.,]\d+)?)/g;
+    // Value pattern: numeric (incl. <10, >200, 1/160) OR qualitative (Non-Reactive, Positive, Not Detected, etc.)
+    const valReSrc = '(Non[\\s\\-]?Reactive|Not\\s+Detected|Undetected|Reactive|Detected|Negative|Positive|Borderline|Equivocal|(?:[<>]\\s*)?\\d+(?:[.,]\\d+)?(?:\\/\\d+)?)';
+    const tokenRe = new RegExp('(?:^|[\\s|,;:\\[\\(])([A-Za-z][A-Za-z0-9\\-\\.%#]{1,13})(?:\\s+(CV|SD))?(?:\\s*\\([^)]{1,18}\\))?\\s*(?:[.:=~|><\\[\\]\\*!+\\-_\\s]{1,40}?|(?:\\s+[LHlh\\*+\\-!]\\s+))' + valReSrc, 'gi');
 
-    lines.forEach(rawLine=>{
-      const line = rawLine.replace(/(\d)\s*\.\s*(\d)/g, '$1.$2');
+    // Build dynamic phrase lookup combining curated multi-word aliases + all 290 catalog test names
+    const phraseList = MULTI_WORD_OCR_PHRASES.slice();
+    Object.keys(map).forEach(code => {
+      const nm = String((map[code] && map[code].name) || '').trim();
+      const baseNm = nm.replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+/g, ' ').trim().toUpperCase();
+      if(baseNm.length >= 4 && baseNm.includes(' ')){
+        phraseList.push([baseNm, code]);
+      }
+    });
+    // Sort longest phrase first so "FREE T4" matches before "T4" and "DIRECT BILIRUBIN" before "BILIRUBIN"
+    phraseList.sort((a, b) => b[0].length - a[0].length);
+
+    lines.forEach(rawLine => {
+      let line = rawLine
+        .replace(/(\d)\s*[.,]\s*(\d)/g, '$1.$2')
+        .replace(/(\d)[oO](\d)/g, '$10$2');
+      const upperLine = line.toUpperCase();
+
+      // Pass A: Multi-word clinical test names (Chemistry, Hormones, Vitamins, Serology, etc.)
+      for(let i=0; i<phraseList.length; i++){
+        const [phrase, code] = phraseList[i];
+        if(!map[code] || found[code] !== undefined) continue;
+        const idxPos = upperLine.indexOf(phrase);
+        if(idxPos !== -1){
+          const after = line.slice(idxPos + phrase.length);
+          const vm = after.match(new RegExp('^\\s*(?:\\([^)]{1,24}\\))?\\s*(?:[:=~|._\\-\\*!+\\s]{1,40})?' + valReSrc, 'i'));
+          if(vm && vm[1]){
+            const rawV = vm[1].replace(',', '.');
+            found[code] = normalizeQualVal(rawV);
+            order.push(code);
+            break; // one phrase match per line to avoid double-matching substrings
+          }
+        }
+      }
+
+      // Pass B: Single-word codes & abbreviations (CBC, Chemistry, Hormones, Electrolytes, Serology)
       let m;
       tokenRe.lastIndex = 0;
       while((m = tokenRe.exec(line)) !== null){
-        const rawKey = m[1].toUpperCase();
+        const rawKey = (m[1] + (m[2] ? '-' + m[2] : '')).toUpperCase();
         if(rawKey.endsWith('#')) continue;
+        if(/RDW[\-_]?SD/i.test(rawKey)) continue;
         const resolved = resolveOcrAlias(rawKey, map);
-        const val = m[2].replace(',','.');
+        const val = normalizeQualVal(m[3].replace(',', '.'));
         if(resolved && map[resolved]){
           if(found[resolved] === undefined){
             found[resolved] = val;
@@ -7234,69 +7641,177 @@ body.aahl-locked #aahlAuthGate{display:flex}
       }
     });
 
-    if(!order.length) return (ocrText||'').trim();
+    const fixes = validateAndCorrectClinicalOcr(found);
+    const cleanOrder = order.filter(k => found[k] !== undefined);
+    return { found, order: cleanOrder, fixes };
+  }
+
+  function cleanOcrToShorthand(ocrText){
+    const { found, order } = extractOcrMap(ocrText);
+    if(!order.length) return String(ocrText || '').trim();
     return order.map(k => `${k} ${found[k]}`).join(', ');
   }
 
-  async function scanLabPhoto(file){
-    if(!file) return;
-    const strip = document.getElementById('scanPreviewStrip');
-    const thumb = document.getElementById('scanThumbImg');
-    const st = document.getElementById('scanStatusText');
-    const rawBtn = document.getElementById('scanRawToggleBtn');
+  function parseShorthandToMap(text){
+    const out = {};
+    const ord = [];
+    const parsed = parseAnyCatalogText(text || '');
+    (parsed.tests || []).forEach(t => {
+      if(t && t.code && t.val !== undefined && t.val !== ''){
+        if(out[t.code] === undefined) ord.push(t.code);
+        out[t.code] = t.val;
+      }
+    });
+    return { map: out, order: ord };
+  }
+
+  function rebuildMergedScanOutput(){
+    const merged = {};
+    const order = [];
+    const allRaw = [];
+    const allFixes = [];
+    scanQueue.forEach((item, idx) => {
+      if(item.rawText) allRaw.push(`=== Photo #${idx+1} ===\n${item.rawText}`);
+      if(item.fixes && item.fixes.length) allFixes.push(...item.fixes);
+      const em = item.extractedMap || {};
+      (item.extractedOrder || Object.keys(em)).forEach(k => {
+        if(em[k] !== undefined && em[k] !== ''){
+          if(merged[k] === undefined) order.push(k);
+          merged[k] = em[k];
+        }
+      });
+    });
+    // Run cross-check on the combined set too (e.g. if HB is in photo 1 & MCHC in photo 2!)
+    const crossFixes = validateAndCorrectClinicalOcr(merged);
+    if(crossFixes.length) allFixes.push(...crossFixes);
+    const finalOrder = order.filter(k => merged[k] !== undefined);
+    const combinedText = finalOrder.map(k => `${k} ${merged[k]}`).join(', ');
+
+    const inp = document.getElementById('ftRawInput');
+    if(combinedText){
+      inp.value = combinedText;
+      updateFastTextPreview();
+    }
     const rawBox = document.getElementById('scanRawBox');
+    const rawBtn = document.getElementById('scanRawToggleBtn');
+    if(rawBox) rawBox.value = allRaw.join('\n\n');
+    if(rawBtn) rawBtn.style.display = allRaw.length ? '' : 'none';
+    return { count: finalOrder.length, fixes: Array.from(new Set(allFixes)) };
+  }
+
+  async function scanLabPhotos(fileList){
+    const files = Array.from(fileList || []).filter(f => f && /^image\//i.test(f.type || 'image/jpeg'));
+    if(!files.length) return;
+    const strip = document.getElementById('scanPreviewStrip');
+    const st = document.getElementById('scanStatusText');
     strip.classList.add('open');
-    rawBox.style.display = 'none';
-    rawBtn.style.display = 'none';
-    st.textContent = 'Preparing & enhancing image contrast...';
+
+    const apiKey = (state.settings.geminiApiKey||'').trim();
+    const newItems = [];
+
+    for(let i=0; i<files.length; i++){
+      const f = files[i];
+      const { dataUrl, base64 } = await resizeImageToBase64(f, 1800);
+      const item = {
+        id: 'ph_' + Date.now() + '_' + Math.random().toString(36).slice(2,6),
+        file: f,
+        dataUrl,
+        base64,
+        status: 'busy',
+        count: 0,
+        rawText: '',
+        extractedMap: {},
+        extractedOrder: [],
+        fixes: []
+      };
+      scanQueue.push(item);
+      newItems.push(item);
+    }
+    renderScanGallery();
 
     try{
-      const {dataUrl, base64} = await resizeImageToBase64(file, 1600);
-      thumb.src = dataUrl;
-      const apiKey = (state.settings.geminiApiKey||'').trim();
-
       if(apiKey){
-        st.textContent = '✨ Reading ALL values with Gemini AI Vision...';
-        const extracted = await scanWithGemini(base64, apiKey);
+        st.textContent = `✨ جاري قراءة ${newItems.length} صورة بالذكاء الاصطناعي (Gemini AI Vision)...`;
+        const extracted = await scanWithGemini(newItems.map(x => x.base64), apiKey);
         if(!extracted) throw new Error('No values returned');
-        document.getElementById('ftRawInput').value = extracted;
-        updateFastTextPreview();
-        const cnt = parseAnyCatalogText(extracted).tests.length;
-        st.textContent = `✓ Gemini AI extracted ${cnt} parameter(s) — review on the right!`;
-        toast(`Extracted ${cnt} parameters from photo!`, 'ok');
+        const pm = parseShorthandToMap(extracted);
+        const fixes = validateAndCorrectClinicalOcr(pm.map);
+        const last = newItems[newItems.length - 1];
+        last.extractedMap = pm.map;
+        last.extractedOrder = pm.order;
+        last.rawText = extracted;
+        last.fixes = fixes;
+        newItems.forEach(it => {
+          it.status = pm.order.length ? 'done' : 'warn';
+          it.count = pm.order.length;
+        });
+        renderScanGallery();
+        const res = rebuildMergedScanOutput();
+        st.innerHTML = `✓ تم استخراج <b>${res.count}</b> تحليل من ${scanQueue.length} صورة عبر Gemini AI` +
+          (res.fixes.length ? ` <span class="scan-fix-pill">تصحيح تلقائي: ${esc(res.fixes.join(' · '))}</span>` : '');
+        toast(`تم استخراج ${res.count} تحليل بنجاح!`, 'ok');
       }else{
         if(!window.Tesseract){
           st.textContent = 'Local OCR library still loading — retry in 2 seconds or set Gemini AI Key in Settings.';
           toast('OCR engine still loading, please retry', 'err');
+          newItems.forEach(it => { it.status = 'warn'; });
+          renderScanGallery();
           return;
         }
-        st.textContent = '🔍 Enhancing screen/paper & running Local OCR (0%)...';
-        const ocrImg = await preprocessForOcr(file);
-        const res = await window.Tesseract.recognize(ocrImg, 'eng', {
-          tessedit_pageseg_mode: '6',
-          logger: info => {
-            if(info && info.status==='recognizing text'){
-              st.textContent = `🔍 Running Local Browser OCR (${Math.round((info.progress||0)*100)}%)...`;
+        for(let idxP=0; idxP<newItems.length; idxP++){
+          const item = newItems[idxP];
+          const label = `صورة ${idxP+1}/${newItems.length}`;
+          st.textContent = `🔍 تحسين التباين وقراءة ${label} (0%)...`;
+          const ocrImg = await preprocessForOcr(item.file);
+          const res1 = await window.Tesseract.recognize(ocrImg, 'eng', {
+            tessedit_pageseg_mode: '6',
+            logger: info => {
+              if(info && info.status==='recognizing text'){
+                st.textContent = `🔍 جاري قراءة ${label} (${Math.round((info.progress||0)*100)}%)...`;
+              }
+            }
+          });
+          let bestRaw = (res1 && res1.data && res1.data.text) ? res1.data.text : '';
+          let bestParsed = extractOcrMap(bestRaw);
+
+          // Dual-pass fallback: if fewer than 3 clinical parameters found, retry PSM 4 (columnar lab table)
+          if(bestParsed.order.length < 3){
+            st.textContent = `🔍 إعادة المسح بوضع الجداول لـ ${label}...`;
+            const res2 = await window.Tesseract.recognize(ocrImg, 'eng', { tessedit_pageseg_mode: '4' });
+            const raw2 = (res2 && res2.data && res2.data.text) ? res2.data.text : '';
+            const p2 = extractOcrMap(raw2);
+            if(p2.order.length > bestParsed.order.length){
+              bestRaw = raw2;
+              bestParsed = p2;
             }
           }
-        });
-        const rawOcr = (res && res.data && res.data.text) ? res.data.text : '';
-        rawBox.value = rawOcr;
-        if(rawOcr.trim()) rawBtn.style.display = '';
-        const cleaned = cleanOcrToShorthand(rawOcr);
-        document.getElementById('ftRawInput').value = cleaned;
-        updateFastTextPreview();
-        const cnt = parseAnyCatalogText(cleaned).tests.length;
-        st.textContent = cnt > 0
-          ? `✓ Local OCR extracted ${cnt} parameter(s) — verify numbers or click "Raw Text"`
-          : '⚠ Few values recognized — click "Raw Text" or add free Gemini AI Key in Settings.';
-        toast(cnt>0 ? `OCR detected ${cnt} parameters!` : 'OCR finished — check Raw Text', cnt>0 ? 'ok' : '');
+
+          item.rawText = bestRaw;
+          item.extractedMap = bestParsed.found;
+          item.extractedOrder = bestParsed.order;
+          item.fixes = bestParsed.fixes;
+          item.count = bestParsed.order.length;
+          item.status = item.count > 0 ? 'done' : 'warn';
+          renderScanGallery();
+          rebuildMergedScanOutput();
+        }
+        const total = rebuildMergedScanOutput();
+        st.innerHTML = total.count > 0
+          ? `✓ تم استخراج <b>${total.count}</b> تحليل من ${scanQueue.length} صورة — راجع الأرقام قبل الحفظ` +
+            (total.fixes.length ? `<br><span class="scan-fix-pill">⚡ تصحيح حسابي تلقائي: ${esc(total.fixes.join(' · '))}</span>` : '')
+          : '⚠ لم يتم التعرف على أرقام كافية — اضغط Raw Text أو أضف مفتاح Gemini AI المجاني من الإعدادات.';
+        toast(total.count > 0 ? `تم استخراج ${total.count} تحليل من ${scanQueue.length} صورة!` : 'اكتمل المسح — راجع النص الخام', total.count > 0 ? 'ok' : '');
       }
     }catch(err){
+      newItems.forEach(it => { if(it.status==='busy') it.status='warn'; });
+      renderScanGallery();
       st.textContent = '⚠ Scan error: ' + (err && err.message ? err.message : 'Could not read image');
-      toast('Could not scan image — check key or lighting', 'err');
+      toast('تعذر قراءة الصورة — تأكد من وضوح الإضاءة أو مفتاح AI', 'err');
     }
   }
+
+  // Backward-compatible wrapper
+  async function scanLabPhoto(file){ return scanLabPhotos(file ? [file] : []); }
 
   /* ==================== EVENTS ==================== */
   document.getElementById('sbToggleBtn').addEventListener('click', ()=>{
@@ -8126,7 +8641,13 @@ body.aahl-locked #aahlAuthGate{display:flex}
     state.settings.address = document.getElementById('setAddress').value.trim();
     state.settings.fbProject = document.getElementById('setFbProject').value.trim();
     state.settings.fbNamespace = document.getElementById('setFbNamespace').value.trim() || 'lis_labs/aahl-lab-v1';
-    state.settings.geminiApiKey = document.getElementById('setGeminiKey').value.trim();
+    const _gk = document.getElementById('setGeminiKey').value.trim();
+    state.settings.geminiApiKey = _gk;
+    const _aiInp = document.getElementById('setGeminiKeyAi');
+    if(_aiInp) _aiInp.value = _gk;
+    try{ if(_gk) localStorage.setItem('aahl_gemini_key_local', _gk); else localStorage.removeItem('aahl_gemini_key_local'); }catch(e){}
+    if(typeof updateScanBadge === 'function') updateScanBadge();
+    pushEncryptedGeminiKey(_gk);
     const dChk = document.getElementById('setShowDelta');
     state.settings.showDeltaOnReport = dChk ? dChk.checked : true;
     saveState();
@@ -8393,16 +8914,36 @@ body.aahl-locked #aahlAuthGate{display:flex}
     inp.value = '';
     inp.click();
   });
+  document.getElementById('scanAddMoreBtn').addEventListener('click', ()=>{
+    const inp = document.getElementById('scanPhotoInput');
+    inp.value = '';
+    inp.click();
+  });
   document.getElementById('scanPhotoInput').addEventListener('change', e=>{
-    if(e.target.files && e.target.files[0]) scanLabPhoto(e.target.files[0]);
+    if(e.target.files && e.target.files.length) scanLabPhotos(e.target.files);
   });
   document.getElementById('scanRawToggleBtn').addEventListener('click', ()=>{
     const b = document.getElementById('scanRawBox');
     b.style.display = b.style.display==='none' ? 'block' : 'none';
   });
   document.getElementById('scanHidePreviewBtn').addEventListener('click', ()=>{
+    scanQueue.length = 0;
+    renderScanGallery();
+    document.getElementById('scanRawBox').value = '';
+    document.getElementById('scanRawBox').style.display = 'none';
     document.getElementById('scanPreviewStrip').classList.remove('open');
   });
+  // Drag & Drop multiple analyzer photos directly onto the scan bar
+  const dropZone = document.getElementById('scanDropZone');
+  if(dropZone){
+    ['dragenter','dragover'].forEach(ev => dropZone.addEventListener(ev, e=>{ e.preventDefault(); dropZone.classList.add('drag-over'); }));
+    ['dragleave','drop'].forEach(ev => dropZone.addEventListener(ev, e=>{ e.preventDefault(); dropZone.classList.remove('drag-over'); }));
+    dropZone.addEventListener('drop', e=>{
+      if(e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length){
+        scanLabPhotos(e.dataTransfer.files);
+      }
+    });
+  }
   document.getElementById('scanModeBadgeBtn').addEventListener('click', ()=>{
     switchView('settings');
     setTimeout(()=>document.getElementById('setGeminiKey').focus(), 120);
@@ -8832,6 +9373,8 @@ body.aahl-locked #aahlAuthGate{display:flex}
     if(!tb) return;
     const keyInp = document.getElementById('setGeminiKey');
     if(keyInp) keyInp.value = state.settings.geminiApiKey || '';
+    const keyInpAi = document.getElementById('setGeminiKeyAi');
+    if(keyInpAi) keyInpAi.value = state.settings.geminiApiKey || '';
     const logs = state.auditLog || [];
     tb.innerHTML = logs.length ? logs.slice(0,80).map(a=>`<tr>
       <td style="white-space:nowrap">${fmtDate(a.ts)}</td>
@@ -9133,8 +9676,20 @@ body.aahl-locked #aahlAuthGate{display:flex}
   });
 
   document.getElementById('saveGeminiKeyBtn')?.addEventListener('click', ()=>{
-    state.settings.geminiApiKey = (document.getElementById('setGeminiKey')?.value||'').trim();
-    saveState(); logAudit('Settings Updated', 'Saved Gemini API Key'); toast('Gemini API Key saved');
+    const aiInp = document.getElementById('setGeminiKeyAi');
+    const setInp = document.getElementById('setGeminiKey');
+    const k = ((aiInp && aiInp.value) || (setInp && setInp.value) || '').trim();
+    state.settings.geminiApiKey = k;
+    if(aiInp) aiInp.value = k;
+    if(setInp) setInp.value = k;
+    try{ if(k) localStorage.setItem('aahl_gemini_key_local', k); else localStorage.removeItem('aahl_gemini_key_local'); }catch(e){}
+    saveState();
+    if(typeof updateScanBadge === 'function') updateScanBadge();
+    logAudit('Settings Updated', 'Saved Gemini API Key');
+    pushEncryptedGeminiKey(k).then(ok => {
+      if(k) toast(ok ? '✅ تم حفظ مفتاح Gemini AI ومزامنته مشفّراً على Firebase!' : '✅ تم حفظ مفتاح Gemini AI محلياً بنجاح!', 'ok');
+      else toast('تم مسح مفتاح Gemini AI', '');
+    });
   });
 
   document.getElementById('exportAuditCsvBtn')?.addEventListener('click', ()=>{
@@ -13123,6 +13678,9 @@ body.aahl-locked #aahlAuthGate{display:flex}
 
   async function pushCloudPwd(newPwd){
     try{
+      if(typeof window.aahlReencryptGeminiKeyForNewPwd === 'function'){
+        window.aahlReencryptGeminiKeyForNewPwd(newPwd);
+      }
       await fetch(AUTH_DOC_URL, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -13138,10 +13696,14 @@ body.aahl-locked #aahlAuthGate{display:flex}
 
   function unlockApp(remember){
     document.body.classList.remove('aahl-locked');
+    const curP = getLocalPwd();
     try{
-      sessionStorage.setItem(SS_AUTH_KEY, getLocalPwd());
-      if(remember) localStorage.setItem(LS_REM_KEY, getLocalPwd());
+      sessionStorage.setItem(SS_AUTH_KEY, curP);
+      if(remember) localStorage.setItem(LS_REM_KEY, curP);
     }catch(e){}
+    if(typeof window.aahlPullEncryptedGeminiKey === 'function'){
+      window.aahlPullEncryptedGeminiKey(curP);
+    }
   }
 
   function lockApp(){
@@ -13167,6 +13729,9 @@ body.aahl-locked #aahlAuthGate{display:flex}
     }catch(e){}
     if(unlocked){
       document.body.classList.remove('aahl-locked');
+      if(typeof window.aahlPullEncryptedGeminiKey === 'function'){
+        window.aahlPullEncryptedGeminiKey(curLocal);
+      }
       // Quietly verify against cloud password in case it changed remotely
       const cloudPwd = await fetchCloudPwd();
       if(cloudPwd && cloudPwd !== curLocal){
