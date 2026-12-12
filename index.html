@@ -3711,8 +3711,18 @@ body.dark-mode.mobile-mode .res-table tr{background:#162338 !important;border-co
           <input type="text" id="irRangeMinMax" placeholder="e.g. 12.0 - 15.5">
         </div>
         <div class="field" style="grid-column:1/-1">
-          <label for="irRangeText">Custom Normal Text (optional, e.g. Up to 41 / Negative / Trimester range)</label>
-          <input type="text" id="irRangeText" placeholder="Leave empty to display min – max automatically">
+          <label for="irRangeText">Custom Normal Range / النورمال (يدعم أكثر من سطر)</label>
+          <textarea id="irRangeText" rows="4" placeholder="مثال:
+Limit of detection 15 IU/ml
+15 to 200000 low viraemia
+200001 to 1000000 moderate viraemia
+> 1000000 High viraemia" style="font-size:13px;line-height:1.45"></textarea>
+        </div>
+        <div class="field" id="irOptionsWrap" style="grid-column:1/-1;display:none">
+          <label for="irOptions">Editable Choices / الاختيارات المتاحة (كل اختيار في سطر)</label>
+          <textarea id="irOptions" rows="4" placeholder="less than 15
+Not Detected (< 15 IU/mL)
+Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
         </div>
       </div>
       <div id="irGlobalSubFields" style="margin-top:12px;padding-top:12px;border-top:1px dashed var(--border)">
@@ -4464,11 +4474,11 @@ body.dark-mode.mobile-mode .res-table tr{background:#162338 !important;border-co
     {code:'KOHMNT', name:'KOH Mount (Direct Fungal Microscopy)', dept:'Microbiology', subGroup:'DIRECT MICROSCOPY & STAINS', method:'10-20% Potassium Hydroxide Prep', type:'qual', unit:'', price:120, options:['No Fungal Elements Seen','Fungal Hyphae Seen','Budding Yeast Cells & Pseudohyphae Seen'], normal:'No Fungal Elements Seen'},
     {code:'INDINK', name:'India Ink Stain (Cryptococcus)', dept:'Microbiology', subGroup:'DIRECT MICROSCOPY & STAINS', method:'Negative Capsule Staining', type:'qual', unit:'', price:150, options:['Negative (No Encapsulated Yeast Seen)','Positive (Encapsulated Yeast Cells Seen)'], normal:'Negative (No Encapsulated Yeast Seen)'},
     // MOLECULAR BIOLOGY & PCR TESTS
-    {code:'PCR_HCV', name:'HCV RNA by Real-Time PCR (Quantitative)', dept:'Molecular Biology & PCR', subGroup:'VIRAL LOAD & HEPATITIS PCR', method:'Real-Time Quantitative RT-PCR', type:'qual', unit:'IU/mL', price:650, options:['Not Detected (< 15 IU/mL)','Detected (Quantified)','Detected (< 15 IU/mL)'], normal:'Not Detected (< 15 IU/mL)'},
-    {code:'PCR_HBV', name:'HBV DNA by Real-Time PCR (Quantitative)', dept:'Molecular Biology & PCR', subGroup:'VIRAL LOAD & HEPATITIS PCR', method:'Real-Time Quantitative PCR', type:'qual', unit:'IU/mL', price:650, options:['Not Detected (< 10 IU/mL)','Detected (Quantified)','Detected (< 10 IU/mL)'], normal:'Not Detected (< 10 IU/mL)'},
-    {code:'PCR_HIV', name:'HIV-1 RNA Viral Load by RT-PCR', dept:'Molecular Biology & PCR', subGroup:'VIRAL LOAD & HEPATITIS PCR', method:'Real-Time Quantitative RT-PCR', type:'qual', unit:'Copies/mL', price:950, options:['Not Detected (< 20 Copies/mL)','Detected (Quantified)'], normal:'Not Detected (< 20 Copies/mL)'},
-    {code:'PCR_CMV', name:'CMV DNA by Real-Time PCR (Quantitative)', dept:'Molecular Biology & PCR', subGroup:'INFECTIOUS DISEASE PCR', method:'Real-Time Quantitative PCR', type:'qual', unit:'Copies/mL', price:750, options:['Not Detected','Detected (Quantified)'], normal:'Not Detected'},
-    {code:'PCR_EBV', name:'EBV DNA by Real-Time PCR', dept:'Molecular Biology & PCR', subGroup:'INFECTIOUS DISEASE PCR', method:'Real-Time PCR', type:'qual', unit:'Copies/mL', price:750, options:['Not Detected','Detected (Quantified)'], normal:'Not Detected'},
+    {code:'PCR_HCV', name:'HCV-RNA Quantitative by PCR', dept:'Molecular Biology & PCR', subGroup:'VIRAL LOAD & HEPATITIS PCR', method:'Real-Time Quantitative RT-PCR', type:'qual', allowFreeInput:true, unit:'IU/mL', price:650, options:['less than 15','Not Detected (< 15 IU/mL)','Detected (Low Viraemia)','Detected (Moderate Viraemia)','Detected (High Viraemia)'], normal:'less than 15', normalText:'Limit of detection 15 IU/ml\n15 to 200000 low viraemia\n200001 to 1000000 moderate viraemia\n> 1000000 High viraemia'},
+    {code:'PCR_HBV', allowFreeInput:true, name:'HBV DNA by Real-Time PCR (Quantitative)', dept:'Molecular Biology & PCR', subGroup:'VIRAL LOAD & HEPATITIS PCR', method:'Real-Time Quantitative PCR', type:'qual', unit:'IU/mL', price:650, options:['Not Detected (< 10 IU/mL)','Detected (Quantified)','Detected (< 10 IU/mL)'], normal:'Not Detected (< 10 IU/mL)'},
+    {code:'PCR_HIV', allowFreeInput:true, name:'HIV-1 RNA Viral Load by RT-PCR', dept:'Molecular Biology & PCR', subGroup:'VIRAL LOAD & HEPATITIS PCR', method:'Real-Time Quantitative RT-PCR', type:'qual', unit:'Copies/mL', price:950, options:['Not Detected (< 20 Copies/mL)','Detected (Quantified)'], normal:'Not Detected (< 20 Copies/mL)'},
+    {code:'PCR_CMV', allowFreeInput:true, name:'CMV DNA by Real-Time PCR (Quantitative)', dept:'Molecular Biology & PCR', subGroup:'INFECTIOUS DISEASE PCR', method:'Real-Time Quantitative PCR', type:'qual', unit:'Copies/mL', price:750, options:['Not Detected','Detected (Quantified)'], normal:'Not Detected'},
+    {code:'PCR_EBV', allowFreeInput:true, name:'EBV DNA by Real-Time PCR', dept:'Molecular Biology & PCR', subGroup:'INFECTIOUS DISEASE PCR', method:'Real-Time PCR', type:'qual', unit:'Copies/mL', price:750, options:['Not Detected','Detected (Quantified)'], normal:'Not Detected'},
     {code:'PCR_HSV', name:'HSV 1 & 2 DNA by PCR', dept:'Molecular Biology & PCR', subGroup:'INFECTIOUS DISEASE PCR', method:'Real-Time Multiplex PCR', type:'qual', unit:'', price:700, options:['Not Detected','HSV-1 Detected','HSV-2 Detected','HSV-1 & HSV-2 Detected'], normal:'Not Detected'},
     {code:'PCR_MTB', name:'MTB (Tuberculosis) DNA by PCR (GeneXpert)', dept:'Molecular Biology & PCR', subGroup:'INFECTIOUS DISEASE PCR', method:'Automated Real-Time PCR (GeneXpert)', type:'qual', unit:'', price:900, options:['MTB Not Detected','MTB Detected — Rifampicin Resistance NOT Detected','MTB Detected — Rifampicin Resistance DETECTED'], normal:'MTB Not Detected'},
     {code:'PCR_HPV', name:'HPV DNA by PCR (High-Risk Genotyping)', dept:'Molecular Biology & PCR', subGroup:'INFECTIOUS DISEASE PCR', method:'Real-Time Multiplex PCR', type:'qual', unit:'', price:1100, options:['Negative (No High-Risk HPV Detected)','Positive — HPV 16','Positive — HPV 18','Positive — Other High-Risk HPV'], normal:'Negative (No High-Risk HPV Detected)'},
@@ -4476,7 +4486,7 @@ body.dark-mode.mobile-mode .res-table tr{background:#162338 !important;border-co
     {code:'PCR_COVID', name:'SARS-CoV-2 (COVID-19) RNA by RT-PCR', dept:'Molecular Biology & PCR', subGroup:'RESPIRATORY PCR', method:'Real-Time RT-PCR', type:'qual', unit:'', price:550, options:['Not Detected (Negative)','Detected (Positive)'], normal:'Not Detected (Negative)'},
     {code:'PCR_HPYL', name:'Helicobacter pylori DNA by PCR (Stool)', dept:'Molecular Biology & PCR', subGroup:'INFECTIOUS DISEASE PCR', method:'Real-Time PCR', type:'qual', unit:'', price:600, options:['Not Detected','Detected (Positive)'], normal:'Not Detected'},
     {code:'PCR_JAK2', name:'JAK2 V617F Mutation by PCR', dept:'Molecular Biology & PCR', subGroup:'HEMATOLOGY & ONCOLOGY PCR', method:'Allele-Specific Real-Time PCR', type:'qual', unit:'', price:1400, options:['Not Detected (Wild Type)','Detected (Mutant Positive)'], normal:'Not Detected (Wild Type)'},
-    {code:'PCR_BCR', name:'BCR-ABL1 Quantitative RT-PCR (IS %)', dept:'Molecular Biology & PCR', subGroup:'HEMATOLOGY & ONCOLOGY PCR', method:'Real-Time Quantitative RT-PCR', type:'qual', unit:'% IS', price:1800, options:['Not Detected','Detected (Quantified)'], normal:'Not Detected'}
+    {code:'PCR_BCR', allowFreeInput:true, name:'BCR-ABL1 Quantitative RT-PCR (IS %)', dept:'Molecular Biology & PCR', subGroup:'HEMATOLOGY & ONCOLOGY PCR', method:'Real-Time Quantitative RT-PCR', type:'qual', unit:'% IS', price:1800, options:['Not Detected','Detected (Quantified)'], normal:'Not Detected'}
   ,
     // DEEP CATALOG EXPANSION (SEROLOGY, AUTOIMMUNE, HORMONES, HEMATOLOGY, 24H URINE, TDM, BODY FLUIDS)
     {"code": "VDRL", "name": "VDRL (Syphilis Screening)", "dept": "Immunology & Hormones", "subGroup": "INFECTIOUS SEROLOGY", "method": "Flocculation / Rapid Slide", "type": "qual", "unit": "", "price": 120, "options": ["Non-Reactive", "Weakly Reactive", "Reactive"], "normal": "Non-Reactive"},
@@ -4812,7 +4822,8 @@ body.dark-mode.mobile-mode .res-table tr{background:#162338 !important;border-co
       : (test.type==='numeric'
           ? (test.normalText || fmtRef(refArr))
           : (test.normalText || test.normal || '—'));
-    return { name, unit, refArr, refText, isCustom: !!ov };
+    const options = (ov && Array.isArray(ov.options) && ov.options.length) ? ov.options : (Array.isArray(test.options) ? test.options : null);
+    return { name, unit, refArr, refText, options, isCustom: !!ov };
   }
 
   function fmtRef(ref){
@@ -4827,9 +4838,17 @@ body.dark-mode.mobile-mode .res-table tr{background:#162338 !important;border-co
       if(!s || s === 'pending') return '';
       const norm = test.normal ? String(test.normal).trim().toLowerCase() : '';
       if(norm && s === norm) return 'OK';
-      // Explicit normal/negative clinical strings
-      if(/^(not detected|undetected|negative|non[-\s]?reactive|normal|absent|nil|none|no growth|no pathogenic|سالب|سلبي|طبيعي)/.test(s)){
+      // Explicit normal/negative clinical strings (including 'less than 15', '< 15', etc.)
+      if(/^(less\s*than\s*15|<\s*15\b|less\s*than\s*10|<\s*10\b|not detected|undetected|negative|non[-\s]?reactive|normal|absent|nil|none|no growth|no pathogenic|سالب|سلبي|طبيعي)/.test(s)){
         return 'OK';
+      }
+      // Numeric viral load / quantitative value typed inside a PCR / allowFreeInput test
+      if(test.allowFreeInput || /^PCR_/.test(test.code||'')){
+        const numClean = s.replace(/,/g, '').match(/^([0-9]+(?:\.[0-9]+)?)(?:\s*(?:iu\/ml|copies\/ml|%))?$/i);
+        if(numClean){
+          const nv = parseFloat(numClean[1]);
+          if(!isNaN(nv)) return nv < 15 ? 'OK' : 'HIGH';
+        }
       }
       // Borderline / Equivocal / Trace / Weakly Reactive
       if(/(borderline|equivocal|indeterminate|weakly\s*reactive|trace|intermediate|حدي|متوسط)/.test(s)){
@@ -6274,12 +6293,22 @@ body.dark-mode.mobile-mode .res-table tr{background:#162338 !important;border-co
                   const prev = findPreviousResult(patient.id, visit.id, t.code);
 
                   let inputControl = '';
-                  if(t.type==='qual' && t.options){
+                  const effOpts = spec.options || t.options;
+                  if(t.allowFreeInput && effOpts){
+                    inputControl = `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+                      <input type="text" class="res-input ${inpCls}" data-res-code="${t.code}" list="dl_${t.code}" value="${esc(val)}" placeholder="اكتب رقم أو اختر..." style="min-width:140px;max-width:190px;font-weight:700">
+                      <datalist id="dl_${t.code}">${effOpts.map(o=>`<option value="${esc(o)}"></option>`).join('')}</datalist>
+                      <select class="res-input res-quick-pick" data-quick-pick-for="${t.code}" style="max-width:160px;font-size:12px" title="اختر من القيم الجاهزة">
+                        <option value="">▾ اختيارات جاهزة</option>
+                        ${effOpts.map(o=>`<option value="${esc(o)}" ${val===o?'selected':''}>${esc(o)}</option>`).join('')}
+                      </select>
+                    </div>`;
+                  }else if(t.type==='qual' && effOpts){
                     const numExtra = (visit.results && visit.results[t.code + '__num']) ? visit.results[t.code + '__num'] : '';
                     inputControl = `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
                       <select class="res-input" data-res-code="${t.code}" style="max-width:210px">
                         <option value="">-- Select --</option>
-                        ${t.options.map(o=>`<option value="${esc(o)}" ${val===o?'selected':''}>${esc(o)}</option>`).join('')}
+                        ${effOpts.map(o=>`<option value="${esc(o)}" ${val===o?'selected':''}>${esc(o)}</option>`).join('')}
                       </select>
                       <input type="text" class="res-input res-num-extra" data-res-num="${t.code}" value="${esc(numExtra)}" placeholder="الرقم / التتر (اختياري)" title="أدخل القيمة الرقمية أو التتر إن وجد (مثل 1/160 أو 2.45)" style="width:128px;font-size:12px">
                     </div>`;
@@ -6307,7 +6336,7 @@ body.dark-mode.mobile-mode .res-table tr{background:#162338 !important;border-co
                       <td style="color:var(--muted)">${esc(spec.unit||'')}</td>
                       <td>
                         <button type="button" class="ref-edit-btn" data-inline-edit="${t.code}" title="Edit Test Name or Normal Range (this result only or globally)">
-                          <span>${esc(spec.refText)}</span>
+                          <span style="white-space:pre-line;text-align:left;line-height:1.35">${esc(spec.refText)}</span>
                           <span style="opacity:.7">✎</span>
                         </button>
                       </td>
@@ -6442,6 +6471,13 @@ body.dark-mode.mobile-mode .res-table tr{background:#162338 !important;border-co
 
     const isNum = test.type==='numeric';
     document.getElementById('irRangeNumWrap').style.display = isNum ? '' : 'none';
+    const optWrap = document.getElementById('irOptionsWrap');
+    const optEl = document.getElementById('irOptions');
+    if(optWrap && optEl){
+      const curOpts = spec.options || test.options || [];
+      optWrap.style.display = !isNum ? '' : 'none';
+      optEl.value = Array.isArray(curOpts) ? curOpts.join('\n') : '';
+    }
     document.getElementById('irGlobalSubFields').style.display = isNum ? '' : 'none';
     if(isNum){
       document.getElementById('irGlobM').value = (test.ref && test.ref.M) ? test.ref.M.join('-') : '';
@@ -7017,7 +7053,7 @@ body.dark-mode.mobile-mode .res-table tr{background:#162338 !important;border-co
             ? (rawVal && rawNumExtra ? `${esc(rawVal)} (${esc(rawNumExtra)})` : esc(rawVal || rawNumExtra))
             : 'Pending';
           let unitDisplay = esc(spec.unit || '');
-          let refDisplay = esc(spec.refText);
+          let refDisplay = esc(spec.refText).replace(/\n/g, '<br>');
           let flagHTML = `<span class="a4-flag-norm">Normal</span>`;
           let resCellCls = '';
 
@@ -9095,7 +9131,9 @@ body.dark-mode.mobile-mode .res-table tr{background:#162338 !important;border-co
     const unit = document.getElementById('irUnit').value.trim();
     const refArr = parseRangeStr(document.getElementById('irRangeMinMax').value);
     const refText = document.getElementById('irRangeText').value.trim();
-    visit.customOverrides[code] = { name, unit, ref: refArr, refText };
+    const rawOpts = (document.getElementById('irOptions')?.value || '').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+    visit.customOverrides[code] = { name, unit, ref: refArr, refText, options: rawOpts.length ? rawOpts : undefined };
+    visit.updatedAt = new Date().toISOString();
     saveState();
     closeModal('inlineRangeModal');
     renderBench();
@@ -9114,6 +9152,11 @@ body.dark-mode.mobile-mode .res-table tr{background:#162338 !important;border-co
     if(name) test.name = name;
     test.unit = unit;
     test.normalText = refText || '';
+    const rawOptsGlob = (document.getElementById('irOptions')?.value || '').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+    if(test.type !== 'numeric' && rawOptsGlob.length){
+      test.options = rawOptsGlob;
+      test.normal = rawOptsGlob[0];
+    }
     if(test.type==='numeric'){
       if(!test.ref) test.ref = {};
       const mR = parseRangeStr(document.getElementById('irGlobM').value);
@@ -9940,6 +9983,26 @@ body.dark-mode.mobile-mode .res-table tr{background:#162338 !important;border-co
 
   /* ==================== INIT ==================== */
   loadState();
+
+  // Auto-upgrade PCR_HCV in saved catalog if it still lacks the 4-line normalText or allowFreeInput
+  (function upgradePcrCatalogOnce(){
+    if(!state || !Array.isArray(state.catalog)) return;
+    const hcv = state.catalog.find(t=>t && t.code==='PCR_HCV');
+    if(hcv){
+      hcv.allowFreeInput = true;
+      if(!hcv.normalText){
+        hcv.name = 'HCV-RNA Quantitative by PCR';
+        hcv.normal = 'less than 15';
+        hcv.normalText = 'Limit of detection 15 IU/ml\n15 to 200000 low viraemia\n200001 to 1000000 moderate viraemia\n> 1000000 High viraemia';
+        hcv.options = ['less than 15','Not Detected (< 15 IU/mL)','Detected (Low Viraemia)','Detected (Moderate Viraemia)','Detected (High Viraemia)'];
+      }
+    }
+    ['PCR_HBV','PCR_HIV','PCR_CMV','PCR_EBV','PCR_BCR'].forEach(c=>{
+      const it = state.catalog.find(t=>t && t.code===c);
+      if(it) it.allowFreeInput = true;
+    });
+  })();
+
   renderAll();
   // Auto-pull & merge Main Lab + Elrahma cases from Firebase on startup (matches Blockchain auto-sync)
   setTimeout(()=>{ pullFromFirebase(true); }, 350);
@@ -10448,6 +10511,18 @@ body.dark-mode.mobile-mode .res-table tr{background:#162338 !important;border-co
     if(ui.benchVisitId) openWhatsAppPdfFlow(ui.benchVisitId, false);
   });
   // Flash Saved badge on bench input edits
+  
+  document.getElementById('benchWorkspace')?.addEventListener('change', e=>{
+    const qp = e.target.closest('[data-quick-pick-for]');
+    if(!qp || !qp.value) return;
+    const code = qp.getAttribute('data-quick-pick-for');
+    const inp = document.querySelector(`#benchWorkspace input[data-res-code="${code}"]`);
+    if(inp){
+      inp.value = qp.value;
+      inp.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  });
+
   document.getElementById('benchWorkspace')?.addEventListener('input', ()=>{
     const av = state.visits.find(x=>x.id===ui.benchVisitId);
     if(av) av.updatedAt = new Date().toISOString();
