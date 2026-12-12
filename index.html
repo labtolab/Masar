@@ -7317,7 +7317,7 @@ body.aahl-locked #aahlAuthGate{display:flex}
       const usable = list
         .filter(m => m && m.name && Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
         .map(m => String(m.name).replace(/^models\//, ''))
-        .filter(n => /gemini/i.test(n) && !/embedding|aqa|imagen|veo|tts|audio|live/i.test(n));
+        .filter(n => /^gemini-/i.test(n) && !/embedding|aqa|imagen|image|veo|tts|audio|live|robotics|computer|exp|thinking/i.test(n));
       // Prefer newest flash models first, then pro
       usable.sort((a, b) => {
         const score = x => (/flash/i.test(x) ? 100 : 0) + (/2\.5|3\.0|3-/.test(x) ? 40 : /2\.0/.test(x) ? 20 : 0) + (/lite|preview|exp/i.test(x) ? -5 : 5);
@@ -7350,8 +7350,8 @@ body.aahl-locked #aahlAuthGate{display:flex}
     let cachedModel = '';
     try{ cachedModel = (localStorage.getItem('aahl_gemini_model_cache') || '').trim(); }catch(e){}
     const candidates = [];
-    if(cachedModel) candidates.push(cachedModel);
-    ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-flash-latest', 'gemini-2.5-flash-lite'].forEach(m => {
+    if(cachedModel && !/image|tts|audio|live/i.test(cachedModel)) candidates.push(cachedModel);
+    ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-2.0-flash-lite', 'gemini-flash-latest'].forEach(m => {
       if(!candidates.includes(m)) candidates.push(m);
     });
 
@@ -7379,7 +7379,7 @@ body.aahl-locked #aahlAuthGate{display:flex}
       const r = await tryModel(mName);
       if(r.ok) return r.txt;
       lastErr = r.msg;
-      if(r.status !== 404 && r.status !== 400) break; // e.g. 403/429 won't be fixed by another model name
+      if(r.status === 401 || r.status === 403) break; // invalid key won't be fixed by another model; keep trying on 404/429!
     }
 
     // Dynamic auto-discovery from /v1beta/models if all static names returned 404!
@@ -7389,7 +7389,7 @@ body.aahl-locked #aahlAuthGate{display:flex}
       const r = await tryModel(mName);
       if(r.ok) return r.txt;
       lastErr = r.msg;
-      if(r.status !== 404) break;
+      if(r.status === 401 || r.status === 403) break;
     }
 
     throw new Error(lastErr);
@@ -7775,11 +7775,13 @@ body.aahl-locked #aahlAuthGate{display:flex}
     strip.classList.add('open');
 
     const apiKey = (state.settings.geminiApiKey||'').trim();
+    // Drop any previous failed (warn) thumbnails before adding new photos
+    for(let k=scanQueue.length-1; k>=0; k--){ if(scanQueue[k].status==='warn') scanQueue.splice(k, 1); }
     const newItems = [];
 
     for(let i=0; i<files.length; i++){
       const f = files[i];
-      const { dataUrl, base64 } = await resizeImageToBase64(f, 1800);
+      const { dataUrl, base64 } = await resizeImageToBase64(f, 1400);
       const item = {
         id: 'ph_' + Date.now() + '_' + Math.random().toString(36).slice(2,6),
         file: f,
@@ -7871,9 +7873,42 @@ body.aahl-locked #aahlAuthGate{display:flex}
         toast(total.count > 0 ? `تم استخراج ${total.count} تحليل من ${scanQueue.length} صورة!` : 'اكتمل المسح — راجع النص الخام', total.count > 0 ? 'ok' : '');
       }
     }catch(err){
+      const _em = (err && err.message) ? String(err.message) : 'Could not read image';
+      // Automatic fallback to Local Smart OCR if Gemini quota/network fails and Tesseract is ready!
+      if(apiKey && window.Tesseract && newItems.length){
+        st.textContent = '⚡ تعذر اتصال Gemini AI مؤقتاً — جاري التحويل تلقائياً للقارئ المحلي الذكي...';
+        try{
+          for(let idxP=0; idxP<newItems.length; idxP++){
+            const item = newItems[idxP];
+            const ocrImg = await preprocessForOcr(item.file);
+            const r1 = await window.Tesseract.recognize(ocrImg, 'eng', { tessedit_pageseg_mode: '6' });
+            let bestRaw = (r1 && r1.data && r1.data.text) ? r1.data.text : '';
+            let bestParsed = extractOcrMap(bestRaw);
+            if(bestParsed.order.length < 3){
+              const r2 = await window.Tesseract.recognize(ocrImg, 'eng', { tessedit_pageseg_mode: '4' });
+              const raw2 = (r2 && r2.data && r2.data.text) ? r2.data.text : '';
+              const p2 = extractOcrMap(raw2);
+              if(p2.order.length > bestParsed.order.length){ bestRaw = raw2; bestParsed = p2; }
+            }
+            item.rawText = bestRaw;
+            item.extractedMap = bestParsed.found;
+            item.extractedOrder = bestParsed.order;
+            item.fixes = bestParsed.fixes;
+            item.count = bestParsed.order.length;
+            item.status = item.count > 0 ? 'done' : 'warn';
+            renderScanGallery();
+            rebuildMergedScanOutput();
+          }
+          const tot = rebuildMergedScanOutput();
+          st.innerHTML = `⚡ تم التحويل تلقائياً للقارئ المحلي واستخراج <b>${tot.count}</b> تحليل` +
+            (tot.fixes.length ? ` <span class="scan-fix-pill">تصحيح تلقائي: ${esc(tot.fixes.join(' · '))}</span>` : '');
+          toast(`تم استخراج ${tot.count} تحليل بالقارئ المحلي الاحتياطي!`, tot.count > 0 ? 'ok' : '');
+          return;
+        }catch(_fbErr){}
+      }
       newItems.forEach(it => { if(it.status==='busy') it.status='warn'; });
       renderScanGallery();
-      st.textContent = '⚠ Scan error: ' + (err && err.message ? err.message : 'Could not read image');
+      st.textContent = /quota|limit|429/i.test(_em) ? '⚠ انتهت حصة Gemini المجانية مؤقتاً — حاول بعد دقيقة.' : ('⚠ تعذر القراءة: ' + _em.slice(0, 140));
       toast('تعذر قراءة الصورة — تأكد من وضوح الإضاءة أو مفتاح AI', 'err');
     }
   }
