@@ -7308,8 +7308,26 @@ body.aahl-locked #aahlAuthGate{display:flex}
     });
   }
 
+  async function discoverGeminiFlashModels(apiKey){
+    try{
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
+      if(!r.ok) return [];
+      const data = await r.json();
+      const list = Array.isArray(data && data.models) ? data.models : [];
+      const usable = list
+        .filter(m => m && m.name && Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+        .map(m => String(m.name).replace(/^models\//, ''))
+        .filter(n => /gemini/i.test(n) && !/embedding|aqa|imagen|veo|tts|audio|live/i.test(n));
+      // Prefer newest flash models first, then pro
+      usable.sort((a, b) => {
+        const score = x => (/flash/i.test(x) ? 100 : 0) + (/2\.5|3\.0|3-/.test(x) ? 40 : /2\.0/.test(x) ? 20 : 0) + (/lite|preview|exp/i.test(x) ? -5 : 5);
+        return score(b) - score(a);
+      });
+      return usable;
+    }catch(_e){ return []; }
+  }
+
   async function scanWithGemini(base64List, apiKey){
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
     const catCodes = (state.catalog || []).map(t => t.code).join(', ');
     const prompt = [
       'You are an expert clinical laboratory data extractor reading ANY lab analyzer screen or printed lab report (Hematology/CBC, Chemistry, Liver, Kidney, Lipid, Diabetes, Hormones, Thyroid, Fertility, Vitamins, Iron, Coagulation, Electrolytes, Cardiac, Tumor Markers, Autoimmune, Serology, Virology, PCR).',
@@ -7324,19 +7342,57 @@ body.aahl-locked #aahlAuthGate{display:flex}
       '5. If multiple photos are provided, merge ALL tests from ALL photos into one comma-separated line.',
       'Example: ALT 28, AST 24, CREAT 0.92, UREA 30, TSH 2.15, FT4 1.24, VITD 24.5, HBSAG Non-Reactive, HCV Negative'
     ].join('\n');
+
     const imgs = Array.isArray(base64List) ? base64List : [base64List];
     const parts = [{ text: prompt }].concat(imgs.map(b64 => ({ inline_data: { mime_type: 'image/jpeg', data: b64 } })));
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: {'Content-Type':'application/json'},
-      body: JSON.stringify({ contents: [{ parts }] })
+    const reqBody = JSON.stringify({ contents: [{ parts }] });
+
+    let cachedModel = '';
+    try{ cachedModel = (localStorage.getItem('aahl_gemini_model_cache') || '').trim(); }catch(e){}
+    const candidates = [];
+    if(cachedModel) candidates.push(cachedModel);
+    ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-flash-latest', 'gemini-2.5-flash-lite'].forEach(m => {
+      if(!candidates.includes(m)) candidates.push(m);
     });
-    if(!res.ok) throw new Error('Gemini API error ' + res.status);
-    const data = await res.json();
-    const txt = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts
-      ? data.candidates[0].content.parts.map(p=>p.text||'').join(' ').trim()
-      : '';
-    return txt;
+
+    const tryModel = async (modelName) => {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const res = await fetch(url, { method: 'POST', headers: {'Content-Type':'application/json'}, body: reqBody });
+      if(res.ok){
+        try{ localStorage.setItem('aahl_gemini_model_cache', modelName); }catch(e){}
+        const data = await res.json();
+        const txt = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts
+          ? data.candidates[0].content.parts.map(p=>p.text||'').join(' ').trim()
+          : '';
+        return { ok: true, txt };
+      }
+      let msg = 'HTTP ' + res.status;
+      try{
+        const ej = await res.json();
+        if(ej && ej.error && ej.error.message) msg = ej.error.message;
+      }catch(_e){}
+      return { ok: false, status: res.status, msg };
+    };
+
+    let lastErr = 'Gemini API error';
+    for(const mName of candidates){
+      const r = await tryModel(mName);
+      if(r.ok) return r.txt;
+      lastErr = r.msg;
+      if(r.status !== 404 && r.status !== 400) break; // e.g. 403/429 won't be fixed by another model name
+    }
+
+    // Dynamic auto-discovery from /v1beta/models if all static names returned 404!
+    const liveModels = await discoverGeminiFlashModels(apiKey);
+    for(const mName of liveModels){
+      if(candidates.includes(mName)) continue;
+      const r = await tryModel(mName);
+      if(r.ok) return r.txt;
+      lastErr = r.msg;
+      if(r.status !== 404) break;
+    }
+
+    throw new Error(lastErr);
   }
 
   // Enhanced Preprocessing: 2200px upscale + Percentile Histogram Contrast Stretch + Dark-LCD Auto-Inversion + Unsharp Mask
