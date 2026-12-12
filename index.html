@@ -2040,6 +2040,119 @@ body.aahl-locked #aahlAuthGate{display:flex}
 .scan-bar.drag-over{border-color:#0e9f8e!important;background:#ecfdf5!important}
 .scan-fix-pill{display:inline-block;margin-top:4px;background:#fffbeb;color:#92400e;border:1px solid #fcd34d;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700}
 
+
+/* === BENCH TEST DELETE (×) & SMART A4 PRINT ORGANIZER === */
+.bench-t-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.bench-del-test{width:21px;height:21px;border-radius:999px;border:1px solid #fecaca;background:#fef2f2;color:#dc2626;font-size:13px;font-weight:900;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0;flex-shrink:0;transition:all .15s}
+.bench-del-test:hover{background:#dc2626;color:#fff;border-color:#dc2626;transform:scale(1.08)}
+.rl-max-sel{padding:4px 8px;border-radius:7px;border:1px solid var(--border);background:#fff;color:var(--navy);font-size:12px;font-weight:700;cursor:pointer}
+
+
+/* === UNIFIED FLAGSHIP UI (Clinical Pro + Royal Masar + Speed Lab) === */
+.topbar{
+  background:linear-gradient(135deg,#0b1f3a 0%,#15315b 100%)!important;
+  color:#ffffff!important;
+  border-bottom:2.5px solid #c8a24b!important;
+  box-shadow:0 4px 16px rgba(11,31,58,.18)!important;
+}
+.topbar .tb-title{color:#ffffff!important;font-weight:900!important;letter-spacing:.2px}
+.topbar .tb-sub{color:#cbd5e1!important}
+.topbar .icon-btn{background:rgba(255,255,255,.12)!important;color:#fff!important;border:1px solid rgba(255,255,255,.2)!important}
+.topbar .tb-scan-box{background:rgba(255,255,255,.12)!important;border:1px solid rgba(255,255,255,.22)!important;color:#fff!important}
+.topbar .tb-scan-box input{color:#fff!important}
+.topbar .tb-scan-box input::placeholder{color:#cbd5e1!important}
+.topbar .tb-scan-kbd{background:rgba(200,162,75,.25)!important;color:#f3d778!important;border:1px solid rgba(200,162,75,.45)!important}
+.topbar #quickNewVisitBtn{background:#c8a24b!important;color:#0b1f3a!important;font-weight:900!important;border:none!important}
+.topbar #cloudBtn{background:rgba(255,255,255,.12)!important;color:#ecfdf5!important;border:1px solid rgba(45,212,191,.45)!important}
+.topbar #btnAahlChangePwd{background:rgba(255,255,255,.1)!important;color:#f1f5f9!important;border-color:rgba(255,255,255,.22)!important}
+.topbar #btnAahlLockNow{background:rgba(239,68,68,.18)!important;color:#fecaca!important;border-color:rgba(248,113,113,.45)!important}
+.topbar #langToggleBtn,.topbar #darkToggleBtn{background:rgba(255,255,255,.12)!important;color:#fff!important;border-color:rgba(255,255,255,.22)!important}
+
+/* Clinical Pro Crisp Cards with Left Status Accent */
+.visit-card,.vc-card{
+  border-radius:14px!important;
+  border:1px solid #e2e8f0!important;
+  border-left:4px solid #0d9488!important;
+  box-shadow:0 3px 12px rgba(15,35,66,.06)!important;
+  transition:transform .16s ease, box-shadow .16s ease!important;
+}
+.visit-card:hover,.vc-card:hover{transform:translateY(-1px);box-shadow:0 8px 22px rgba(15,35,66,.10)!important}
+body.dark-mode .visit-card,body.dark-mode .vc-card{background:#1e293b!important;border-color:#334155!important}
+
+/* Speed Lab Quick Action Strip */
+.masar-quick-strip{
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  gap:8px;
+  margin-bottom:12px;
+}
+.masar-q-btn{
+  border:none;
+  border-radius:11px;
+  padding:10px 12px;
+  font-family:inherit;
+  font-size:12.5px;
+  font-weight:800;
+  color:#fff;
+  cursor:pointer;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+  box-shadow:0 3px 10px rgba(15,23,42,.12);
+  transition:transform .15s, filter .15s;
+}
+.masar-q-btn:hover{transform:translateY(-1px);filter:brightness(1.06)}
+.masar-q-btn.q-new{background:linear-gradient(135deg,#0d9488,#0f766e)}
+.masar-q-btn.q-ai{background:linear-gradient(135deg,#7c3aed,#5b21b6)}
+.masar-q-btn.q-micro{background:linear-gradient(135deg,#2563eb,#1d4ed8)}
+.masar-q-btn.q-l2l{background:linear-gradient(135deg,#0b1f3a,#1e3a5f);border:1px solid rgba(200,162,75,.55);color:#f3d778}
+
+/* Fixed Mobile Bottom Navigation Bar */
+.mobile-bottom-nav{
+  display:none;
+  position:fixed;
+  left:0;right:0;bottom:0;
+  z-index:1200;
+  background:#0b1f3a;
+  border-top:2px solid #c8a24b;
+  grid-template-columns:repeat(5,1fr);
+  padding:6px 4px calc(6px + env(safe-area-inset-bottom, 0px));
+  box-shadow:0 -6px 20px rgba(11,31,58,.24);
+}
+.mbn-item{
+  border:none;
+  background:transparent;
+  color:#94a3b8;
+  font-family:inherit;
+  font-size:10.5px;
+  font-weight:800;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:3px;
+  padding:4px 2px;
+  cursor:pointer;
+  transition:color .15s;
+}
+.mbn-item .mbn-ic{font-size:17px;line-height:1}
+.mbn-item.active{color:#f3d778}
+
+@media (max-width: 900px){
+  .topbar{padding:8px 12px!important;gap:6px!important}
+  .topbar .tb-sub{display:none!important}
+  .topbar .tb-title{font-size:15px!important}
+  .topbar .tb-scan-box{display:none!important}
+  .topbar .tb-tools-row{gap:5px!important}
+  .masar-quick-strip{grid-template-columns:repeat(2,1fr);gap:7px}
+  .masar-q-btn{padding:9px 8px;font-size:12px}
+  .mobile-bottom-nav{display:grid}
+  .content-wrap{padding-bottom:76px!important}
+}
+@media print{
+  .mobile-bottom-nav,.masar-quick-strip{display:none!important}
+}
+
 </style>
 </head>
 <body class="aahl-locked">
@@ -2108,9 +2221,9 @@ body.aahl-locked #aahlAuthGate{display:flex}
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" x2="19" y1="8" y2="14"/><line x1="22" x2="16" y1="11" y2="11"/></svg>
         <span class="sb-text">New Visit / Reception</span>
       </button>
-      <button type="button" class="sb-item" data-view="bench" title="Lab Bench &amp; Results">
+      <button type="button" class="sb-item" data-view="bench" title="Results Entry">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.5 2v17.5c0 1.4-1.1 2.5-2.5 2.5h0c-1.4 0-2.5-1.1-2.5-2.5V2"/><path d="M8.5 2h7"/><path d="M14.5 16h-5"/></svg>
-        <span class="sb-text">Lab Bench &amp; Results</span>
+        <span class="sb-text">Results Entry</span>
         <span class="sb-count" id="cntPending">0</span>
       </button>
 
@@ -2282,6 +2395,12 @@ body.aahl-locked #aahlAuthGate{display:flex}
     <main class="main">
       <!-- VIEW 1: VISITS & DASHBOARD -->
       <section class="view active" id="view-visits">
+        <div class="masar-quick-strip no-print" id="visitsQuickActions">
+          <button type="button" class="masar-q-btn q-new" data-qview="register">➕ New Visit</button>
+          <button type="button" class="masar-q-btn q-ai" data-qview="fasttext">📷 AI Photo Scan</button>
+          <button type="button" class="masar-q-btn q-micro" data-qview="micro">🧫 Microbiology</button>
+          <button type="button" class="masar-q-btn q-l2l" data-qview="lab2lab">🤝 Partners / الرحمة</button>
+        </div>
         <div class="kpi-smart-wrap" id="kpiGrid"></div>
         <div class="card">
           <div class="toolbar">
@@ -2527,7 +2646,7 @@ body.aahl-locked #aahlAuthGate{display:flex}
             </div>
             <textarea id="ftRawInput" rows="8" style="background:#0b1f33;color:#f8fafc;border-color:#1e3a5f;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;line-height:1.6" placeholder="Paste analyzer output or type shorthand:&#10;HB 12.7, RBC 4.27, HCT 36.5, RDW 13.1&#10;PLT 164, MPV 12.5, WBC 2.8&#10;NEUT 55, LYMPH 39, MONO 5, EOS 1, BASO 0&#10;ALT 21, ASOT 59"></textarea>
             <div style="font-size:11.5px;color:var(--muted);margin-top:6px">
-              Auto-detects any of the 68 catalog tests &amp; aliases (HGB/HB, TLC/WBC, SGPT/ALT, SGOT/AST, CR/CREAT, A1C, NA, K, CA, INR, FSH, LH, E2...) and auto-calculates MCV, MCH, MCHC, LDL, VLDL, A/G &amp; TSAT%.
+              Auto-detects all 290 catalog tests &amp; aliases (HGB/HB, TLC/WBC, SGPT/ALT, SGOT/AST, CR/CREAT, A1C, NA, K, CA, INR, FSH, LH, E2...) and auto-calculates MCV, MCH, MCHC, LDL, VLDL, A/G &amp; TSAT%.
             </div>
             <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">
               <button type="button" class="btn-outline" id="ftSaveBenchBtn" style="flex:1;justify-content:center">Save &amp; Open in Bench</button>
@@ -4167,7 +4286,7 @@ body.aahl-locked #aahlAuthGate{display:flex}
   const VIEW_META = {
     visits:   {title:'Visits & Queue', sub:'Track daily lab visits, balances, and ready reports'},
     register: {title:'New Visit / Reception', sub:'Register patients, order test panels, and issue pickup receipts'},
-    bench:    {title:'Lab Bench & Results', sub:'Enter results, customize normal ranges inline or globally, and approve reports'},
+    bench:    {title:'Results Entry', sub:'Enter results, customize normal ranges inline or globally, and approve reports'},
     fasttext: {title:'Fast Text Entry', sub:'Paste CBC / Chemistry / Hormone results to auto-fill, calculate, and generate A4 reports in seconds'},
     finance:  {title:'Daily Close & Finance', sub:'Shift collections by payment method, department workload, and balances'},
     micro:    {title:'Microbiology Unit', sub:'Sample Reception, 48h Culture Tracker, 117-Antibiotic AST Editor, Gram Stain & CLSI M100'},
@@ -4892,6 +5011,7 @@ body.aahl-locked #aahlAuthGate{display:flex}
   function switchView(viewName){
     ui.view = viewName;
     document.querySelectorAll('.sb-item').forEach(t=>t.classList.toggle('active', t.dataset.view===viewName));
+    document.querySelectorAll('.mbn-item').forEach(b=>b.classList.toggle('active', b.dataset.mbnView===viewName));
     document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active', v.id==='view-'+viewName));
     const meta = VIEW_META[viewName] || VIEW_META.visits;
     document.getElementById('topbarTitle').textContent = meta.title;
@@ -5066,7 +5186,7 @@ body.aahl-locked #aahlAuthGate{display:flex}
           <span class="cp-lbl">Sample</span>
           <span class="cp-sub">${esc(s2Sub)}</span>
         </button>
-        <button type="button" class="cp-step ${s3Cls}" data-action="open-bench" data-id="${v.id}" title="Open Lab Bench to Enter Results">
+        <button type="button" class="cp-step ${s3Cls}" data-action="open-bench" data-id="${v.id}" title="Open Results Entry">
           <span class="cp-dot">${s3Done?'&#10003;':'3'}</span>
           <span class="cp-lbl">${esc(s3Lbl)}</span>
           <span class="cp-sub">${esc(s3Sub)}</span>
@@ -5644,9 +5764,12 @@ body.aahl-locked #aahlAuthGate{display:flex}
                   return `
                     <tr>
                       <td>
-                        <strong>${esc(spec.name)}</strong>
-                        ${t.formula ? `<span class="calc-tag">Auto</span>` : ''}
-                        ${spec.isCustom ? `<span class="custom-tag">Custom</span>` : ''}
+                        <div class="bench-t-row">
+                          <button type="button" class="bench-del-test" data-del-test="${t.code}" title="حذف التحليل من الزيارة">&times;</button>
+                          <strong>${esc(spec.name)}</strong>
+                          ${t.formula ? `<span class="calc-tag">Auto</span>` : ''}
+                          ${spec.isCustom ? `<span class="custom-tag">Custom</span>` : ''}
+                        </div>
                         ${(()=>{
                           if(!prev) return '';
                           const di = (val!=='' && val!==undefined) ? calcDeltaInfo(val, prev.val) : null;
@@ -5677,7 +5800,10 @@ body.aahl-locked #aahlAuthGate{display:flex}
         const curObj = (visit.results[t.code] && typeof visit.results[t.code]==='object') ? visit.results[t.code] : {};
         body += `
           <div style="border-top:1px solid var(--border);padding:10px 14px;background:#fcfdff;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-            <strong style="color:var(--navy);font-size:13.5px">${esc(spec.name)}</strong>
+            <div class="bench-t-row">
+              <button type="button" class="bench-del-test" data-del-test="${t.code}" title="حذف التحليل من الزيارة">&times;</button>
+              <strong style="color:var(--navy);font-size:13.5px">${esc(spec.name)}</strong>
+            </div>
             <div style="display:flex;gap:6px">
               <button type="button" class="btn-outline btn-sm" data-inline-edit="${t.code}">✎ Rename</button>
               <button type="button" class="btn-soft btn-sm" data-fill-normal="${t.code}">⚡ Fill All Normal</button>
@@ -5946,17 +6072,131 @@ body.aahl-locked #aahlAuthGate{display:flex}
   let rlSelectedKeys = new Set();
 
   // Build logical display units for a visit (keeps CBC panel together as 1 unit, others individual)
+  const SMART_CLINICAL_PANELS = [
+    { id:'LIVER',  prio:10, label:'Liver Function',          codes:['ALT','AST','DERITIS','ALP','GGT','TBIL','DBIL','IBIL','TP','ALB','GLOB','AGR'] },
+    { id:'KIDNEY', prio:20, label:'Kidney & Renal',          codes:['UREA','BUN','CREAT','BUNCR','EGFR','URIC','MALB','UCREAT','ACR','UPCR'] },
+    { id:'LIPID',  prio:30, label:'Lipid Profile',           codes:['CHOL','TG','HDL','LDL','VLDL','NONHDL','CHOLHDL','LDLHDL','TGHDL'] },
+    { id:'DIAB',   prio:40, label:'Diabetes & Glucose',      codes:['FBS','PPBS','RBS','HBA1C','INS','HOMAIR','CPEP'] },
+    { id:'ELEC',   prio:50, label:'Electrolytes & Minerals', codes:['NA','K','CL','HCO3','AGAP','OSMOL','CA','CAI','CACORR','PHOS','MG','ZN'] },
+    { id:'IRON',   prio:60, label:'Iron & Anemia',           codes:['FE','TIBC','TSAT','FERR','B12','FOL','RETIC','MENTZ','ESR'] },
+    { id:'CARD',   prio:70, label:'Cardiac & Pancreatic',    codes:['CK','CKMB','TROP','LDH','AMY','LIP'] },
+    { id:'COAG',   prio:80, label:'Coagulation Profile',     codes:['PT','PTCON','INR','PTT','DDIM','FIBR','BT','CT'] },
+    { id:'THYR',   prio:90, label:'Thyroid Profile',         codes:['TSH','FT3','FT4','T3','T4','ATPO','ATG'] },
+    { id:'HORM',   prio:100,label:'Fertility & Hormones',    codes:['FSH','LH','PRL','E2','PROG','TEST','SHBG','FAI','AMH','BHCG','CORT','PTH','DHEAS'] },
+    { id:'VIT',    prio:110,label:'Vitamins',                codes:['VITD','B12','FOL'] },
+    { id:'INFLAM', prio:120,label:'Inflammatory & Autoimmune',codes:['CRP','ASOT','RF','ACCP','ANA','DSDNA','C3','C4'] },
+    { id:'VIROL',  prio:130,label:'Virology & Serology',     codes:['HBSAG','HCV','HIV','VDRL','RPR','TPHA','HPYL_AG','HPYL_AB','WIDAL','BRUC'] },
+    { id:'TUMOR',  prio:140,label:'Tumor Markers',           codes:['PSA','FPSA','FPSAR','CEA','AFP','CA125','CA199','CA153'] }
+  ];
+
+  function getSmartPanelInfo(unit, visit, map){
+    if(unit.key === 'UNIT_CBC') return { id:'CBC', prio:1, standalone:true, rows:18 };
+    const c0 = unit.codes && unit.codes[0];
+    const t0 = c0 ? map[c0] : null;
+    if(t0 && t0.type === 'structured') return { id:'STRUCT_' + c0, prio:200, standalone:true, rows:20 };
+    if((visit.microReports && c0 && visit.microReports[c0]) || (t0 && t0.dept === 'Microbiology')){
+      return { id:'MICRO_' + c0, prio:190, standalone:true, rows:20 };
+    }
+    for(let i=0; i<SMART_CLINICAL_PANELS.length; i++){
+      const p = SMART_CLINICAL_PANELS[i];
+      if(c0 && p.codes.includes(c0)) return { id:p.id, prio:p.prio, standalone:false, rows:unit.codes.length || 1 };
+    }
+    return { id:'DEPT_' + (unit.dept || 'OTHER'), prio:150, standalone:false, rows:unit.codes.length || 1 };
+  }
+
+  function unitHasEnteredResult(unit, visit){
+    if(!visit || !unit || !unit.codes) return false;
+    return unit.codes.some(c => {
+      if(visit.microReports && visit.microReports[c]) return true;
+      const v = visit.results ? visit.results[c] : undefined;
+      if(v && typeof v === 'object') return Object.values(v).some(x => x !== undefined && x !== null && String(x).trim() !== '');
+      if(v !== undefined && v !== null && String(v).trim() !== '') return true;
+      const extra = visit.results ? visit.results[c + '__num'] : undefined;
+      return extra !== undefined && extra !== null && String(extra).trim() !== '';
+    });
+  }
+
+  function computeSmartPrintLayout(rawUnits, visit, map, maxPerPage){
+    const cap = Math.max(6, Math.min(24, Number(maxPerPage || state.settings.maxTestsPerPage || 14)));
+    // Group units into clinical panels
+    const panelGroups = new Map();
+    rawUnits.forEach(u => {
+      const info = getSmartPanelInfo(u, visit, map);
+      u._panelInfo = info;
+      if(!panelGroups.has(info.id)) panelGroups.set(info.id, { info, units: [] });
+      panelGroups.get(info.id).units.push(u);
+    });
+
+    // Order panels clinically (CBC -> Liver -> Kidney -> Lipid -> Diabetes -> Electrolytes -> Iron -> Cardiac -> Coag -> Thyroid -> Hormones -> Vitamins -> Inflam -> Virology -> Tumor -> Other -> Micro -> Urine/Stool)
+    const sortedPanels = Array.from(panelGroups.values()).sort((a, b) => a.info.prio - b.info.prio);
+
+    const orderedUnits = [];
+    const pageMap = {};
+    let nextPage = 1;
+    // Track open packable pages: [{ pageNum, usedRows }]
+    const packablePages = [];
+
+    sortedPanels.forEach(pg => {
+      if(pg.info.standalone){
+        const pNum = nextPage++;
+        pg.units.forEach(u => {
+          orderedUnits.push(u);
+          pageMap[u.key] = pNum;
+        });
+        return;
+      }
+
+      const panelUnits = pg.units;
+      const panelCost = panelUnits.length + 1; // +1 row allowance for subgroup header
+
+      // If entire panel fits inside a single page capacity, try to pack with a compatible open page!
+      if(panelUnits.length <= cap){
+        let target = packablePages.find(p => (p.usedRows + panelCost) <= (cap + 1));
+        if(!target){
+          target = { pageNum: nextPage++, usedRows: 0 };
+          packablePages.push(target);
+        }
+        panelUnits.forEach(u => {
+          orderedUnits.push(u);
+          pageMap[u.key] = target.pageNum;
+        });
+        target.usedRows += panelCost;
+      }else{
+        // Oversized single panel (e.g. >14 tests in one panel): cleanly chunk across consecutive pages
+        for(let i=0; i<panelUnits.length; i += cap){
+          const chunk = panelUnits.slice(i, i + cap);
+          const pNum = nextPage++;
+          chunk.forEach(u => {
+            orderedUnits.push(u);
+            pageMap[u.key] = pNum;
+          });
+        }
+      }
+    });
+
+    // Renumber pages densely 1..N in display order
+    const seenP = [];
+    orderedUnits.forEach(u => {
+      const p = pageMap[u.key];
+      if(!seenP.includes(p)) seenP.push(p);
+    });
+    const denseMap = {};
+    seenP.forEach((oldP, i) => { denseMap[oldP] = i + 1; });
+    const finalPages = {};
+    orderedUnits.forEach(u => { finalPages[u.key] = denseMap[pageMap[u.key]] || 1; });
+
+    return { orderedUnits, order: orderedUnits.map(u => u.key), pages: finalPages };
+  }
+
   function getVisitReportUnits(visit){
     const map = getCatalogMap();
-    const units = [];
     const used = new Set();
 
-    // Respect saved order if present
     const cbcBundle = BUNDLES.find(b=>b.id==='CBC');
     const hasFullCbc = cbcBundle && cbcBundle.codes.every(c=>visit.tests.includes(c));
 
     // Build base unit list
-    const rawUnits = [];
+    let rawUnits = [];
     if(hasFullCbc){
       cbcBundle.codes.forEach(c=>used.add(c));
       rawUnits.push({ key:'UNIT_CBC', label:'CBC 5-Part Differential (Panel)', dept:'Hematology', codes:cbcBundle.codes.filter(c=>visit.tests.includes(c)) });
@@ -5967,27 +6207,31 @@ body.aahl-locked #aahlAuthGate{display:flex}
       rawUnits.push({ key:c, label:t.name, dept:t.dept, codes:[c] });
     });
 
-    if(visit.reportLayout && Array.isArray(visit.reportLayout.order)){
-      const byKey = {};
-      rawUnits.forEach(u=>byKey[u.key]=u);
-      visit.reportLayout.order.forEach(k=>{
-        if(byKey[k]){ units.push(byKey[k]); delete byKey[k]; }
-      });
-      rawUnits.forEach(u=>{ if(byKey[u.key]) units.push(u); });
-    }else{
-      rawUnits.forEach(u=>units.push(u));
+    // Optional Hide Empty Tests filter (only if at least 1 test has a result, so empty preview still shows all)
+    if(state.settings && state.settings.hideEmptyOnReport){
+      const nonEmpty = rawUnits.filter(u => unitHasEnteredResult(u, visit));
+      if(nonEmpty.length > 0) rawUnits = nonEmpty;
     }
 
-    // Determine page assignment per unit (default: grouped by department)
-    const deptDefaultPage = {};
-    let nextP = 1;
-    units.forEach(u=>{
-      if(!deptDefaultPage[u.dept]) deptDefaultPage[u.dept] = nextP++;
-    });
+    // If user hasn't saved a custom manual layout, automatically apply Smart A4 Clinical Organizer!
+    if(!(visit.reportLayout && Array.isArray(visit.reportLayout.order) && visit.reportLayout.pages)){
+      const smart = computeSmartPrintLayout(rawUnits, visit, map, state.settings.maxTestsPerPage || 14);
+      smart.orderedUnits.forEach(u => { u.page = smart.pages[u.key] || 1; });
+      return smart.orderedUnits;
+    }
 
-    const pagesMap = (visit.reportLayout && visit.reportLayout.pages) ? visit.reportLayout.pages : {};
+    const units = [];
+    const byKey = {};
+    rawUnits.forEach(u=>byKey[u.key]=u);
+    visit.reportLayout.order.forEach(k=>{
+      if(byKey[k]){ units.push(byKey[k]); delete byKey[k]; }
+    });
+    rawUnits.forEach(u=>{ if(byKey[u.key]) units.push(u); });
+
+    const smartFallback = computeSmartPrintLayout(units, visit, map, state.settings.maxTestsPerPage || 14);
+    const pagesMap = visit.reportLayout.pages || {};
     units.forEach(u=>{
-      u.page = pagesMap[u.key] || deptDefaultPage[u.dept] || 1;
+      u.page = pagesMap[u.key] || smartFallback.pages[u.key] || 1;
     });
     return units;
   }
@@ -6142,11 +6386,16 @@ body.aahl-locked #aahlAuthGate{display:flex}
           <strong style="font-size:13px;color:var(--navy)">📐 Report Pages: ${totalPages} page(s)</strong>
           <span style="font-size:12px;color:var(--muted);margin-left:6px">Combine tests on the same page or reorder with ↑ ↓</span>
         </div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap">
-          <button type="button" class="btn-soft btn-sm" id="rlMergeAllBtn">Merge All (1 Page)</button>
-          <button type="button" class="btn-outline btn-sm" id="rlAutoDeptBtn">Reset by Dept</button>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+          <button type="button" class="btn-teal btn-sm" id="rlSmartAutoBtn" title="ترتيب ذكي حسب المجموعات الإكلينيكية وسعة ورقة A4">✨ ترتيب ذكي</button>
+          <select id="rlMaxPerPageSel" class="rl-max-sel" title="الحد الأقصى للتحاليل في كل ورقة A4">
+            ${[10,12,14,16,18].map(n => `<option value="${n}" ${(Number(state.settings.maxTestsPerPage||14)===n)?'selected':''}>${n} تحليل/ورقة${n===14?' (مثالي)':''}</option>`).join('')}
+          </select>
+          <button type="button" class="btn-outline btn-sm" id="rlHideEmptyBtn" title="إخفاء التحاليل التي لم تُدخل نتيجتها بعد عند الطباعة">إخفاء الفارغ: ${state.settings.hideEmptyOnReport?'ON':'OFF'}</button>
+          <button type="button" class="btn-soft btn-sm" id="rlMergeAllBtn">دمج في ورقة 1</button>
+          <button type="button" class="btn-outline btn-sm" id="rlAutoDeptBtn">حسب القسم</button>
           <button type="button" class="btn-outline btn-sm" id="rlToggleDeltaBtn" title="Toggle previous result comparison on report">Δ Prev: ${state.settings.showDeltaOnReport!==false?'ON':'OFF'}</button>
-          <button type="button" class="btn-amber-soft btn-sm" id="rlToggleBtn">${rlPanelOpen ? 'Hide Organizer ▲' : 'Customize Pages & Order ▾'}</button>
+          <button type="button" class="btn-amber-soft btn-sm" id="rlToggleBtn">${rlPanelOpen ? 'إخفاء المنظم ▲' : 'تخصيص الورق ▾'}</button>
         </div>
       </div>
       <div class="rl-panel no-print ${rlPanelOpen?'open':''}" id="rlPanel">
@@ -6889,7 +7138,7 @@ body.aahl-locked #aahlAuthGate{display:flex}
       if(ftChk.errors.length){
         visit.status = 'review';
         saveState();
-        toast(`⛔ Clinical Logic Error: ${ftChk.errors[0].msg} — Fix in Lab Bench before approving.`, 'err');
+        toast(`⛔ Clinical Logic Error: ${ftChk.errors[0].msg} — Fix in Results Entry before approving.`, 'err');
         ui.benchVisitId = visit.id;
         switchView('bench');
         return;
@@ -7933,6 +8182,20 @@ body.aahl-locked #aahlAuthGate{display:flex}
     if(tab && tab.dataset.view) switchView(tab.dataset.view);
   });
   document.getElementById('quickNewVisitBtn').addEventListener('click', ()=>{ resetRegForm(); switchView('register'); });
+  document.getElementById('visitsQuickActions')?.addEventListener('click', e=>{
+    const b = e.target.closest('[data-qview]');
+    if(!b) return;
+    const v = b.getAttribute('data-qview');
+    if(v === 'register') resetRegForm();
+    switchView(v);
+  });
+  document.getElementById('mobileBottomNav')?.addEventListener('click', e=>{
+    const b = e.target.closest('[data-mbn-view]');
+    if(!b) return;
+    const v = b.getAttribute('data-mbn-view');
+    if(v === 'register') resetRegForm();
+    switchView(v);
+  });
   document.getElementById('cloudBtn').addEventListener('click', ()=>syncWithFirebase(false, false));
 
   document.getElementById('visitSearch').addEventListener('input', e=>{ ui.visitSearch = e.target.value; renderVisits(); });
@@ -8049,6 +8312,44 @@ body.aahl-locked #aahlAuthGate{display:flex}
       return;
     }
 
+        const delTestBtn = e.target.closest('[data-del-test]');
+    if(delTestBtn && ui.benchVisitId){
+      const code = delTestBtn.getAttribute('data-del-test');
+      const v = state.visits.find(x => x.id === ui.benchVisitId);
+      if(v && code){
+        v.tests = (v.tests || []).filter(c => c !== code);
+        if(v.results){
+          delete v.results[code];
+          delete v.results[code + '__num'];
+        }
+        if(v.microReports) delete v.microReports[code];
+        if(v.customOverrides) delete v.customOverrides[code];
+        if(v.reportLayout){
+          if(Array.isArray(v.reportLayout.order)) v.reportLayout.order = v.reportLayout.order.filter(k => k !== code);
+          if(v.reportLayout.pages) delete v.reportLayout.pages[code];
+        }
+        // Recalculate visit total cleanly
+        const catMap = getCatalogMap();
+        const partner = v.partnerId ? (state.partners || []).find(p => p.id === v.partnerId) : null;
+        let newSub = 0;
+        (v.tests || []).forEach(c => {
+          const pPrice = (partner && partner.prices && partner.prices[c] !== undefined) ? Number(partner.prices[c]) : null;
+          const rPrice = (catMap[c] && catMap[c].price !== undefined) ? Number(catMap[c].price) : 0;
+          newSub += (pPrice !== null && Number.isFinite(pPrice)) ? pPrice : rPrice;
+        });
+        const disc = Number(v.discount || 0);
+        v.subtotal = newSub;
+        v.total = Math.max(0, newSub - disc);
+        runAutoFormulas(v);
+        saveState();
+        renderBench();
+        if(typeof renderVisits === 'function') renderVisits();
+        if(typeof rhRenderVisits === 'function') rhRenderVisits();
+        const tName = (catMap[code] && catMap[code].name) ? catMap[code].name : code;
+        toast(`تم حذف «${tName}» من الزيارة`, 'ok');
+      }
+      return;
+    }
     const fnBtn = e.target.closest('[data-fill-normal]');
     if(fnBtn){
       const visit = state.visits.find(v=>v.id===ui.benchVisitId);
@@ -8165,12 +8466,36 @@ body.aahl-locked #aahlAuthGate{display:flex}
       }
       return;
     }
-    if(e.target.id==='rlAutoDeptBtn' && ui.activeReportVisitId){
+    if(e.target.id==='rlSmartAutoBtn' && ui.activeReportVisitId){
       const v = state.visits.find(x=>x.id===ui.activeReportVisitId);
       if(v){
         delete v.reportLayout;
+        const units = getVisitReportUnits(v);
+        v.reportLayout = { order: units.map(u=>u.key), pages: {} };
+        units.forEach(u => { v.reportLayout.pages[u.key] = u.page; });
+        const totalP = new Set(units.map(u=>u.page)).size;
         saveState(); openReportModal(v.id, true);
-        toast('Reset to default department pages', 'ok');
+        toast(`✨ تم الترتيب الذكي تلقائياً على ${totalP} ورقة A4 (${state.settings.maxTestsPerPage||14} تحليل/ورقة)`, 'ok');
+      }
+      return;
+    }
+    if(e.target.id==='rlHideEmptyBtn' && ui.activeReportVisitId){
+      state.settings.hideEmptyOnReport = !state.settings.hideEmptyOnReport;
+      const v = state.visits.find(x=>x.id===ui.activeReportVisitId);
+      if(v) delete v.reportLayout;
+      saveState(); openReportModal(ui.activeReportVisitId, true);
+      toast(state.settings.hideEmptyOnReport ? '✅ تم إخفاء التحاليل الفارغة من الطباعة' : 'تم إظهار جميع التحاليل في الطباعة', 'ok');
+      return;
+    }
+    if(e.target.id==='rlAutoDeptBtn' && ui.activeReportVisitId){
+      const v = state.visits.find(x=>x.id===ui.activeReportVisitId);
+      if(v){
+        const map = getCatalogMap();
+        const units = ensureReportLayout(v);
+        const deptP = {}; let np = 1;
+        units.forEach(u => { if(!deptP[u.dept]) deptP[u.dept] = np++; v.reportLayout.pages[u.key] = deptP[u.dept]; });
+        saveState(); openReportModal(v.id, true);
+        toast('تم تقسيم الورق حسب القسم', 'ok');
       }
       return;
     }
@@ -9029,6 +9354,15 @@ body.aahl-locked #aahlAuthGate{display:flex}
     const b = document.getElementById('scanRawBox');
     b.style.display = b.style.display==='none' ? 'block' : 'none';
   });
+  document.addEventListener('change', e=>{
+    if(e.target && e.target.id==='rlMaxPerPageSel' && ui.activeReportVisitId){
+      state.settings.maxTestsPerPage = Number(e.target.value) || 14;
+      const v = state.visits.find(x=>x.id===ui.activeReportVisitId);
+      if(v) delete v.reportLayout;
+      saveState(); openReportModal(ui.activeReportVisitId, true);
+      toast(`تم ضبط سعة الورقة على ${state.settings.maxTestsPerPage} تحليل/ورقة`, 'ok');
+    }
+  });
   document.getElementById('scanHidePreviewBtn').addEventListener('click', ()=>{
     scanQueue.length = 0;
     renderScanGallery();
@@ -9096,7 +9430,7 @@ body.aahl-locked #aahlAuthGate{display:flex}
       catalog:'كتالوج التحاليل', settings:'الإعدادات والأمان'
     };
     const enLabels = {
-      visits:'Visits & Queue', register:'New Visit / Reception', bench:'Lab Bench & Results',
+      visits:'Visits & Queue', register:'New Visit / Reception', bench:'Results Entry',
       fasttext:'Fast Text Entry', ai:'AI Clinical Assistant', homeoutlab:'Home & Outlab',
       qcinv:'QC & Inventory', finance:'Daily Close & Finance', patients:'Patients Directory',
       catalog:'Test Catalog', settings:'Settings & Backup'
@@ -9530,7 +9864,7 @@ body.aahl-locked #aahlAuthGate{display:flex}
     if(match){
       ui.benchVisitId = match.id;
       switchView('bench');
-      toast(`Opened ${match.id} in Lab Bench`);
+      toast(`Opened ${match.id} in Results Entry`);
       e.target.value = '';
     } else {
       ui.visitSearch = q;
@@ -11681,7 +12015,7 @@ body.aahl-locked #aahlAuthGate{display:flex}
       const cases = bcGetClaimCases();
       if(!cases.length){
         if(typeof toast === 'function') toast('⚠️ لا توجد حالات مختارة لإصدار المطالبة', 'warn');
-        else alert('لا توجد حالات مختارة لإصدار المطالبة');
+        else toast('لا توجد حالات مختارة لإصدار المطالبة', 'err');
         return null;
       }
       const def = bcTodayArabicAndEn();
@@ -13908,6 +14242,16 @@ body.aahl-locked #aahlAuthGate{display:flex}
   });
 })();
 </script>
+
+
+<!-- Fixed Mobile Bottom Navigation Bar -->
+<nav class="mobile-bottom-nav no-print" id="mobileBottomNav" aria-label="Mobile Navigation">
+  <button type="button" class="mbn-item active" data-mbn-view="visits"><span class="mbn-ic">📋</span><span>Visits</span></button>
+  <button type="button" class="mbn-item" data-mbn-view="register"><span class="mbn-ic">➕</span><span>New</span></button>
+  <button type="button" class="mbn-item" data-mbn-view="bench"><span class="mbn-ic">🧪</span><span>Results</span></button>
+  <button type="button" class="mbn-item" data-mbn-view="fasttext"><span class="mbn-ic">📷</span><span>AI Scan</span></button>
+  <button type="button" class="mbn-item" data-mbn-view="lab2lab"><span class="mbn-ic">🤝</span><span>Partners</span></button>
+</nav>
 
 </body>
 </html>
