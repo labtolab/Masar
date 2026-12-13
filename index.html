@@ -2499,6 +2499,80 @@ body.dark-mode.mobile-mode .res-table tr{background:#162338 !important;border-co
   #view-lab2lab #rhKpiRow{grid-template-columns:repeat(2,1fr) !important;gap:8px !important}
 }
 
+
+/* ==================== EYE HIDE/SHOW TOGGLE + CLEAN PRINT PREVIEW ==================== */
+.bench-eye-btn{
+  border:1px solid #cbd5e1;background:#f8fafc;color:#334155;
+  width:24px;height:24px;border-radius:7px;cursor:pointer;
+  display:inline-flex;align-items:center;justify-content:center;
+  font-size:13px;line-height:1;padding:0;flex-shrink:0;transition:all .15s;
+}
+.bench-eye-btn:hover{background:#e2e8f0;border-color:#94a3b8}
+.bench-eye-btn.is-hidden{
+  background:#fef2f2;border-color:#fca5a5;color:#dc2626;
+}
+.struct-eye-btn{
+  border:1px solid #cbd5e1;background:#f8fafc;color:#475569;
+  width:21px;height:21px;border-radius:6px;cursor:pointer;
+  display:inline-flex;align-items:center;justify-content:center;
+  font-size:11.5px;line-height:1;padding:0;margin-inline-start:auto;transition:all .15s;
+}
+.struct-eye-btn:hover{background:#e2e8f0}
+.struct-eye-btn.is-hidden{background:#fef2f2;border-color:#fca5a5;color:#dc2626}
+.struct-grid .field label{display:flex;align-items:center;gap:5px}
+tr.bench-row-hidden,
+.field.bench-row-hidden{
+  opacity:.46;
+}
+tr.bench-row-hidden .bench-t-row strong,
+.field.bench-row-hidden label{
+  text-decoration:line-through;
+  color:#94a3b8 !important;
+}
+.hidden-pill-tag{
+  font-size:10px;font-weight:800;padding:1px 6px;border-radius:999px;
+  background:#fee2e2;color:#b91c1c;margin-inline-start:4px;text-decoration:none !important;
+}
+body.dark-mode .bench-eye-btn,
+body.dark-mode .struct-eye-btn{background:#1e293b;border-color:#334155;color:#cbd5e1}
+body.dark-mode .bench-eye-btn.is-hidden,
+body.dark-mode .struct-eye-btn.is-hidden{background:#450a0a;border-color:#dc2626;color:#fca5a5}
+
+/* Clean Print Preview Mode inside #reportModal */
+#reportModal.clean-preview .rl-bar{display:none !important}
+#reportModal.clean-preview .modal-body{
+  background:#1e293b !important;
+  padding:18px 12px !important;
+}
+#reportModal.clean-preview .a4-page{
+  box-shadow:0 16px 40px rgba(0,0,0,.45) !important;
+  border-radius:4px;
+  margin-bottom:22px !important;
+}
+.preview-banner-bar{
+  display:none;
+  background:linear-gradient(135deg,#0f172a,#1e3a5f);
+  color:#f8fafc;
+  padding:9px 14px;
+  border-radius:10px;
+  margin:0 auto 14px auto;
+  max-width:210mm;
+  font-size:12.5px;
+  font-weight:700;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  flex-wrap:wrap;
+  border:1px solid rgba(200,162,75,.5);
+}
+#reportModal.clean-preview .preview-banner-bar{display:flex !important}
+.btn-preview{
+  background:linear-gradient(135deg,#4f46e5,#3730a3);color:#fff;border:none;
+  padding:5px 10px;border-radius:8px;font-size:12px;font-weight:800;cursor:pointer;
+  display:inline-flex;align-items:center;gap:4px;
+}
+.btn-preview:hover{filter:brightness(1.08)}
+
 </style>
 </head>
 <body class="aahl-locked">
@@ -3902,7 +3976,10 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
   <div class="modal">
     <div class="modal-hdr">
       <h3 id="reportModalTitle">Official A4 Lab Report</h3>
-      <button type="button" class="btn-outline btn-sm" data-close-modal="reportModal">Close</button>
+      <div style="display:flex;gap:6px;align-items:center">
+        <button type="button" class="btn-preview btn-sm" id="toggleCleanPreviewBtn" title="التبديل بين معاينة الطباعة النظيفة وأدوات ترتيب الصفحات">👁️ Print Preview</button>
+        <button type="button" class="btn-outline btn-sm" data-close-modal="reportModal">Close</button>
+      </div>
     </div>
     <div class="modal-body" id="reportModalBody"></div>
     <div class="modal-foot">
@@ -4097,6 +4174,7 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
 <div class="bench-sticky-bar no-print" id="benchStickyBar">
   <span class="bsb-saved" id="bsbSavedBadge">✓ Saved</span>
   <button type="button" class="btn-green btn-sm" id="bsbApproveBtn">✓ Approve</button>
+  <button type="button" class="btn-preview btn-sm" id="bsbPreviewBtn">👁️ Preview</button>
   <button type="button" class="btn-primary btn-sm" id="bsbReportBtn">📄 A4</button>
   <button type="button" class="btn-wa-pdf btn-sm" id="bsbWaPdfBtn">📲 PDF</button>
 </div>
@@ -6000,6 +6078,7 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
             <td><div style="display:flex;gap:4px;flex-wrap:wrap">
               <button type="button" class="btn-teal btn-sm" data-action="open-bench" data-id="${v.id}">${tUI('🧪 Results','🧪 نتائج')}</button>
               ${v.status==='approved'?`<button type="button" class="btn-primary btn-sm" data-action="open-report" data-id="${v.id}">${tUI('📄 Report','📄 تقرير')}</button>`:`<button type="button" class="btn-green btn-sm" data-action="quick-approve" data-id="${v.id}">${tUI('✅ Approve','✅ اعتماد')}</button>`}
+              <button type="button" class="btn-preview btn-sm" data-action="print-preview" data-id="${v.id}" title="معاينة التقرير قبل الطباعة أو الإرسال">${tUI('👁️ Preview','👁️ معاينة')}</button>
               <button type="button" class="btn-edit-pt btn-sm" data-action="edit-patient" data-id="${v.id}">${tUI('✏️ Info','✏️ بيانات')}</button>
               <button type="button" class="btn-wa-pdf btn-sm" data-action="send-wa-pdf" data-id="${v.id}" title="${tUI('Send PDF via WhatsApp','إرسال التقرير PDF واتساب')}"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:-2px;margin-left:3px"><path d="M20.52 3.48A11.86 11.86 0 0 0 12.06 0C5.49 0 .14 5.35.14 11.92c0 2.1.55 4.15 1.59 5.96L0 24l6.29-1.65a11.86 11.86 0 0 0 5.77 1.47h.01c6.57 0 11.92-5.35 11.92-11.92 0-3.18-1.24-6.17-3.47-8.42zm-8.46 18.33h-.01a9.89 9.89 0 0 1-5.04-1.38l-.36-.21-3.73.98 1-3.64-.24-.37a9.87 9.87 0 0 1-1.52-5.27c0-5.46 4.44-9.9 9.91-9.9 2.64 0 5.13 1.03 7 2.9a9.85 9.85 0 0 1 2.9 7.01c0 5.46-4.45 9.88-9.91 9.88zm5.43-7.41c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.07-.15-.67-1.61-.92-2.2-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.22 3.08c.15.2 2.1 3.21 5.09 4.5.71.31 1.27.49 1.7.63.71.23 1.36.2 1.87.12.57-.09 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.41-.07-.12-.27-.2-.57-.35z"/></svg>واتساب</button>
               <button type="button" class="btn-outline btn-sm" data-action="edit-visit" data-id="${v.id}" title="تعديل بيانات الحالة">✏️ تعديل</button>
@@ -6546,12 +6625,14 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
                   }else{
                     inputControl = `<input type="${t.type==='numeric'?'number':'text'}" step="any" class="res-input ${inpCls}" data-res-code="${t.code}" value="${esc(val)}" placeholder="Enter...">`;
                   }
+                  const isHiddenTest = !!(visit.hiddenTests && visit.hiddenTests[t.code]);
                   return `
-                    <tr>
+                    <tr class="${isHiddenTest?'bench-row-hidden':''}">
                       <td>
                         <div class="bench-t-row">
                           <button type="button" class="bench-del-test" data-del-test="${t.code}" title="حذف التحليل من الزيارة">&times;</button>
-                          <strong>${esc(spec.name)}</strong>
+                          <button type="button" class="bench-eye-btn ${isHiddenTest?'is-hidden':''}" data-toggle-hide-test="${t.code}" title="${isHiddenTest?'مخفي من تقرير المريض — اضغط لإظهاره':'ظاهر في التقرير — اضغط لإخفائه من تقرير المريض'}">${isHiddenTest?'🙈':'👁️'}</button>
+                          <strong>${esc(spec.name)}</strong>${isHiddenTest?'<span class="hidden-pill-tag">مخفي</span>':''}
                           ${t.formula ? `<span class="calc-tag">Auto</span>` : ''}
                           ${spec.isCustom ? `<span class="custom-tag">Custom</span>` : ''}
                         </div>
@@ -6587,7 +6668,11 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
           <div style="border-top:1px solid var(--border);padding:10px 14px;background:#fcfdff;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
             <div class="bench-t-row">
               <button type="button" class="bench-del-test" data-del-test="${t.code}" title="حذف التحليل من الزيارة">&times;</button>
-              <strong style="color:var(--navy);font-size:13.5px">${esc(spec.name)}</strong>
+              ${(()=>{
+                const isH = !!(visit.hiddenTests && visit.hiddenTests[t.code]);
+                return `<button type="button" class="bench-eye-btn ${isH?'is-hidden':''}" data-toggle-hide-test="${t.code}" title="${isH?'التحليل مخفي من التقرير — اضغط لإظهاره':'إخفاء التحليل بالكامل من التقرير'}">${isH?'🙈':'👁️'}</button>`;
+              })()}
+              <strong style="color:var(--navy);font-size:13.5px;${(visit.hiddenTests && visit.hiddenTests[t.code])?'text-decoration:line-through;opacity:.5':''}">${esc(spec.name)}</strong>
             </div>
             <div style="display:flex;gap:6px">
               <button type="button" class="btn-outline btn-sm" data-inline-edit="${t.code}">✎ Rename</button>
@@ -6605,22 +6690,24 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
                 }
                 const dlId = `dl_${t.code}_${fi}`;
                 const unitBadge = f.unit ? ` <span style="font-size:11px;color:var(--teal);font-weight:800">(${esc(f.unit)})</span>` : '';
+                const isFieldHidden = !!(visit.hiddenStructFields && visit.hiddenStructFields[t.code] && visit.hiddenStructFields[t.code][f.k]);
+                const fEyeBtn = `<button type="button" class="struct-eye-btn ${isFieldHidden?'is-hidden':''}" data-toggle-hide-field="${t.code}" data-field-key="${esc(f.k)}" title="${isFieldHidden?'الخانة مخفية من التقرير — اضغط لإظهارها':'إخفاء هذه الخانة من تقرير المريض'}">${isFieldHidden?'🙈':'👁️'}</button>`;
                 if(f.isComment){
-                  return secHdr + `<div class="field" style="grid-column:1/-1">
-                    <label>${esc(f.k)}</label>
+                  return secHdr + `<div class="field ${isFieldHidden?'bench-row-hidden':''}" style="grid-column:1/-1">
+                    <label><span>${esc(f.k)}</span>${fEyeBtn}</label>
                     <input type="text" list="${dlId}" value="${esc(curObj[f.k]||'')}" placeholder="Optional clinical comment..." data-struct-code="${t.code}" data-struct-field="${esc(f.k)}">
                     <datalist id="${dlId}">${f.opts.filter(Boolean).map(o=>`<option value="${esc(o)}"></option>`).join('')}</datalist>
                   </div>`;
                 }
                 if(f.freeText){
-                  return secHdr + `<div class="field">
-                    <label>${esc(f.k)}${unitBadge} <span style="font-size:10px;color:var(--muted);font-weight:600">(pick or type)</span></label>
+                  return secHdr + `<div class="field ${isFieldHidden?'bench-row-hidden':''}">
+                    <label><span>${esc(f.k)}${unitBadge}</span>${fEyeBtn}</label>
                     <input type="text" list="${dlId}" value="${esc(curObj[f.k]||'')}" placeholder="Select or type..." data-struct-code="${t.code}" data-struct-field="${esc(f.k)}">
                     <datalist id="${dlId}">${f.opts.map(o=>`<option value="${esc(o)}"></option>`).join('')}</datalist>
                   </div>`;
                 }
-                return secHdr + `<div class="field">
-                  <label>${esc(f.k)}${unitBadge}</label>
+                return secHdr + `<div class="field ${isFieldHidden?'bench-row-hidden':''}">
+                  <label><span>${esc(f.k)}${unitBadge}</span>${fEyeBtn}</label>
                   <select data-struct-code="${t.code}" data-struct-field="${esc(f.k)}">
                     <option value="">-- Select --</option>
                     ${f.opts.map(o=>`<option value="${esc(o)}" ${curObj[f.k]===o?'selected':''}>${esc(o)}</option>`).join('')}
@@ -6671,6 +6758,7 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
             <button type="button" class="btn-soft btn-sm" id="benchAddTestBtn">${tUI('+ Add Test','+ إضافة تحليل')}</button>
             <button type="button" class="btn-outline btn-sm" id="benchSaveDraftBtn">${tUI('Save In Review','حفظ للمراجعة')}</button>
             <button type="button" class="btn-green btn-sm" id="benchApproveBtn">${tUI('✓ Approve','✓ اعتماد نهائي')}</button>
+            <button type="button" class="btn-preview btn-sm" id="benchPreviewBtn" title="معاينة التقرير قبل الطباعة أو الإرسال">${tUI('👁️ Print Preview','👁️ معاينة التقرير')}</button>
             <button type="button" class="btn-primary btn-sm" id="benchPrintBtn">${tUI('📄 A4 Report','📄 تقرير A4')}</button>
           </div>
         </div>
@@ -7011,12 +7099,14 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
 
     // Build base unit list
     let rawUnits = [];
+    const hiddenMap = visit.hiddenTests || {};
     if(hasFullCbc){
       cbcBundle.codes.forEach(c=>used.add(c));
-      rawUnits.push({ key:'UNIT_CBC', label:'CBC 5-Part Differential (Panel)', dept:'Hematology', codes:cbcBundle.codes.filter(c=>visit.tests.includes(c)) });
+      const visCbc = cbcBundle.codes.filter(c=>visit.tests.includes(c) && !hiddenMap[c]);
+      if(visCbc.length) rawUnits.push({ key:'UNIT_CBC', label:'CBC 5-Part Differential (Panel)', dept:'Hematology', codes:visCbc });
     }
     visit.tests.forEach(c=>{
-      if(used.has(c)) return;
+      if(used.has(c) || hiddenMap[c]) return;
       const t = map[c]; if(!t) return;
       rawUnits.push({ key:c, label:t.name, dept:t.dept, codes:[c] });
     });
@@ -7421,8 +7511,10 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
         if(hasSecs){
           let lastSec = '';
           const rows = [];
+          const hiddenFieldsMap = (visit.hiddenStructFields && visit.hiddenStructFields[t.code]) ? visit.hiddenStructFields[t.code] : {};
           let commentTxt = '';
           t.fields.forEach(f=>{
+            if(hiddenFieldsMap[f.k]) return;
             if(f.isComment){
               commentTxt = (obj[f.k] || '').trim();
               return;
@@ -7457,7 +7549,7 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
             <table class="a4-tbl">
               <thead><tr><th style="width:42%">Parameter</th><th style="width:58%;text-align:left">Result</th></tr></thead>
               <tbody>
-                ${t.fields.map(f=>`<tr><td class="a4-t-name">${esc(f.k)}</td><td style="text-align:left;font-weight:700">${esc(obj[f.k]||'—')}</td></tr>`).join('')}
+                ${t.fields.filter(f=>!(visit.hiddenStructFields && visit.hiddenStructFields[t.code] && visit.hiddenStructFields[t.code][f.k])).map(f=>`<tr><td class="a4-t-name">${esc(f.k)}</td><td style="text-align:left;font-weight:700">${esc(obj[f.k]||'—')}</td></tr>`).join('')}
               </tbody>
             </table>
           `;
@@ -7550,7 +7642,11 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
       `;
     }).join('');
 
-    document.getElementById('reportModalBody').innerHTML = `${designerHTML}<div class="a4-stack">${pagesHTML}</div>`;
+    const previewBannerHTML = `<div class="preview-banner-bar no-print">
+      <span>👁️ <strong>Print Preview</strong> — معاينة مطابقة 100% لشكل الطباعة وملف الـ PDF (${totalPages} صفحة)</span>
+      <button type="button" class="btn-outline btn-sm" style="background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.3)" id="exitCleanPreviewInlineBtn">⚙️ تعديل ترتيب الصفحات</button>
+    </div>`;
+    document.getElementById('reportModalBody').innerHTML = `${previewBannerHTML}${designerHTML}<div class="a4-stack">${pagesHTML}</div>`;
     openModal('reportModal');
   }
 
@@ -9276,7 +9372,7 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
         approveVisitSafely(v, 'Bench Approved');
       }
     }
-    if(e.target.id==='benchPrintBtn' && ui.benchVisitId){ openReportModal(ui.benchVisitId); }
+    if(e.target.id==='benchPrintBtn' && ui.benchVisitId){ setCleanPreviewMode(false); openReportModal(ui.benchVisitId); }
     if(e.target.id==='toggleQuickPasteBtn'){
       const d = document.getElementById('quickPasteDrawer');
       if(d){ d.classList.toggle('open'); const ta = document.getElementById('quickPasteInput'); if(d.classList.contains('open') && ta) ta.focus(); }
@@ -10835,6 +10931,79 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
   document.getElementById('bsbApproveBtn')?.addEventListener('click', ()=>{
     document.getElementById('benchApproveBtn')?.click();
   });
+  
+  /* ==================== EYE HIDE/SHOW HANDLERS & PRINT PREVIEW MODE ==================== */
+  function setCleanPreviewMode(on){
+    const m = document.getElementById('reportModal');
+    if(!m) return;
+    m.classList.toggle('clean-preview', !!on);
+    const btn = document.getElementById('toggleCleanPreviewBtn');
+    if(btn) btn.textContent = on ? '⚙️ Edit Layout' : '👁️ Print Preview';
+  }
+  function openPrintPreview(visitId){
+    openReportModal(visitId);
+    setCleanPreviewMode(true);
+  }
+  document.getElementById('toggleCleanPreviewBtn')?.addEventListener('click', ()=>{
+    const m = document.getElementById('reportModal');
+    setCleanPreviewMode(!m?.classList.contains('clean-preview'));
+  });
+  document.getElementById('bsbPreviewBtn')?.addEventListener('click', ()=>{
+    if(ui.benchVisitId) openPrintPreview(ui.benchVisitId);
+  });
+  document.addEventListener('click', e=>{
+    if(e.target.id === 'benchPreviewBtn' && ui.benchVisitId){
+      openPrintPreview(ui.benchVisitId);
+      return;
+    }
+    if(e.target.id === 'exitCleanPreviewInlineBtn'){
+      setCleanPreviewMode(false);
+      return;
+    }
+    const prevAct = e.target.closest('[data-action="print-preview"]');
+    if(prevAct){
+      e.preventDefault(); e.stopPropagation();
+      openPrintPreview(prevAct.dataset.id);
+      return;
+    }
+    // Toggle Hide/Show whole test on patient report
+    const eyeTest = e.target.closest('[data-toggle-hide-test]');
+    if(eyeTest && ui.benchVisitId){
+      e.preventDefault(); e.stopPropagation();
+      const code = eyeTest.getAttribute('data-toggle-hide-test');
+      const v = state.visits.find(x=>x.id===ui.benchVisitId);
+      if(v && code){
+        if(!v.hiddenTests) v.hiddenTests = {};
+        v.hiddenTests[code] = !v.hiddenTests[code];
+        if(!v.hiddenTests[code]) delete v.hiddenTests[code];
+        v.updatedAt = new Date().toISOString();
+        saveState();
+        renderBench();
+        toast(v.hiddenTests[code] ? `🙈 تم إخفاء (${code}) من تقرير المريض` : `👁️ تم إظهار (${code}) في تقرير المريض`, 'ok');
+      }
+      return;
+    }
+    // Toggle Hide/Show individual field in Urine / Stool / Semen on patient report
+    const eyeField = e.target.closest('[data-toggle-hide-field]');
+    if(eyeField && ui.benchVisitId){
+      e.preventDefault(); e.stopPropagation();
+      const code = eyeField.getAttribute('data-toggle-hide-field');
+      const fk = eyeField.getAttribute('data-field-key');
+      const v = state.visits.find(x=>x.id===ui.benchVisitId);
+      if(v && code && fk){
+        if(!v.hiddenStructFields) v.hiddenStructFields = {};
+        if(!v.hiddenStructFields[code]) v.hiddenStructFields[code] = {};
+        v.hiddenStructFields[code][fk] = !v.hiddenStructFields[code][fk];
+        if(!v.hiddenStructFields[code][fk]) delete v.hiddenStructFields[code][fk];
+        v.updatedAt = new Date().toISOString();
+        saveState();
+        renderBench();
+        toast(v.hiddenStructFields[code][fk] ? `🙈 تم إخفاء خانة "${fk}" من التقرير` : `👁️ تم إظهار خانة "${fk}" في التقرير`, 'ok');
+      }
+      return;
+    }
+  });
+
   document.getElementById('bsbReportBtn')?.addEventListener('click', ()=>{
     if(ui.benchVisitId) openReportModal(ui.benchVisitId);
   });
