@@ -4339,55 +4339,56 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
     {code:'HCV', name:'HCV Antibodies', dept:'Immunology & Hormones', subGroup:'VIRAL SEROLOGY', method:'Automated ECLIA / Rapid Assay', type:'qual', unit:'', price:140, options:['Negative','Positive'], normal:'Negative'},
 
     // CLINICAL PATHOLOGY (STRUCTURED)
-    {code:'URINE', name:'Complete Urine Analysis', dept:'Clinical Pathology', type:'structured', unit:'', price:90,
+    {code:'URINE', name:'Urine Analysis', dept:'Clinical Pathology', type:'structured', unit:'', price:90,
       fields:[
-        {k:'Color', opts:['Yellow','Pale Yellow','Amber Yellow','Reddish','Dark Yellow'], def:'Yellow'},
-        {k:'Aspect', opts:['Clear','Slightly Turbid','Turbid'], def:'Clear'},
-        {k:'Specific Gravity', opts:['1.010','1.015','1.020','1.025','1.030'], def:'1.020'},
-        {k:'pH', opts:['Acidic','Alkaline','Neutral'], def:'Acidic'},
-        {k:'Albumin', opts:['Nil','Trace','+','++','+++'], def:'Nil'},
-        {k:'Glucose', opts:['Nil','Trace','+','++','+++'], def:'Nil'},
-        {k:'Ketones', opts:['Nil','Trace','+','++'], def:'Nil'},
-        {k:'Pus Cells / HPF', freeText:true, opts:['0-2','2-4','4-6','6-8','8-10','10-15','15-20','20-30','30-40','50-60','Over 100'], def:'0-2'},
-        {k:'RBCs / HPF', freeText:true, opts:['0-2','2-4','4-6','5-8','10-15','15-20','20-30','40-50','Over 100'], def:'0-2'},
-        {k:'Epithelial Cells', freeText:true, opts:['Nil','Few','+','++','+++','++++'], def:'Few'},
-        {k:'Crystals', freeText:true, opts:[
-          'Nil',
-          'Calcium Oxalate (+)','Calcium Oxalate (++)','Calcium Oxalate (+++)',
-          'Uric Acid (+)','Uric Acid (++)','Uric Acid (+++)',
-          'Amorphous Urates (+)','Amorphous Urates (++)','Amorphous Urates (+++)',
-          'Amorphous Phosphates (+)','Amorphous Phosphates (++)','Amorphous Phosphates (+++)',
-          'Triple Phosphate (+)','Triple Phosphate (++)','Triple Phosphate (+++)',
-          'Calcium Carbonate (+)','Calcium Carbonate (++)','Calcium Carbonate (+++)',
-          'Cystine (+)','Cystine (++)','Cystine (+++)',
-          'Tyrosine (+)','Tyrosine (++)','Tyrosine (+++)',
-          'Leucine (+)','Leucine (++)','Leucine (+++)',
-          'Cholesterol (+)','Cholesterol (++)','Cholesterol (+++)',
-          'Bilirubin (+)','Bilirubin (++)','Bilirubin (+++)'
-        ], def:'Nil'},
-        {k:'Casts', opts:['Nil','Hyaline','Granular','WBC Casts'], def:'Nil'}
+        {k:'Colour', sec:'Physical Examination', ref:'Yellow / Pale Yellow', opts:['Yellow','Pale Yellow','Amber Yellow','Dark Yellow','Straw','Reddish','Brownish','Smoky','Colorless'], def:'Yellow'},
+        {k:'Aspect', sec:'Physical Examination', ref:'Clear', opts:['Clear','Slightly Turbid','Turbid','Cloudy','Hazy'], def:'Clear'},
+        {k:'pH', sec:'Physical Examination', ref:'5.0 - 7.5', freeText:true, opts:['5.0','5.5','6.0','6.5','7.0','7.5','8.0','Acidic','Alkaline','Neutral'], def:'6.0'},
+        {k:'Specific Gravity', sec:'Physical Examination', ref:'1010 - 1025', freeText:true, opts:['1005','1010','1015','1020','1025','1030'], def:'1015'},
+        {k:'Urine Hb', sec:'Physical Examination', ref:'Nil', opts:['Nil','Trace','+','++','+++'], def:'Nil'},
+        {k:'Urine RBCs', sec:'Physical Examination', ref:'Nil', opts:['Nil','Trace','+','++','+++'], def:'Nil'},
+        {k:'Protein', sec:'Chemical Examination', ref:'Nil', opts:['Nil','Trace','+','++','+++','++++'], def:'Nil'},
+        {k:'Glucose', sec:'Chemical Examination', ref:'Nil', opts:['Nil','Trace','+','++','+++','++++'], def:'Nil'},
+        {k:'Acetone', sec:'Chemical Examination', ref:'Nil', opts:['Nil','Trace','+','++','+++'], def:'Nil'},
+        {k:'Nitrite', sec:'Chemical Examination', ref:'Nil', opts:['Nil','Positive'], def:'Nil'},
+        {k:'Bilirubin', sec:'Chemical Examination', ref:'Nil', opts:['Nil','Trace','+','++','+++'], def:'Nil'},
+        {k:'Urobilinogen', sec:'Chemical Examination', ref:'Normal trace', opts:['Normal trace','Normal','+','++','+++'], def:'Normal trace'},
+        {k:'Pus cells', sec:'Microscopical Examination', unit:'/HPF', ref:'0-2 /HPF', freeText:true, opts:['0-2','2-4','3-5','5-8','8-10','10-15','15-20','20-30','30-40','40-50','Over 50','Over 100'], def:'0-2'},
+        {k:'RBC', sec:'Microscopical Examination', unit:'/HPF', ref:'0-2 /HPF', freeText:true, opts:['0-2','2-4','3-5','5-8','8-10','10-15','15-20','20-30','Over 50','Over 100'], def:'0-2'},
+        {k:'Epithelial cells', sec:'Microscopical Examination', ref:'Nil / Few', opts:['Nil','Few (+)','Moderate (++)','Many (+++)'], def:'Nil'},
+        {k:'Crystals', sec:'Microscopical Examination', ref:'Nil', freeText:true, opts:['Nil','Calcium oxalate (+)','Calcium oxalate (++)','Calcium oxalate (+++)','Uric acid (+)','Uric acid (++)','Uric acid (+++)','Triple phosphate (+)','Triple phosphate (++)'], def:'Nil'},
+        {k:'Amorphous', sec:'Microscopical Examination', ref:'Nil', freeText:true, opts:['Nil','Amorphous urates (+)','Amorphous urates (++)','Amorphous urates (+++)','Amorphous phosphates (+)','Amorphous phosphates (++)','Amorphous phosphates (+++)'], def:'Nil'},
+        {k:'Mucus', sec:'Microscopical Examination', ref:'Nil', opts:['Nil','Few (+)','Moderate (++)','Many (+++)'], def:'Nil'},
+        {k:'Casts', sec:'Microscopical Examination', ref:'Nil', freeText:true, opts:['Nil','Hyaline casts','Granular casts','WBC casts','RBC casts','Waxy casts'], def:'Nil'},
+        {k:'Parasites', sec:'Microscopical Examination', ref:'Nil', freeText:true, opts:['Nil','Trichomonas vaginalis'], def:'Nil'},
+        {k:'Ova', sec:'Microscopical Examination', ref:'Nil', freeText:true, opts:['Nil','Schistosoma haematobium ova'], def:'Nil'},
+        {k:'Bacteria', sec:'Microscopical Examination', ref:'Nil', opts:['Nil','Few (+)','Moderate (++)','Many (+++)'], def:'Nil'},
+        {k:'Yeast', sec:'Microscopical Examination', ref:'Nil', opts:['Nil','Few (+)','Moderate (++)','Many (+++)'], def:'Nil'},
+        {k:'Comment', sec:'Microscopical Examination', ref:'', freeText:true, isComment:true, opts:['','Suggest Urine Culture & Sensitivity','Repeat on clean-catch midstream sample'], def:''}
       ]
     },
-    {code:'STOOL', name:'Complete Stool Analysis', dept:'Clinical Pathology', type:'structured', unit:'', price:90,
+    {code:'STOOL', name:'Stool Analysis', dept:'Clinical Pathology', type:'structured', unit:'', price:90,
       fields:[
-        {k:'Color', sec:'PHYSICAL EXAMINATION', ref:'Brown', opts:['Brown','Yellowish Brown','Light Brown','Dark Brown','Greenish','Black (Melena)','Reddish','Clay / Pale'], def:'Brown'},
-        {k:'Consistency', sec:'PHYSICAL EXAMINATION', ref:'Formed / Soft', opts:['Formed','Semi-Formed','Soft','Loose','Watery','Hard'], def:'Formed'},
-        {k:'Odor', sec:'PHYSICAL EXAMINATION', ref:'Characteristic', opts:['Characteristic','Offensive','Putrid','Foul'], def:'Characteristic'},
-        {k:'Reaction (pH)', sec:'PHYSICAL EXAMINATION', ref:'Acidic / Neutral', opts:['Acidic','Alkaline','Neutral'], def:'Acidic'},
-        {k:'Mucus', sec:'PHYSICAL EXAMINATION', ref:'Absent', opts:['Absent','Trace','+','++','+++'], def:'Absent'},
-        {k:'Blood (Macroscopic)', sec:'PHYSICAL EXAMINATION', ref:'Absent', opts:['Absent','Trace','Present (+)','Present (++)'], def:'Absent'},
-        {k:'Worms / Segments', sec:'PHYSICAL EXAMINATION', ref:'Absent', opts:['Absent','Present (Enterobius)','Present (Ascaris)','Present (Taenia segments)'], def:'Absent'},
-        {k:'Occult Blood', sec:'CHEMICAL EXAMINATION', ref:'Negative', opts:['Not Done','Negative','Positive (+)','Positive (++)'], def:'Negative'},
-        {k:'Reducing Substances', sec:'CHEMICAL EXAMINATION', ref:'Negative', opts:['Not Done','Negative','Positive (+)','Positive (++)'], def:'Negative'},
-        {k:'Pus Cells / HPF', sec:'MICROSCOPIC EXAMINATION', ref:'0-2 /HPF', opts:['0-2','2-4','3-5','5-8','8-10','10-15','15-20','20-30','30-40','Over 50','Over 100'], def:'0-2'},
-        {k:'RBCs / HPF', sec:'MICROSCOPIC EXAMINATION', ref:'0-2 /HPF', opts:['0-2','2-4','3-5','5-8','8-10','10-15','15-20','20-30','Over 50'], def:'0-2'},
-        {k:'Epithelial Cells', sec:'MICROSCOPIC EXAMINATION', ref:'Few', opts:['Nil','Few','Moderate','Many'], def:'Few'},
-        {k:'Undigested Food / Starch', sec:'MICROSCOPIC EXAMINATION', ref:'Nil / Few', opts:['Nil','Few (+)','Moderate (++)','Many (+++)'], def:'Few (+)'},
-        {k:'Fat Globules', sec:'MICROSCOPIC EXAMINATION', ref:'Absent', opts:['Absent','Few (+)','Moderate (++)','Many (+++)'], def:'Absent'},
-        {k:'Yeast Cells / Fungi', sec:'MICROSCOPIC EXAMINATION', ref:'Absent', opts:['Absent','Few (+)','Moderate (++)','Many (+++)'], def:'Absent'},
-        {k:'Ova / Helminths', sec:'PARASITES & PROTOZOA', ref:'No Ova seen', opts:['No Ova seen','Hymenolepis nana ova','Ascaris lumbricoides ova','Ancylostoma duodenale ova','Enterobius vermicularis ova','Schistosoma mansoni ova','Fasciola hepatica ova','Taenia species ova'], def:'No Ova seen'},
-        {k:'Protozoa (Cysts / Trophozoites)', sec:'PARASITES & PROTOZOA', ref:'No Cysts or Trophozoites seen', opts:['No Cysts or Trophozoites seen','Entamoeba histolytica cysts','Entamoeba histolytica trophozoites','Giardia lamblia cysts','Giardia lamblia trophozoites','Entamoeba coli cysts','Blastocystis hominis','Cryptosporidium oocysts'], def:'No Cysts or Trophozoites seen'},
-        {k:'Larvae', sec:'PARASITES & PROTOZOA', ref:'No Larvae seen', opts:['No Larvae seen','Strongyloides stercoralis larvae'], def:'No Larvae seen'}
+        {k:'Consistency', sec:'Physical Examination', ref:'Formed / Soft', opts:['Formed','Semi-formed','Soft','Loose','Watery','Hard'], def:'Formed'},
+        {k:'Colour', sec:'Physical Examination', ref:'Brown', opts:['Brown','Yellowish','Yellowish Brown','Light Brown','Dark Brown','Greenish','Black (Melena)','Reddish','Clay / Pale'], def:'Brown'},
+        {k:'pH', sec:'Physical Examination', ref:'Alkaline / Neutral', opts:['Alkaline','Acidic','Neutral'], def:'Alkaline'},
+        {k:'Odour', sec:'Physical Examination', ref:'Characteristic / Offensive', opts:['Offensive','Characteristic','Foul','Putrid'], def:'Offensive'},
+        {k:'Mucus', sec:'Physical Examination', ref:'Nil', opts:['Nil','Trace','+','++','+++'], def:'Nil'},
+        {k:'Blood', sec:'Physical Examination', ref:'Nil', opts:['Nil','Trace','+','++','+++','Present'], def:'Nil'},
+        {k:'Worms', sec:'Physical Examination', ref:'Nil', opts:['Nil','Present (Enterobius)','Present (Ascaris)','Present (Taenia segments)'], def:'Nil'},
+        {k:'Pus cells', sec:'Microscopic Examination', unit:'/HPF', ref:'0-2 /HPF', freeText:true, opts:['0-2','2-4','3-5','5-8','8-10','10-15','15-20','20-30','30-40','40-50','Over 50','Over 100'], def:'0-2'},
+        {k:'RBCs', sec:'Microscopic Examination', unit:'/HPF', ref:'0-2 /HPF', freeText:true, opts:['0-2','2-4','3-5','5-8','8-10','10-15','15-20','20-30','Over 50'], def:'0-2'},
+        {k:'Starch', sec:'Microscopic Examination', ref:'Nil', opts:['Nil','Few (+)','Moderate (++)','Many (+++)'], def:'Nil'},
+        {k:'Fat', sec:'Microscopic Examination', ref:'Nil', opts:['Nil','Few (+)','Moderate (++)','Many (+++)'], def:'Nil'},
+        {k:'Muscle fibers', sec:'Microscopic Examination', ref:'Nil', opts:['Nil','Few (+)','Moderate (++)','Many (+++)'], def:'Nil'},
+        {k:'Vegetable cells', sec:'Microscopic Examination', ref:'Nil', opts:['Nil','Few (+)','Moderate (++)','Many (+++)'], def:'Nil'},
+        {k:'Ova', sec:'Microscopic Examination', ref:'Nil', freeText:true, opts:['Nil','Hymenolepis nana ova','Ascaris lumbricoides ova','Ancylostoma duodenale ova','Enterobius vermicularis ova','Schistosoma mansoni ova','Fasciola hepatica ova','Taenia species ova'], def:'Nil'},
+        {k:'Cyst', sec:'Microscopic Examination', ref:'Nil', freeText:true, opts:['Nil','Entamoeba histolytica cysts','Entamoeba histolytica trophozoites','Giardia lamblia cysts','Giardia lamblia trophozoites','Entamoeba coli cysts','Blastocystis hominis','Cryptosporidium oocysts'], def:'Nil'},
+        {k:'Bacteria', sec:'Microscopic Examination', ref:'Nil / Few', opts:['Nil','Few (+)','Moderate (++)','Many (+++)'], def:'Nil'},
+        {k:'Yeast', sec:'Microscopic Examination', ref:'Nil', opts:['Nil','Few (+)','Moderate (++)','Many (+++)'], def:'Nil'},
+        {k:'Other', sec:'Microscopic Examination', ref:'Nil', freeText:true, opts:['Nil','Epithelial cells (+)','Charcot-Leyden crystals','Strongyloides larvae','Trichomonas hominis'], def:'Nil'},
+        {k:'Undigested food', sec:'Microscopic Examination', ref:'Nil / Few', opts:['Nil','Few (+)','Moderate (++)','Many (+++)'], def:'Nil'},
+        {k:'Comment', sec:'Microscopic Examination', ref:'', freeText:true, isComment:true, opts:['','No ova or parasites seen','Suggest H. pylori Ag in stool','Suggest Occult Blood in stool'], def:''}
       ]
     },
     // COAGULATION PROFILE
@@ -6593,24 +6594,40 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
               <button type="button" class="btn-soft btn-sm" data-fill-normal="${t.code}">⚡ Fill All Normal</button>
             </div>
           </div>
-          <div class="struct-grid">
-            ${t.fields.map((f,fi)=>{
-              const dlId = `dl_${t.code}_${fi}`;
-              if(f.freeText){
-                return `<div class="field">
-                  <label>${esc(f.k)} <span style="font-size:10px;color:var(--teal);font-weight:600">(pick or type)</span></label>
-                  <input type="text" list="${dlId}" value="${esc(curObj[f.k]||'')}" placeholder="Select or type..." data-struct-code="${t.code}" data-struct-field="${esc(f.k)}">
-                  <datalist id="${dlId}">${f.opts.map(o=>`<option value="${esc(o)}"></option>`).join('')}</datalist>
+                    <div class="struct-grid">
+            ${(()=>{
+              let lastSec = '';
+              return t.fields.map((f,fi)=>{
+                let secHdr = '';
+                if(f.sec && f.sec !== lastSec){
+                  lastSec = f.sec;
+                  secHdr = `<div style="grid-column:1/-1;background:linear-gradient(90deg,rgba(11,31,58,.08),transparent);border-inline-start:3px solid #0d9488;padding:6px 10px;border-radius:6px;font-weight:900;font-size:12.5px;color:var(--navy);margin-top:${fi>0?'6px':'0'}">${esc(f.sec)}</div>`;
+                }
+                const dlId = `dl_${t.code}_${fi}`;
+                const unitBadge = f.unit ? ` <span style="font-size:11px;color:var(--teal);font-weight:800">(${esc(f.unit)})</span>` : '';
+                if(f.isComment){
+                  return secHdr + `<div class="field" style="grid-column:1/-1">
+                    <label>${esc(f.k)}</label>
+                    <input type="text" list="${dlId}" value="${esc(curObj[f.k]||'')}" placeholder="Optional clinical comment..." data-struct-code="${t.code}" data-struct-field="${esc(f.k)}">
+                    <datalist id="${dlId}">${f.opts.filter(Boolean).map(o=>`<option value="${esc(o)}"></option>`).join('')}</datalist>
+                  </div>`;
+                }
+                if(f.freeText){
+                  return secHdr + `<div class="field">
+                    <label>${esc(f.k)}${unitBadge} <span style="font-size:10px;color:var(--muted);font-weight:600">(pick or type)</span></label>
+                    <input type="text" list="${dlId}" value="${esc(curObj[f.k]||'')}" placeholder="Select or type..." data-struct-code="${t.code}" data-struct-field="${esc(f.k)}">
+                    <datalist id="${dlId}">${f.opts.map(o=>`<option value="${esc(o)}"></option>`).join('')}</datalist>
+                  </div>`;
+                }
+                return secHdr + `<div class="field">
+                  <label>${esc(f.k)}${unitBadge}</label>
+                  <select data-struct-code="${t.code}" data-struct-field="${esc(f.k)}">
+                    <option value="">-- Select --</option>
+                    ${f.opts.map(o=>`<option value="${esc(o)}" ${curObj[f.k]===o?'selected':''}>${esc(o)}</option>`).join('')}
+                  </select>
                 </div>`;
-              }
-              return `<div class="field">
-                <label>${esc(f.k)}</label>
-                <select data-struct-code="${t.code}" data-struct-field="${esc(f.k)}">
-                  <option value="">--</option>
-                  ${f.opts.map(o=>`<option value="${esc(o)}" ${(curObj[f.k]||'')===o?'selected':''}>${esc(o)}</option>`).join('')}
-                </select>
-              </div>`;
-            }).join('')}
+              }).join('');
+            })()}
           </div>
         `;
       });
@@ -7391,8 +7408,8 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
       let structHTML = '';
       function isStructuredValAbnormal(f, rawVal){
         const s = String(rawVal || '').trim().toLowerCase();
-        if(!s || s === '—' || s === 'not done' || s === 'absent' || s === 'negative' || s === 'nil' || s === 'none' || s.startsWith('no ') || s === '0-2' || s === '2-4' || s === 'few' || s === 'few (+)' || s === 'formed' || s === 'semi-formed' || s === 'soft' || s === 'brown' || s === 'yellowish brown' || s === 'light brown' || s === 'characteristic' || s === 'acidic' || s === 'neutral') return false;
-        if(/(present|positive|over |\+\+|\+\+\+|cyst|trophozoite|ova|larva|melena|reddish|watery|loose|putrid|offensive|foul|entamoeba|giardia|ascaris|hymenolepis|ancylostoma|enterobius|schistosoma|fasciola|taenia|blastocystis|cryptosporidium|strongyloides)/i.test(s)) return true;
+        if(!s || s === '—' || s === 'not done' || s === 'absent' || s === 'negative' || s === 'nil' || s === 'none' || s.startsWith('no ') || s === '0-2' || s === '2-4' || s === 'few' || s === 'few (+)' || s === 'formed' || s === 'semi-formed' || s === 'soft' || s === 'brown' || s === 'yellowish brown' || s === 'light brown' || s === 'characteristic' || s === 'offensive' || s === 'acidic' || s === 'alkaline' || s === 'neutral' || s === 'yellow' || s === 'pale yellow' || s === 'amber yellow' || s === 'straw' || s === 'clear' || s === 'normal trace' || s === 'normal') return false;
+        if(/(present|positive|over |\+\+|\+\+\+|cyst|trophozoite|ova|larva|melena|reddish|watery|loose|putrid|offensive|foul|entamoeba|giardia|ascaris|hymenolepis|ancylostoma|enterobius|schistosoma|fasciola|taenia|blastocystis|cryptosporidium|strongyloides|turbid|cloudy|smoky|oxalate|uric acid|urates|phosphates|casts|trichomonas)/i.test(s)) return true;
         const mNum = s.match(/^(\d+)/);
         if(mNum && (f.k.includes('Pus') || f.k.includes('RBC')) && parseInt(mNum[1], 10) >= 5) return true;
         return false;
@@ -7404,20 +7421,29 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
         if(hasSecs){
           let lastSec = '';
           const rows = [];
+          let commentTxt = '';
           t.fields.forEach(f=>{
-            const val = obj[f.k] || f.def || '—';
-            if(val === 'Not Done') return;
+            if(f.isComment){
+              commentTxt = (obj[f.k] || '').trim();
+              return;
+            }
+            const rawVal = obj[f.k] !== undefined && obj[f.k] !== '' ? obj[f.k] : (f.def || '—');
+            if(rawVal === 'Not Done') return;
             if(f.sec && f.sec !== lastSec){
               lastSec = f.sec;
-              rows.push(`<tr style="background:#eef4fb"><td colspan="3" style="font-weight:900;font-size:10.5px;color:#0b1f3a;letter-spacing:.5px;padding:5px 8px;border-top:1.5px solid #cbd5e1">${esc(f.sec)}</td></tr>`);
+              rows.push(`<tr style="background:#eef4fb"><td colspan="3" style="font-weight:900;font-size:10.5px;color:#0b1f3a;letter-spacing:.5px;padding:5px 8px;border-top:1.5px solid #cbd5e1">${esc(f.sec.toUpperCase())}</td></tr>`);
             }
-            const abn = isStructuredValAbnormal(f, val);
+            const abn = isStructuredValAbnormal(f, rawVal);
+            const valWithUnit = f.unit && rawVal !== '—' && !String(rawVal).includes('/HPF') ? `${rawVal} ${f.unit}` : rawVal;
             rows.push(`<tr>
-              <td class="a4-t-name" style="padding:4.5px 8px">${esc(f.k)}</td>
-              <td style="text-align:left;padding:4.5px 8px;font-weight:${abn?'900':'700'};color:${abn?'#b91c1c':'#0f172a'}">${esc(val)}${abn?' <span style="font-size:9.5px;background:#fee2e2;color:#991b1b;padding:1px 5px;border-radius:4px;margin-left:4px">ABNORMAL</span>':''}</td>
-              <td style="text-align:left;padding:4.5px 8px;color:#64748b;font-size:11px">${esc(f.ref || '—')}</td>
+              <td class="a4-t-name" style="padding:4px 8px">${esc(f.k)}</td>
+              <td style="text-align:left;padding:4px 8px;font-weight:${abn?'900':'700'};color:${abn?'#b91c1c':'#0f172a'}">${esc(valWithUnit)}${abn?' <span style="font-size:9.5px;background:#fee2e2;color:#991b1b;padding:1px 5px;border-radius:4px;margin-left:4px">ABNORMAL</span>':''}</td>
+              <td style="text-align:left;padding:4px 8px;color:#64748b;font-size:11px">${esc(f.ref || '—')}</td>
             </tr>`);
           });
+          if(commentTxt){
+            rows.push(`<tr style="background:#f8fafc"><td class="a4-t-name" style="padding:5px 8px;font-weight:800">Comment</td><td colspan="2" style="text-align:left;padding:5px 8px;font-weight:700;color:#0f172a">${esc(commentTxt)}</td></tr>`);
+          }
           structHTML += `
             <div class="a4-sec-bar" style="margin-top:8px">${esc(spec.name.toUpperCase())}</div>
             <table class="a4-tbl">
@@ -10291,8 +10317,14 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
       // Upgrade STOOL fields to full 18-field 4-section clinical report
       const defStool = DEFAULT_CATALOG.find(t=>t.code==='STOOL');
       const curStool = state.catalog.find(t=>t.code==='STOOL');
-      if(defStool && curStool && (!curStool.fields || curStool.fields.length < 15)){
+      if(defStool && curStool && (!curStool.fields || !curStool.fields.some(f=>f && f.k==='Muscle fibers'))){
         curStool.fields = JSON.parse(JSON.stringify(defStool.fields));
+      }
+      const defUrine = DEFAULT_CATALOG.find(t=>t.code==='URINE');
+      const curUrine = state.catalog.find(t=>t.code==='URINE');
+      if(defUrine && curUrine && (!curUrine.fields || !curUrine.fields.some(f=>f && f.k==='Urine Hb'))){
+        curUrine.name = defUrine.name;
+        curUrine.fields = JSON.parse(JSON.stringify(defUrine.fields));
       }
       // Update HPYL & OCCULT display names for easy search
       const curHpyl = state.catalog.find(t=>t.code==='HPYL');
