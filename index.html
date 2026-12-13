@@ -1483,14 +1483,18 @@ body.dark-mode table.bc-grid td.age input{background:#0f172a;color:#f8fafc;borde
 
 /* ---------- Blockchain Report Preview Overlay & Exact A4 Layout ---------- */
 #bcPreviewOverlay{
-  display:none;position:fixed;inset:0;z-index:9999;background:#eef1f5;overflow:auto;
+  display:none;position:fixed;inset:0;z-index:9999;background:#eef1f5;overflow:hidden;
 }
-#bcPreviewOverlay.open{display:block}
+#bcPreviewOverlay.open{display:flex;flex-direction:column}
 #bcPreviewBar{
-  position:sticky;top:0;z-index:10;background:#12263F;color:#fff;padding:10px 18px;
-  display:flex;gap:10px;align-items:center;flex-wrap:wrap;box-shadow:0 2px 8px rgba(0,0,0,.2);
+  flex-shrink:0;position:relative;z-index:10;background:#12263F;color:#fff;padding:10px 14px;
+  display:flex;gap:8px;align-items:center;flex-wrap:wrap;box-shadow:0 2px 10px rgba(0,0,0,.28);
 }
-#bcPreviewMsg{font-size:13px;color:#ffe9a8;font-weight:600}
+#bcPreviewBar .bc-btn{padding:8px 13px;font-size:13px}
+#bcPreviewMsg{font-size:12.5px;color:#ffe9a8;font-weight:700;width:100%;line-height:1.45}
+#bcPreviewPages{
+  flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;padding:12px 8px 28px;
+}
 
 .bc-report-scope{
   font-family:Calibri,Carlito,"Segoe UI",Tahoma,Arial,sans-serif;
@@ -1744,14 +1748,44 @@ table.bc-grid td.t input[type=text]:focus,table.bc-grid td.t select:focus{
 .bc-btn.vir-on{background:#6d28d9;color:#fff}
 
 .bc-sticky-actions{
-  position:sticky;bottom:10px;z-index:20;
-  background:rgba(255,255,255,.94);backdrop-filter:blur(8px);
-  border:1px solid #cbd5e1;border-radius:14px;padding:10px 16px;
-  box-shadow:0 8px 24px rgba(15,23,42,.12);
-  display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;
+  position:static;
+  background:#ffffff;
+  border:1px solid #cbd5e1;border-radius:14px;padding:12px 14px;
+  box-shadow:0 2px 10px rgba(15,23,42,.06);
+  display:flex;flex-direction:column;gap:10px;
+}
+.bc-actions-grid{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:8px;width:100%;
+}
+.bc-actions-grid .bc-btn{
+  width:100%;justify-content:center;padding:10px 12px;font-size:13px;
+}
+.bc-switcher-bar{
+  background:linear-gradient(135deg,#f0fdfa,#eff6ff);
+  border:1.5px solid #99f6e4;border-radius:14px;padding:10px 12px;
+  display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;
+}
+.bc-switcher-bar select{
+  flex:1;min-width:210px;padding:9px 12px;border-radius:10px;
+  border:1.5px solid #0E9F8E;background:#fff;color:#0f172a;
+  font-weight:700;font-size:13px;font-family:inherit;cursor:pointer;
+}
+.bc-live-claim-pill{
+  display:inline-flex;align-items:center;gap:6px;
+  background:#ecfdf5;color:#065f46;border:1px solid #a7f3d0;
+  padding:4px 10px;border-radius:999px;font-size:12.5px;font-weight:800;
 }
 body.dark-mode .bc-sticky-actions{
-  background:rgba(17,28,45,.95);border-color:#334155;box-shadow:0 8px 24px rgba(0,0,0,.45);
+  background:#111c2d;border-color:#334155;box-shadow:0 4px 14px rgba(0,0,0,.35);
+}
+body.dark-mode .bc-switcher-bar{
+  background:linear-gradient(135deg,#0f2937,#111c2d);border-color:#1e4e4a;
+}
+body.dark-mode .bc-switcher-bar select{
+  background:#0f172a;color:#f8fafc;border-color:#0E9F8E;
+}
+body.dark-mode .bc-live-claim-pill{
+  background:#064e3b;color:#a7f3d0;border-color:#059669;
 }
 body.dark-mode .bc-progress-bar-wrap{background:#111c2d;border-color:#263244}
 body.dark-mode .bc-prog-track{background:#1e293b}
@@ -3256,6 +3290,20 @@ body.dark-mode .struct-eye-btn.is-hidden{background:#450a0a;border-color:#dc2626
           <div id="l2lPartnerBlockchain">
             <!-- Sub-tab: Entry & Reports -->
             <div id="bcTabEntry" style="display:flex;flex-direction:column;gap:12px">
+              <!-- Quick Saved-Batch Switcher & Fast Actions Bar -->
+              <div class="bc-switcher-bar" id="bcQuickBatchBar">
+                <div style="display:flex;align-items:center;gap:8px;flex:1;min-width:220px;flex-wrap:wrap">
+                  <span style="font-weight:800;font-size:13px;color:#0f2942;white-space:nowrap">📂 فتح/تعديل دفعة:</span>
+                  <select id="bcQuickBatchSelect" title="اختر أي دفعة محفوظة لتعديلها أو إدخال نتائجها أو إضافة حالات جديدة">
+                    <option value="">✨ دفعة جديدة / الجدول الحالي</option>
+                  </select>
+                </div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap">
+                  <button type="button" class="bc-btn teal mini" id="bcQuickSaveTopBtn">💾 حفظ وتحديث المطالبة</button>
+                  <button type="button" class="bc-btn mini" style="background:#0f766e" id="bcQuickNewBatchBtn">➕ دفعة جديدة</button>
+                </div>
+              </div>
+
               <div class="bc-top-grid">
                 <!-- Smart Request Import -->
                 <div class="bc-card" style="display:flex;flex-direction:column;justify-content:space-between">
@@ -3312,7 +3360,10 @@ body.dark-mode .struct-eye-btn.is-hidden{background:#450a0a;border-color:#dc2626
               <!-- Live Progress & Quick Speed Tools Bar -->
               <div class="bc-progress-bar-wrap">
                 <div class="bc-prog-top">
-                  <div id="bcProgSummary" style="font-weight:700">مكتمل: 0 / 0 حالة</div>
+                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                    <div id="bcProgSummary" style="font-weight:700">مكتمل: 0 / 0 حالة</div>
+                    <span class="bc-live-claim-pill" id="bcLiveClaimPill">💰 المطالبة: 0 ج.م</span>
+                  </div>
                   <div class="bc-quick-tools">
                     <input type="text" id="bcGridSearch" placeholder="🔎 بحث سريع بالكود...">
                     <button type="button" class="bc-chip-btn" id="bcBtnOnlyPending">⏳ الناقص فقط</button>
@@ -3328,15 +3379,15 @@ body.dark-mode .struct-eye-btn.is-hidden{background:#450a0a;border-color:#dc2626
                 <datalist id="bcHcvPcrOpts"><option value="Not Detected"><option value="< 15 IU/mL"><option value="Detected"></datalist><table class="bc-grid" id="bcGrid"></table>
               </div>
 
-              <!-- Sticky Bottom Action Bar -->
+              <!-- Static Bottom Action Panel (Non-Floating) -->
               <div class="bc-sticky-actions">
-                <div style="display:flex;gap:8px;flex-wrap:wrap">
-                  <button type="button" class="bc-btn teal" id="bcBtnPreviewAll">🖨️ معاينة وطباعة الكل / PDF</button>
-                  <button type="button" class="bc-btn" id="bcBtnSaveBatch">💾 حفظ كشف اليوم بالأرشيف</button>
-                  <button type="button" class="bc-btn" style="background:#0f766e" id="bcBtnSaveAndNew">💾➕ حفظ وبداية حالات جديدة</button>
-                  <button type="button" class="bc-btn sec" id="bcBtnQuickClaim">💰 مطالبة هذه الدفعة</button>
+                <div class="bc-actions-grid">
+                  <button type="button" class="bc-btn" id="bcBtnSaveBatch">💾 حفظ الدفعة والمطالبة</button>
+                  <button type="button" class="bc-btn sec" id="bcBtnQuickClaim">💰 معاينة وحفظ المطالبة</button>
+                  <button type="button" class="bc-btn teal" id="bcBtnPreviewAll">🖨️ طباعة التقارير / PDF</button>
+                  <button type="button" class="bc-btn" style="background:#0f766e" id="bcBtnSaveAndNew">💾➕ حفظ وبداية دفعة جديدة</button>
                 </div>
-                <span class="bc-note" style="margin:0">تلميح: اضغط <b>Enter</b> بعد كل قراءة للانتقال التلقائي للخانة التالية بسرعة.</span>
+                <span class="bc-note" style="margin:0">💡 يمكنك حفظ الحالات الآن حتى قبل كتابة النتائج وستسمّع تلقائياً في المطالبات، ثم العودة للدفعة من القائمة العلوية في أي وقت لإدخال النتائج.</span>
               </div>
             </div>
 
@@ -4343,8 +4394,9 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
 
 <div id="bcPreviewOverlay" class="bc-report-scope">
   <div id="bcPreviewBar">
+    <button type="button" class="bc-btn sec" id="bcBtnClosePreview" style="background:#fff;color:#0f2942;font-weight:800">↩️ رجوع</button>
+    <button type="button" class="bc-btn" id="bcBtnSavePreviewClaim" style="display:none;background:#059669;color:#fff;font-weight:800">💾 حفظ المطالبة</button>
     <button type="button" class="bc-btn teal" id="bcBtnDoPrint">🖨️ طباعة / حفظ PDF</button>
-    <button type="button" class="bc-btn sec" id="bcBtnClosePreview">↩️ رجوع للتعديل</button>
     <span id="bcPreviewMsg"></span>
   </div>
   <div id="bcPreviewPages"></div>
@@ -12408,6 +12460,14 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
       }
       if(fillEl) fillEl.style.width = pct + '%';
 
+      const liveClaimEl = document.getElementById('bcLiveClaimPill');
+      if(liveClaimEl && typeof bcCalcClaimStats === 'function'){
+        const validCases = cases.filter(c => String(c.code || '').trim() !== '');
+        const st = bcCalcClaimStats(validCases, bcStore.prices);
+        liveClaimEl.textContent = `💰 المطالبة: ${st.grandTotal.toLocaleString('en-US')} ج.م (${st.casesCount} حالة · ${st.totalTests} فحص)`;
+      }
+      if(typeof bcRenderQuickBatchSelect === 'function') bcRenderQuickBatchSelect();
+
       const heroStats = document.getElementById('bcHeroStats');
       if(heroStats){
         const totalDays = bcStore.batches.length;
@@ -12552,7 +12612,12 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
         `${N} تقرير` + (flagged.length ? ` — ⚠️ راجع حالات Equivocal/Reactive: ${flagged.join(' , ')}` : ' — جميع النتائج Non-Reactive / Negative');
       const dRep = bcParseDateParts((bcStore.draft && bcStore.draft.date) || '');
       bcCurrentPrintTitle = 'نتائج بلوكتشين - ' + bcFormatFileDate({ dateKey: dRep.dateKey, dateAr: dRep.dateAr });
+      bcActivePreviewClaim = null;
+      const _saveClBtn = document.getElementById('bcBtnSavePreviewClaim');
+      if(_saveClBtn) _saveClBtn.style.display = 'none';
       document.getElementById('bcPreviewOverlay').classList.add('open');
+      const _pgWrap = document.getElementById('bcPreviewPages');
+      if(_pgWrap) _pgWrap.scrollTop = 0;
     }
 
     let bcCurrentPrintTitle = '';
@@ -12644,17 +12709,149 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
       };
     }
 
+    let bcActivePreviewClaim = null;
+
+    function bcUpsertClaim(claimObj){
+      if(!claimObj) return null;
+      if(!Array.isArray(bcStore.claims)) bcStore.claims = [];
+      const refKey = String(claimObj.ref || '').trim();
+      const dateKey = String(claimObj.dateKey || '').trim();
+      const exIdx = bcStore.claims.findIndex(x =>
+        (refKey && x.ref === refKey) || (dateKey && x.dateKey === dateKey)
+      );
+      if(exIdx >= 0){
+        const prev = bcStore.claims[exIdx];
+        bcStore.claims[exIdx] = Object.assign({}, prev, claimObj, {
+          id: prev.id || claimObj.id || ('CLM-' + (dateKey || Date.now())),
+          createdAt: prev.createdAt || claimObj.createdAt || new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+          paid: !!prev.paid,
+          paidAt: prev.paidAt || ''
+        });
+        return bcStore.claims[exIdx];
+      }else{
+        const created = Object.assign({
+          id: claimObj.id || ('CLM-' + (dateKey || Date.now())),
+          createdAt: new Date().toISOString(),
+          paid: false,
+          paidAt: ''
+        }, claimObj);
+        bcStore.claims.unshift(created);
+        return created;
+      }
+    }
+
+    function bcAutoSyncClaimForBatch(batch){
+      if(!batch || !Array.isArray(batch.cases) || !batch.cases.length) return null;
+      const validCases = batch.cases.filter(c => String(c.code || '').trim() !== '');
+      if(!validCases.length) return null;
+      const dInfo = bcParseDateParts(batch.dateKey || batch.date);
+      const st = bcCalcClaimStats(validCases, bcStore.prices);
+      return bcUpsertClaim({
+        id: 'CLM-' + dInfo.dateKey,
+        dateKey: dInfo.dateKey,
+        ref: dInfo.claimRef,
+        dateAr: batch.dateAr || dInfo.dateAr,
+        dateEn: batch.dateEn || dInfo.dateEn,
+        prices: Object.assign({}, bcStore.prices),
+        cases: JSON.parse(JSON.stringify(validCases)),
+        grandTotal: st.grandTotal
+      });
+    }
+
+    function bcHealZeroClaims(){
+      let changed = false;
+      if(!Array.isArray(bcStore.claims)) bcStore.claims = [];
+      if(!Array.isArray(bcStore.batches)) bcStore.batches = [];
+      // 1. Reconcile every batch with its claim if claim is missing, 0 EGP, or has fewer cases than the batch
+      bcStore.batches.forEach(b => {
+        const validCases = (b.cases || []).filter(c => String(c.code || '').trim() !== '');
+        if(!validCases.length) return;
+        const dInfo = bcParseDateParts(b.dateKey || b.date);
+        const st = bcCalcClaimStats(validCases, bcStore.prices);
+        const ex = bcStore.claims.find(cl => cl.ref === dInfo.claimRef || cl.dateKey === dInfo.dateKey);
+        if(!ex){
+          if(st.grandTotal > 0){
+            bcAutoSyncClaimForBatch(b);
+            changed = true;
+          }
+        }else if((Number(ex.grandTotal) || 0) === 0 && st.grandTotal > 0){
+          bcAutoSyncClaimForBatch(b);
+          changed = true;
+        }else if((ex.cases || []).length < validCases.length && st.grandTotal >= (Number(ex.grandTotal) || 0)){
+          bcAutoSyncClaimForBatch(b);
+          changed = true;
+        }
+      });
+      // 2. Also fix any standalone claim whose grandTotal is 0 but its own cases have billable tests
+      bcStore.claims.forEach(cl => {
+        if((Number(cl.grandTotal) || 0) === 0 && Array.isArray(cl.cases) && cl.cases.length){
+          const st = bcCalcClaimStats(cl.cases, cl.prices || bcStore.prices);
+          if(st.grandTotal > 0){
+            cl.grandTotal = st.grandTotal;
+            cl.prices = Object.assign({}, cl.prices || bcStore.prices);
+            changed = true;
+          }
+        }
+      });
+      return changed;
+    }
+
+    function bcRenderQuickBatchSelect(){
+      const sel = document.getElementById('bcQuickBatchSelect');
+      if(!sel) return;
+      const curKey = bcStore.draft && bcStore.draft.date ? bcParseDateParts(bcStore.draft.date).dateKey : '';
+      let opts = '<option value="">✨ دفعة جديدة / الجدول الحالي</option>';
+      (bcStore.batches || []).forEach(b => {
+        const dk = b.dateKey || bcParseDateParts(b.date).dateKey;
+        const cases = b.cases || [];
+        const doneCnt = cases.filter(c => bcCaseStatus(c).done).length;
+        const st = bcCalcClaimStats(cases, bcStore.prices);
+        const label = `${b.dateAr || b.date} · ${cases.length} حالة (مكتمل ${doneCnt}/${cases.length}) · ${st.grandTotal.toLocaleString('en-US')} ج.م`;
+        opts += `<option value="${b.id}"${dk === curKey ? ' selected' : ''}>${label}</option>`;
+      });
+      sel.innerHTML = opts;
+    }
+
+    function bcLoadBatchIntoDraft(batchId, silent){
+      const b = (bcStore.batches || []).find(x => x.id === batchId);
+      if(!b) return false;
+      bcStore.draft = {
+        date: b.date,
+        ref0: b.ref0 || 1827,
+        note: b.note || '',
+        cases: JSON.parse(JSON.stringify(b.cases || []))
+      };
+      bcSave();
+      bcRenderAll();
+      bcUpdateProgressAndHero();
+      if(!silent && typeof toast === 'function'){
+        toast(`📂 تم فتح دفعة ${b.dateAr || b.date} (${(b.cases || []).length} حالة) — يمكنك إدخال النتائج أو إضافة حالات جديدة`, 'ok');
+      }
+      return true;
+    }
+
     function bcSaveCurrentBatch(opts){
-      const allowEmptyResults = !!(opts && opts.allowEmptyResults);
-      if(!allowEmptyResults){
-        const errs = bcValidateCases(bcStore.draft.cases, bcStore.draft.date, bcStore.draft.ref0);
+      const isEvent = opts && typeof opts === 'object' && ('target' in opts || 'preventDefault' in opts);
+      const strictResults = !!(opts && !isEvent && opts.strictResults);
+      const silent = !!(opts && !isEvent && opts.silent);
+      const nonEmptyCases = (bcStore.draft.cases || []).filter(c => String(c.code || '').trim() !== '');
+      if(!nonEmptyCases.length){
+        bcShowErrors(['⚠️ أضف حالة واحدة على الأقل (بكود مريض) قبل الحفظ.']);
+        if(!silent && typeof toast === 'function') toast('⚠️ لا توجد حالات بأكواد لحفظها', 'warn');
+        return null;
+      }
+      if(strictResults){
+        const errs = bcValidateCases(nonEmptyCases, bcStore.draft.date, bcStore.draft.ref0);
         bcShowErrors(errs);
         if(errs.length) return null;
+      }else{
+        bcShowErrors([]);
       }
       const dInfo = bcParseDateParts(bcStore.draft.date);
       const yr = dInfo.dateKey.slice(0, 4);
       const ref0 = Number(bcStore.draft.ref0) || 1827;
-      const clonedCases = bcStore.draft.cases.map((c, i) => {
+      const clonedCases = nonEmptyCases.map((c, i) => {
         const resFlags = [];
         let hasAllResults = true;
         BC_TESTS.forEach(t => {
@@ -12724,10 +12921,15 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
         if(refInput) refInput.value = bcStore.draft.ref0;
       }
 
+      const syncedClaim = bcAutoSyncClaimForBatch(savedBatch);
       bcSave();
-      if(!opts || !opts.silent){
-        if(typeof logAudit === 'function') logAudit('Lab2Lab Blockchain', `Saved day batch ${dInfo.dateKey} (${savedBatch.cases.length} cases)`);
-        if(typeof toast === 'function') toast(`✅ تم حفظ وتجميع كشف يوم ${dInfo.dateAr} (${savedBatch.cases.length} حالة) في الأرشيف`, 'ok');
+      bcUpdateProgressAndHero();
+      if(bcSubTab === 'archive') bcRenderArchive();
+      if(bcSubTab === 'claims') bcRenderClaimsStub();
+      if(!silent){
+        const clTxt = syncedClaim ? ` · المطالبة ${syncedClaim.ref}: ${Number(syncedClaim.grandTotal || 0).toLocaleString('en-US')} ج.م` : '';
+        if(typeof logAudit === 'function') logAudit('Lab2Lab Blockchain', `Saved day batch ${dInfo.dateKey} (${savedBatch.cases.length} cases${clTxt})`);
+        if(typeof toast === 'function') toast(`✅ تم حفظ دفعة ${dInfo.dateAr} (${savedBatch.cases.length} حالة)${clTxt}`, 'ok');
       }
       return savedBatch;
     }
@@ -13380,11 +13582,20 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
     function bcOpenClaimPreview(claimObj){
       const pagesHtml = bcBuildClaimPagesHTML(claimObj);
       const st = bcCalcClaimStats(claimObj.cases, claimObj.prices);
+      bcActivePreviewClaim = Object.assign({}, claimObj, {
+        grandTotal: st.grandTotal,
+        prices: Object.assign({}, claimObj.prices || bcStore.prices),
+        cases: JSON.parse(JSON.stringify(claimObj.cases || []))
+      });
       bcCurrentPrintTitle = 'مطالبة مالية - ' + bcFormatFileDate(claimObj);
-      document.getElementById('bcPreviewPages').innerHTML = pagesHtml;
+      const pagesEl = document.getElementById('bcPreviewPages');
+      pagesEl.innerHTML = pagesHtml;
       document.getElementById('bcPreviewMsg').textContent =
         `${bcCurrentPrintTitle} (${claimObj.ref}) — ${st.casesCount} حالة · ${st.totalTests} فحص · الصافي: ${st.grandTotal.toLocaleString('en-US')} جنيه`;
+      const saveBtn = document.getElementById('bcBtnSavePreviewClaim');
+      if(saveBtn) saveBtn.style.display = 'inline-flex';
       document.getElementById('bcPreviewOverlay').classList.add('open');
+      pagesEl.scrollTop = 0;
     }
 
     function bcRenderClaimsStub(){
@@ -13522,11 +13733,12 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
     document.getElementById('bcClBtnSave')?.addEventListener('click', () => {
       const obj = bcBuildCurrentClaimObj();
       if(!obj) return;
-      bcStore.claims.unshift(obj);
+      const saved = bcUpsertClaim(obj);
       bcSave();
       bcRenderClaimsStub();
-      if(typeof logAudit === 'function') logAudit('Lab2Lab Blockchain Claim', `Saved claim ${obj.ref} (${obj.grandTotal} EGP)`);
-      if(typeof toast === 'function') toast(`✅ تم حفظ المطالبة ${obj.ref} بنجاح`, 'ok');
+      bcUpdateProgressAndHero();
+      if(typeof logAudit === 'function') logAudit('Lab2Lab Blockchain Claim', `Saved claim ${saved.ref} (${saved.grandTotal} EGP)`);
+      if(typeof toast === 'function') toast(`✅ تم حفظ/تحديث المطالبة ${saved.ref} (${Number(saved.grandTotal||0).toLocaleString('en-US')} ج.م) بنجاح`, 'ok');
     });
     document.getElementById('bcClSavedList')?.addEventListener('click', e => {
       const pr = e.target.closest('[data-cl-print]');
@@ -13838,6 +14050,14 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
       if(e.target.closest('#bcBtnClosePreview')){
         document.getElementById('bcPreviewOverlay')?.classList.remove('open');
         document.title = bcOrigDocTitle;
+      }else if(e.target.closest('#bcBtnSavePreviewClaim')){
+        if(bcActivePreviewClaim){
+          const saved = bcUpsertClaim(bcActivePreviewClaim);
+          bcSave();
+          bcRenderAll();
+          bcUpdateProgressAndHero();
+          if(typeof toast === 'function') toast(`✅ تم حفظ المطالبة ${saved.ref} (${Number(saved.grandTotal||0).toLocaleString('en-US')} ج.م) ومزامنتها`, 'ok');
+        }
       }else if(e.target.closest('#bcBtnDoPrint')){
         bcPrintPreviewPages();
       }
@@ -13968,16 +14188,46 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
         if(typeof toast === 'function') toast('⚠️ لا توجد حالات في الجدول لإصدار المطالبة', 'warn');
         return;
       }
+      const savedBatch = bcSaveCurrentBatch({ silent: true });
       const dInfo = bcParseDateParts(bcStore.draft.date);
-      const st = bcCalcClaimStats(validCases, bcStore.prices);
+      const casesForClaim = savedBatch ? savedBatch.cases : validCases;
+      const st = bcCalcClaimStats(casesForClaim, bcStore.prices);
       bcOpenClaimPreview({
+        id: 'CLM-' + dInfo.dateKey,
+        dateKey: dInfo.dateKey,
         ref: dInfo.claimRef,
         dateAr: dInfo.dateAr,
         dateEn: dInfo.dateEn,
         prices: Object.assign({}, bcStore.prices),
-        cases: validCases,
+        cases: casesForClaim,
         grandTotal: st.grandTotal
       });
+    });
+
+    // Quick Batch Switcher & Top Bar Listeners
+    document.getElementById('bcQuickBatchSelect')?.addEventListener('change', e => {
+      const val = e.target.value;
+      if(!val){
+        // Start a blank new batch (auto-saving current non-empty work silently first)
+        const hasCases = (bcStore.draft.cases || []).some(c => String(c.code || '').trim() !== '');
+        if(hasCases) bcSaveCurrentBatch({ silent: true });
+        bcStore.draft.cases = [bcNewCase('', '', false)];
+        bcStore.draft.note = '';
+        bcStore.draft.date = todayFormatted();
+        bcSave();
+        bcRenderAll();
+        bcUpdateProgressAndHero();
+        if(typeof toast === 'function') toast('✨ تم فتح جدول دفعة جديدة', 'info');
+        return;
+      }
+      // Auto-save any unsaved valid rows in current draft before switching
+      const hasCases = (bcStore.draft.cases || []).some(c => String(c.code || '').trim() !== '');
+      if(hasCases) bcSaveCurrentBatch({ silent: true });
+      bcLoadBatchIntoDraft(val, false);
+    });
+    document.getElementById('bcQuickSaveTopBtn')?.addEventListener('click', () => bcSaveCurrentBatch());
+    document.getElementById('bcQuickNewBatchBtn')?.addEventListener('click', () => {
+      document.getElementById('bcBtnSaveAndNew')?.click();
     });
 
     // Save & Start New Batch button
@@ -15514,6 +15764,7 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
     });
 
     bcLoad();
+    if(bcHealZeroClaims()) bcSave(true);
     updateL2LBadges();
     bcUpdateProgressAndHero();
 
@@ -15561,6 +15812,11 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
         }
       }catch(e){}
       bcCloudHydrated = true;
+      if(bcHealZeroClaims()){
+        bcSave();
+        bcRenderAll();
+        bcUpdateProgressAndHero();
+      }
     })();
   })();
 
