@@ -2421,6 +2421,84 @@ body.dark-mode.mobile-mode .res-table tr{background:#162338 !important;border-co
   .bench-sticky-bar,.bench-mobile-switcher{display:none !important}
 }
 
+
+/* ==================== LAB-TO-LAB SPACIOUS & USER-FRIENDLY UI UPGRADE ==================== */
+#view-lab2lab .l2l-wrap{gap:16px}
+#view-lab2lab .l2l-hero{
+  background:linear-gradient(135deg,#0b1f3a 0%,#15315b 100%) !important;
+  border:1.5px solid rgba(200,162,75,.45) !important;
+  border-radius:16px !important;
+  padding:16px 18px !important;
+  box-shadow:0 8px 24px rgba(11,31,58,.18);
+}
+#view-lab2lab .l2l-hero-title h2{font-size:19px !important;font-weight:900 !important;color:#fff !important;margin:0}
+#view-lab2lab .l2l-hero-title p{font-size:13px !important;color:#cbd5e1 !important;margin:4px 0 0 0}
+#view-lab2lab .l2l-hero-partners{gap:8px !important;margin-top:10px}
+#view-lab2lab .l2l-ptab{
+  padding:10px 16px !important;
+  font-size:14px !important;
+  font-weight:800 !important;
+  border-radius:11px !important;
+  min-height:42px;
+  background:rgba(255,255,255,.1) !important;
+  color:#e2e8f0 !important;
+  border:1.5px solid rgba(255,255,255,.2) !important;
+}
+#view-lab2lab .l2l-ptab.active{
+  background:linear-gradient(135deg,#0d9488,#0f766e) !important;
+  color:#fff !important;
+  border-color:#2dd4bf !important;
+  box-shadow:0 4px 12px rgba(13,148,136,.35);
+}
+#view-lab2lab .l2l-stab{
+  padding:9px 15px !important;
+  font-size:13.5px !important;
+  font-weight:800 !important;
+  border-radius:10px !important;
+  min-height:40px;
+}
+#view-lab2lab .bc-btn{
+  padding:8px 13px !important;
+  font-size:13px !important;
+  font-weight:800 !important;
+  border-radius:9px !important;
+  min-height:36px;
+}
+#view-lab2lab .bc-btn.mini{
+  padding:7px 11px !important;
+  font-size:12.5px !important;
+  min-height:34px;
+}
+#view-lab2lab #rhKpiRow{
+  grid-template-columns:repeat(auto-fit,minmax(165px,1fr)) !important;
+  gap:12px !important;
+}
+#view-lab2lab #rhKpiRow > div{
+  padding:15px 16px !important;
+  border-radius:14px !important;
+}
+#view-lab2lab #rhVisitsWrap table,
+#view-lab2lab #rhLedgerWrap table{
+  font-size:14px !important;
+}
+#view-lab2lab #rhVisitsWrap th,
+#view-lab2lab #rhVisitsWrap td{
+  padding:12px 10px !important;
+}
+#view-lab2lab input,
+#view-lab2lab select{
+  font-size:14px !important;
+  padding:9px 12px !important;
+  min-height:40px;
+  border-radius:10px !important;
+}
+@media (max-width: 900px){
+  #view-lab2lab .l2l-hero{padding:12px 13px !important}
+  #view-lab2lab .l2l-hero-title h2{font-size:16.5px !important}
+  #view-lab2lab .l2l-ptab{padding:9px 12px !important;font-size:13px !important;flex:1 1 auto;justify-content:center}
+  #view-lab2lab #rhKpiRow{grid-template-columns:repeat(2,1fr) !important;gap:8px !important}
+}
+
 </style>
 </head>
 <body class="aahl-locked">
@@ -4292,14 +4370,24 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
     },
     {code:'STOOL', name:'Complete Stool Analysis', dept:'Clinical Pathology', type:'structured', unit:'', price:90,
       fields:[
-        {k:'Color', opts:['Brown','Yellowish Brown','Greenish','Dark Brown'], def:'Brown'},
-        {k:'Consistency', opts:['Formed','Semi-Formed','Soft','Loose','Watery'], def:'Formed'},
-        {k:'Mucus', opts:['Absent','+','++','+++'], def:'Absent'},
-        {k:'Blood', opts:['Absent','Present'], def:'Absent'},
-        {k:'Pus Cells / HPF', opts:['0-2','3-5','8-10','15-20','Over 50'], def:'0-2'},
-        {k:'RBCs / HPF', opts:['0-2','3-5','8-10','15-20'], def:'0-2'},
-        {k:'Undigested Food', opts:['Few','Moderate','Many'], def:'Few'},
-        {k:'Ova & Parasites', opts:['No Ova or Parasites seen','Entamoeba histolytica cysts','Giardia lamblia cysts','H. nana ova','Enterobius vermicularis'], def:'No Ova or Parasites seen'}
+        {k:'Color', sec:'PHYSICAL EXAMINATION', ref:'Brown', opts:['Brown','Yellowish Brown','Light Brown','Dark Brown','Greenish','Black (Melena)','Reddish','Clay / Pale'], def:'Brown'},
+        {k:'Consistency', sec:'PHYSICAL EXAMINATION', ref:'Formed / Soft', opts:['Formed','Semi-Formed','Soft','Loose','Watery','Hard'], def:'Formed'},
+        {k:'Odor', sec:'PHYSICAL EXAMINATION', ref:'Characteristic', opts:['Characteristic','Offensive','Putrid','Foul'], def:'Characteristic'},
+        {k:'Reaction (pH)', sec:'PHYSICAL EXAMINATION', ref:'Acidic / Neutral', opts:['Acidic','Alkaline','Neutral'], def:'Acidic'},
+        {k:'Mucus', sec:'PHYSICAL EXAMINATION', ref:'Absent', opts:['Absent','Trace','+','++','+++'], def:'Absent'},
+        {k:'Blood (Macroscopic)', sec:'PHYSICAL EXAMINATION', ref:'Absent', opts:['Absent','Trace','Present (+)','Present (++)'], def:'Absent'},
+        {k:'Worms / Segments', sec:'PHYSICAL EXAMINATION', ref:'Absent', opts:['Absent','Present (Enterobius)','Present (Ascaris)','Present (Taenia segments)'], def:'Absent'},
+        {k:'Occult Blood', sec:'CHEMICAL EXAMINATION', ref:'Negative', opts:['Not Done','Negative','Positive (+)','Positive (++)'], def:'Negative'},
+        {k:'Reducing Substances', sec:'CHEMICAL EXAMINATION', ref:'Negative', opts:['Not Done','Negative','Positive (+)','Positive (++)'], def:'Negative'},
+        {k:'Pus Cells / HPF', sec:'MICROSCOPIC EXAMINATION', ref:'0-2 /HPF', opts:['0-2','2-4','3-5','5-8','8-10','10-15','15-20','20-30','30-40','Over 50','Over 100'], def:'0-2'},
+        {k:'RBCs / HPF', sec:'MICROSCOPIC EXAMINATION', ref:'0-2 /HPF', opts:['0-2','2-4','3-5','5-8','8-10','10-15','15-20','20-30','Over 50'], def:'0-2'},
+        {k:'Epithelial Cells', sec:'MICROSCOPIC EXAMINATION', ref:'Few', opts:['Nil','Few','Moderate','Many'], def:'Few'},
+        {k:'Undigested Food / Starch', sec:'MICROSCOPIC EXAMINATION', ref:'Nil / Few', opts:['Nil','Few (+)','Moderate (++)','Many (+++)'], def:'Few (+)'},
+        {k:'Fat Globules', sec:'MICROSCOPIC EXAMINATION', ref:'Absent', opts:['Absent','Few (+)','Moderate (++)','Many (+++)'], def:'Absent'},
+        {k:'Yeast Cells / Fungi', sec:'MICROSCOPIC EXAMINATION', ref:'Absent', opts:['Absent','Few (+)','Moderate (++)','Many (+++)'], def:'Absent'},
+        {k:'Ova / Helminths', sec:'PARASITES & PROTOZOA', ref:'No Ova seen', opts:['No Ova seen','Hymenolepis nana ova','Ascaris lumbricoides ova','Ancylostoma duodenale ova','Enterobius vermicularis ova','Schistosoma mansoni ova','Fasciola hepatica ova','Taenia species ova'], def:'No Ova seen'},
+        {k:'Protozoa (Cysts / Trophozoites)', sec:'PARASITES & PROTOZOA', ref:'No Cysts or Trophozoites seen', opts:['No Cysts or Trophozoites seen','Entamoeba histolytica cysts','Entamoeba histolytica trophozoites','Giardia lamblia cysts','Giardia lamblia trophozoites','Entamoeba coli cysts','Blastocystis hominis','Cryptosporidium oocysts'], def:'No Cysts or Trophozoites seen'},
+        {k:'Larvae', sec:'PARASITES & PROTOZOA', ref:'No Larvae seen', opts:['No Larvae seen','Strongyloides stercoralis larvae'], def:'No Larvae seen'}
       ]
     },
     // COAGULATION PROFILE
@@ -4391,7 +4479,7 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
     {code:'RF', name:'Rheumatoid Factor (RF Quant)', dept:'Immunology & Hormones', subGroup:'IMMUNOLOGY & STREPTOCOCCAL SEROLOGY', method:'Quantitative Immunoturbidimetric Assay', type:'numeric', unit:'IU/mL', price:140, ref:{M:[0,14], F:[0,14], C:[0,14]}, normalText:'< 14.0'},
     {code:'B12', name:'Vitamin B12 (Cobalamin)', dept:'Immunology & Hormones', subGroup:'VITAMINS & METABOLIC MARKERS', method:'Automated Electrochemiluminescence (ECLIA)', type:'numeric', unit:'pg/mL', price:340, ref:{M:[197,771], F:[197,771], C:[197,771]}},
     {code:'ANA', name:'Antinuclear Antibodies (ANA)', dept:'Immunology & Hormones', subGroup:'AUTOIMMUNE SEROLOGY', method:'Indirect Immunofluorescence / ELISA', type:'qual', unit:'', price:380, options:['Negative','Positive (Homogeneous)','Positive (Speckled)','Positive (Nucleolar)'], normal:'Negative'},
-    {code:'HPYL', name:'H. pylori Antigen (Stool)', dept:'Immunology & Hormones', subGroup:'GASTROINTESTINAL SEROLOGY', method:'Chromatographic Immunoassay', type:'qual', unit:'', price:200, options:['Negative','Positive'], normal:'Negative'},
+    {code:'HPYL', name:'H. pylori Ag in Stool (Antigen)', dept:'Clinical Pathology', subGroup:'GASTROINTESTINAL SEROLOGY', method:'Chromatographic Immunoassay', type:'qual', unit:'', price:200, options:['Negative','Positive'], normal:'Negative'},
     {code:'HIV', name:'HIV 1 & 2 Combo (Ag/Ab)', dept:'Immunology & Hormones', subGroup:'VIRAL SEROLOGY', method:'Automated ECLIA / 4th Gen Assay', type:'qual', unit:'', price:220, options:['Non-Reactive (Negative)','Reactive (Confirm)'], normal:'Non-Reactive (Negative)'},
 
     // ADDITIONAL HEMATOLOGY, COAGULATION & INDICES
@@ -4453,7 +4541,7 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
     {code:'PROTC', name:'Protein C Activity', dept:'Hematology', subGroup:'COAGULATION PROFILE', method:'Chromogenic Assay', type:'numeric', unit:'%', price:550, ref:{M:[70,140], F:[70,140], C:[60,130]}},
     {code:'PROTS', name:'Protein S Activity', dept:'Hematology', subGroup:'COAGULATION PROFILE', method:'Clotting / Immunoturbidimetric', type:'numeric', unit:'%', price:550, ref:{M:[65,140], F:[55,130], C:[60,130]}},
     {code:'ATIII', name:'Antithrombin III', dept:'Hematology', subGroup:'COAGULATION PROFILE', method:'Chromogenic Assay', type:'numeric', unit:'%', price:450, ref:{M:[80,120], F:[80,120], C:[80,120]}},
-    {code:'OCCULT', name:'Occult Blood in Stool', dept:'Clinical Pathology', subGroup:'STOOL CHEMISTRY', method:'Immunochemical (FIT)', type:'qual', unit:'', price:120, options:['Negative','Positive'], normal:'Negative'},
+    {code:'OCCULT', name:'Occult Blood in Stool (FOBT)', dept:'Clinical Pathology', subGroup:'STOOL CHEMISTRY', method:'Immunochemical (FIT)', type:'qual', unit:'', price:120, options:['Negative','Positive'], normal:'Negative'},
     {code:'UCULT', name:'Urine Culture & Sensitivity', dept:'Microbiology', subGroup:'BACTERIOLOGY', method:'Aerobic Culture & AST', type:'qual', unit:'', price:250, options:['No Growth after 48h','E. coli isolated (see AST)','Klebsiella pneumoniae isolated','Pseudomonas aeruginosa isolated','Enterococcus faecalis isolated'], normal:'No Growth after 48h'},
     {code:'BCULT', name:'Blood Culture & Sensitivity', dept:'Microbiology', subGroup:'BACTERIOLOGY', method:'Automated Blood Culture + AST', type:'qual', unit:'', price:450, options:['No Growth after 5 days','Staphylococcus aureus isolated','E. coli isolated','Klebsiella pneumoniae isolated'], normal:'No Growth after 5 days'},
     {code:'SCULT', name:'Stool Culture & Sensitivity', dept:'Microbiology', subGroup:'BACTERIOLOGY', method:'Enteric Aerobic Culture + AST', type:'qual', unit:'', price:250, options:['Normal Enteric Flora (No Pathogens)','Salmonella spp. isolated','Shigella spp. isolated'], normal:'Normal Enteric Flora (No Pathogens)'},
@@ -4486,7 +4574,148 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
     {code:'PCR_COVID', name:'SARS-CoV-2 (COVID-19) RNA by RT-PCR', dept:'Molecular Biology & PCR', subGroup:'RESPIRATORY PCR', method:'Real-Time RT-PCR', type:'qual', unit:'', price:550, options:['Not Detected (Negative)','Detected (Positive)'], normal:'Not Detected (Negative)'},
     {code:'PCR_HPYL', name:'Helicobacter pylori DNA by PCR (Stool)', dept:'Molecular Biology & PCR', subGroup:'INFECTIOUS DISEASE PCR', method:'Real-Time PCR', type:'qual', unit:'', price:600, options:['Not Detected','Detected (Positive)'], normal:'Not Detected'},
     {code:'PCR_JAK2', name:'JAK2 V617F Mutation by PCR', dept:'Molecular Biology & PCR', subGroup:'HEMATOLOGY & ONCOLOGY PCR', method:'Allele-Specific Real-Time PCR', type:'qual', unit:'', price:1400, options:['Not Detected (Wild Type)','Detected (Mutant Positive)'], normal:'Not Detected (Wild Type)'},
-    {code:'PCR_BCR', allowFreeInput:true, name:'BCR-ABL1 Quantitative RT-PCR (IS %)', dept:'Molecular Biology & PCR', subGroup:'HEMATOLOGY & ONCOLOGY PCR', method:'Real-Time Quantitative RT-PCR', type:'qual', unit:'% IS', price:1800, options:['Not Detected','Detected (Quantified)'], normal:'Not Detected'}
+    {code:'PCR_BCR', allowFreeInput:true, name:'BCR-ABL1 Quantitative RT-PCR (IS %)', dept:'Molecular Biology & PCR', subGroup:'HEMATOLOGY & ONCOLOGY PCR', method:'Real-Time Quantitative RT-PCR', type:'qual', unit:'% IS', price:1800, options:['Not Detected','Detected (Quantified)'], normal:'Not Detected'},
+
+    // ==================== ADDITIONAL HIGH-DEMAND CLINICAL TESTS ====================
+    // STOOL, GI & RAPID TESTS
+    {code:'HPYL_AB', name:'H. pylori Antibodies (IgG / IgM) in Serum', dept:'Immunology & Hormones', subGroup:'GASTROINTESTINAL SEROLOGY', method:'Automated ECLIA / Rapid Assay', type:'qual', unit:'', price:160, options:['Negative','Positive'], normal:'Negative'},
+    {code:'CALPROT', name:'Fecal Calprotectin (Quantitative)', dept:'Clinical Pathology', subGroup:'STOOL CHEMISTRY', method:'Quantitative Immunochromatographic / ELISA', type:'numeric', unit:'µg/g', price:480, ref:{M:[0,50], F:[0,50], C:[0,50]}, normalText:'< 50 (Normal) | 50-200 (Borderline) | > 200 (Elevated)'},
+    {code:'ROTAVIR', name:'Rotavirus / Adenovirus Antigen in Stool', dept:'Clinical Pathology', subGroup:'STOOL CHEMISTRY', method:'Chromatographic Immunoassay', type:'qual', unit:'', price:220, options:['Negative','Rotavirus Positive','Adenovirus Positive','Both Positive'], normal:'Negative'},
+    {code:'RED_SUB', name:'Stool Reducing Substances', dept:'Clinical Pathology', subGroup:'STOOL CHEMISTRY', method:'Benedict Chemical Assay', type:'qual', unit:'', price:80, options:['Negative','Trace','+','++','+++'], normal:'Negative'},
+    {code:'PREG_U', name:'Pregnancy Test in Urine (hCG Qualitative)', dept:'Clinical Pathology', subGroup:'PREGNANCY SCREENING', method:'Immunochromatographic Assay', type:'qual', unit:'', price:70, options:['Negative','Positive','Weakly Positive'], normal:'Negative'},
+
+    // DIABETES & ROUTINE COAGULATION / HEMATOLOGY
+    {code:'RBS', name:'Random Blood Sugar (RBS)', dept:'Clinical Chemistry', subGroup:'DIABETES & GLYCEMIC PROFILE', method:'Enzymatic Hexokinase / GOD-POD', type:'numeric', unit:'mg/dL', price:50, ref:{M:[70,140], F:[70,140], C:[70,140]}, normalText:'70 – 140 mg/dL'},
+    {code:'OGTT_1H', name:'OGTT (1-Hour Post 75g Glucose)', dept:'Clinical Chemistry', subGroup:'DIABETES & GLYCEMIC PROFILE', method:'Enzymatic Hexokinase', type:'numeric', unit:'mg/dL', price:70, ref:{M:[0,180], F:[0,180], C:[0,180]}, normalText:'< 180 mg/dL'},
+    {code:'OGTT_2H', name:'OGTT (2-Hour Post 75g Glucose)', dept:'Clinical Chemistry', subGroup:'DIABETES & GLYCEMIC PROFILE', method:'Enzymatic Hexokinase', type:'numeric', unit:'mg/dL', price:70, ref:{M:[0,140], F:[0,140], C:[0,140]}, normalText:'< 140 (Normal) | 140-199 (IGT) | ≥ 200 (DM)'},
+    {code:'BT', name:'Bleeding Time (BT)', dept:'Hematology', subGroup:'COAGULATION PROFILE', method:'Ivy / Duke Method', type:'numeric', unit:'min', price:60, ref:{M:[1,5], F:[1,5], C:[1,5]}},
+    {code:'CT', name:'Clotting Time (CT)', dept:'Hematology', subGroup:'COAGULATION PROFILE', method:'Lee-White Method', type:'numeric', unit:'min', price:60, ref:{M:[4,10], F:[4,10], C:[4,10]}},
+    {code:'HB_ELEC', name:'Hemoglobin Electrophoresis (HbA, HbA2, HbF, HbS)', dept:'Hematology', subGroup:'HEMOGLOBINOPATHIES', method:'Capillary Electrophoresis / HPLC', type:'qual', allowFreeInput:true, unit:'', price:380, options:['Normal Hemoglobin Pattern (HbA > 95%, HbA2 < 3.5%, HbF < 1%)','Beta-Thalassemia Trait (Elevated HbA2)','Sickle Cell Trait (HbAS)','Sickle Cell Disease (HbSS)'], normal:'Normal Hemoglobin Pattern (HbA > 95%, HbA2 < 3.5%, HbF < 1%)'},
+    {code:'COOMBS_D', name:'Direct Coombs Test (DAT)', dept:'Hematology', subGroup:'IMMUNOHEMATOLOGY', method:'Gel Card / Tube Agglutination', type:'qual', unit:'', price:140, options:['Negative','Positive (+)','Positive (++)','Positive (+++)'], normal:'Negative'},
+    {code:'COOMBS_I', name:'Indirect Coombs Test (IAT)', dept:'Hematology', subGroup:'IMMUNOHEMATOLOGY', method:'Gel Card / Tube Agglutination', type:'qual', unit:'', price:160, options:['Negative','Positive'], normal:'Negative'},
+    {code:'SICKLE', name:'Sickling Test (Sodium Metabisulfite)', dept:'Hematology', subGroup:'HEMOGLOBINOPATHIES', method:'Microscopic Reduction Test', type:'qual', unit:'', price:120, options:['Negative','Positive'], normal:'Negative'},
+
+    // HEPATITIS & VIRAL / INFECTIOUS SEROLOGY
+    {code:'HAV_M', name:'Hepatitis A Virus IgM (HAV IgM)', dept:'Immunology & Hormones', subGroup:'VIRAL SEROLOGY', method:'Automated ECLIA / ELISA', type:'qual', unit:'', price:240, options:['Non-Reactive (Negative)','Reactive (Positive)'], normal:'Non-Reactive (Negative)'},
+    {code:'HAV_G', name:'Hepatitis A Virus IgG (HAV IgG)', dept:'Immunology & Hormones', subGroup:'VIRAL SEROLOGY', method:'Automated ECLIA / ELISA', type:'qual', unit:'', price:240, options:['Non-Reactive (Negative)','Reactive (Positive — Immune)'], normal:'Non-Reactive (Negative)'},
+    {code:'HBSAB', name:'Hepatitis B Surface Antibody (Anti-HBs Quant)', dept:'Immunology & Hormones', subGroup:'VIRAL SEROLOGY', method:'Automated ECLIA', type:'numeric', unit:'mIU/mL', price:260, ref:{M:[10,1000], F:[10,1000], C:[10,1000]}, normalText:'< 10 (Non-Immune) | ≥ 10 mIU/mL (Protective Immunity)'},
+    {code:'HBEAG', name:'Hepatitis B e Antigen (HBeAg)', dept:'Immunology & Hormones', subGroup:'VIRAL SEROLOGY', method:'Automated ECLIA', type:'qual', unit:'', price:260, options:['Non-Reactive (Negative)','Reactive (Positive)'], normal:'Non-Reactive (Negative)'},
+    {code:'HBC_M', name:'Hepatitis B Core IgM (Anti-HBc IgM)', dept:'Immunology & Hormones', subGroup:'VIRAL SEROLOGY', method:'Automated ECLIA', type:'qual', unit:'', price:260, options:['Non-Reactive (Negative)','Reactive (Positive)'], normal:'Non-Reactive (Negative)'},
+    {code:'HBC_T', name:'Hepatitis B Core Total (Anti-HBc Total)', dept:'Immunology & Hormones', subGroup:'VIRAL SEROLOGY', method:'Automated ECLIA', type:'qual', unit:'', price:260, options:['Non-Reactive (Negative)','Reactive (Positive)'], normal:'Non-Reactive (Negative)'},
+    {code:'VDRL', name:'Syphilis Screening (VDRL / RPR)', dept:'Immunology & Hormones', subGroup:'INFECTIOUS SEROLOGY', method:'Flocculation Assay', type:'qual', unit:'', price:120, options:['Non-Reactive','Reactive'], normal:'Non-Reactive'},
+    {code:'TPHA', name:'Syphilis Confirmatory (TPHA)', dept:'Immunology & Hormones', subGroup:'INFECTIOUS SEROLOGY', method:'Hemagglutination Assay', type:'qual', unit:'', price:180, options:['Negative','Positive'], normal:'Negative'},
+    {code:'HSV_M', name:'Herpes Simplex Virus 1 & 2 IgM (HSV IgM)', dept:'Immunology & Hormones', subGroup:'TORCH PROFILE', method:'Automated ELISA / CLIA', type:'qual', unit:'', price:240, options:['Negative','Equivocal','Positive'], normal:'Negative'},
+    {code:'HSV_G', name:'Herpes Simplex Virus 1 & 2 IgG (HSV IgG)', dept:'Immunology & Hormones', subGroup:'TORCH PROFILE', method:'Automated ELISA / CLIA', type:'qual', unit:'', price:240, options:['Negative','Equivocal','Positive'], normal:'Negative'},
+    {code:'EBV_M', name:'Epstein-Barr Virus VCA IgM (EBV IgM)', dept:'Immunology & Hormones', subGroup:'INFECTIOUS SEROLOGY', method:'Automated ELISA / CLIA', type:'qual', unit:'', price:280, options:['Negative','Equivocal','Positive'], normal:'Negative'},
+    {code:'EBV_G', name:'Epstein-Barr Virus VCA IgG (EBV IgG)', dept:'Immunology & Hormones', subGroup:'INFECTIOUS SEROLOGY', method:'Automated ELISA / CLIA', type:'qual', unit:'', price:280, options:['Negative','Equivocal','Positive'], normal:'Negative'},
+    {code:'TYPHIDOT', name:'Typhidot (Salmonella Typhi IgM / IgG)', dept:'Immunology & Hormones', subGroup:'INFECTIOUS SEROLOGY', method:'Rapid Dot Immunoassay', type:'qual', unit:'', price:180, options:['IgM Negative / IgG Negative','IgM Positive / IgG Negative (Acute)','IgM Positive / IgG Positive','IgM Negative / IgG Positive (Past)'], normal:'IgM Negative / IgG Negative'},
+
+    // AUTOIMMUNE, ALLERGY & INFLAMMATION
+    {code:'IGE_TOT', name:'Total IgE (Allergy Screen)', dept:'Immunology & Hormones', subGroup:'ALLERGY & AUTOIMMUNE', method:'Automated ECLIA', type:'numeric', unit:'IU/mL', price:240, ref:{M:[0,100], F:[0,100], C:[0,60]}, normalText:'Adult: < 100 IU/mL | Child: < 60 IU/mL'},
+    {code:'ADS_DNA', name:'Anti-dsDNA Antibodies (Quantitative)', dept:'Immunology & Hormones', subGroup:'ALLERGY & AUTOIMMUNE', method:'Automated ELISA / CLIA', type:'numeric', unit:'IU/mL', price:320, ref:{M:[0,25], F:[0,25], C:[0,25]}, normalText:'< 25 (Negative) | 25-35 (Borderline) | > 35 (Positive)'},
+    {code:'TTG_A', name:'Anti-Tissue Transglutaminase IgA (tTG IgA — Celiac)', dept:'Immunology & Hormones', subGroup:'ALLERGY & AUTOIMMUNE', method:'Automated ELISA', type:'numeric', unit:'U/mL', price:340, ref:{M:[0,10], F:[0,10], C:[0,10]}, normalText:'< 10 U/mL (Negative)'},
+    {code:'TTG_G', name:'Anti-Tissue Transglutaminase IgG (tTG IgG — Celiac)', dept:'Immunology & Hormones', subGroup:'ALLERGY & AUTOIMMUNE', method:'Automated ELISA', type:'numeric', unit:'U/mL', price:340, ref:{M:[0,10], F:[0,10], C:[0,10]}, normalText:'< 10 U/mL (Negative)'},
+    {code:'CANCA', name:'c-ANCA (Anti-PR3)', dept:'Immunology & Hormones', subGroup:'ALLERGY & AUTOIMMUNE', method:'ELISA / IIF', type:'qual', unit:'', price:380, options:['Negative','Positive'], normal:'Negative'},
+    {code:'PANCA', name:'p-ANCA (Anti-MPO)', dept:'Immunology & Hormones', subGroup:'ALLERGY & AUTOIMMUNE', method:'ELISA / IIF', type:'qual', unit:'', price:380, options:['Negative','Positive'], normal:'Negative'},
+    {code:'CRP_HS', name:'High-Sensitivity CRP (hs-CRP)', dept:'Clinical Chemistry', subGroup:'CARDIAC & INFLAMMATORY MARKERS', method:'Immunoturbidimetric Assay', type:'numeric', unit:'mg/L', price:180, ref:{M:[0,3], F:[0,3], C:[0,3]}, normalText:'< 1.0 (Low Risk) | 1.0-3.0 (Average) | > 3.0 (High Risk)'},
+
+    // SPECIAL CHEMISTRY, CARDIAC, HORMONES & TOXICOLOGY
+    {code:'CORT_PM', name:'Serum Cortisol (Evening — PM)', dept:'Immunology & Hormones', subGroup:'ADRENAL & PITUITARY HORMONES', method:'Automated ECLIA', type:'numeric', unit:'µg/dL', price:220, ref:{M:[2.3,11.9], F:[2.3,11.9], C:[2.3,11.9]}},
+    {code:'ACTH', name:'Plasma ACTH', dept:'Immunology & Hormones', subGroup:'ADRENAL & PITUITARY HORMONES', method:'Automated ECLIA (EDTA)', type:'numeric', unit:'pg/mL', price:360, ref:{M:[7.2,63.3], F:[7.2,63.3], C:[7.2,63.3]}},
+    {code:'IGF1', name:'IGF-1 (Somatomedin C)', dept:'Immunology & Hormones', subGroup:'ADRENAL & PITUITARY HORMONES', method:'Automated CLIA', type:'numeric', unit:'ng/mL', price:420, ref:{M:[100,300], F:[100,300], C:[50,350]}},
+    {code:'BNP', name:'NT-proBNP (Heart Failure Marker)', dept:'Clinical Chemistry', subGroup:'CARDIAC & INFLAMMATORY MARKERS', method:'Automated ECLIA', type:'numeric', unit:'pg/mL', price:580, ref:{M:[0,125], F:[0,125], C:[0,125]}, normalText:'< 125 pg/mL (< 75 yrs) | < 450 pg/mL (≥ 75 yrs)'},
+    {code:'HOMOCYS', name:'Serum Homocysteine', dept:'Clinical Chemistry', subGroup:'CARDIAC & INFLAMMATORY MARKERS', method:'Enzymatic / CLIA', type:'numeric', unit:'µmol/L', price:380, ref:{M:[5,15], F:[5,15], C:[3,10]}},
+    {code:'AMMONIA', name:'Plasma Ammonia', dept:'Clinical Chemistry', subGroup:'SPECIAL CHEMISTRY', method:'Enzymatic UV Assay', type:'numeric', unit:'µg/dL', price:240, ref:{M:[18,72], F:[18,72], C:[20,80]}},
+    {code:'LACTATE', name:'Plasma Lactate', dept:'Clinical Chemistry', subGroup:'SPECIAL CHEMISTRY', method:'Enzymatic Colorimetric', type:'numeric', unit:'mmol/L', price:200, ref:{M:[0.5,2.2], F:[0.5,2.2], C:[0.5,2.2]}},
+    {code:'DRUG_SCR', name:'Drugs of Abuse Multi-Panel Screen (Urine)', dept:'Clinical Pathology', subGroup:'TOXICOLOGY', method:'Immunochromatographic Rapid Panel', type:'qual', allowFreeInput:true, unit:'', price:250, options:['All Negative (THC, OPI, AMP, BZO, TRAM, COC)','Positive — Cannabis (THC)','Positive — Tramadol','Positive — Benzodiazepines','Positive — Opiates','Positive — Amphetamine'], normal:'All Negative (THC, OPI, AMP, BZO, TRAM, COC)'},
+    {code:'STONE', name:'Renal Stone Chemical Analysis', dept:'Clinical Pathology', subGroup:'SPECIAL PATHOLOGY', method:'Chemical / Infrared Analysis', type:'qual', allowFreeInput:true, unit:'', price:350, options:['Calcium Oxalate','Uric Acid','Mixed (Calcium Oxalate & Uric Acid)','Triple Phosphate (Struvite)','Calcium Phosphate','Cystine'], normal:'—'},
+
+    // ==================== ELRAHMA PRICE 2026 COMPLETE CATALOG SYNC (72 TESTS) ====================
+    // AUTOIMMUNE, IMMUNOGLOBULINS & SPECIAL PROTEINS
+    {code:'ACLA_G', name:'Anti-Cardiolipin Antibodies IgG (aCL IgG)', dept:'Immunology & Hormones', subGroup:'AUTOIMMUNE & ANTIPHOSPHOLIPID', method:'Automated ELISA / CLIA', type:'numeric', unit:'GPL U/mL', price:260, ref:{M:[0,12], F:[0,12], C:[0,12]}, normalText:'< 12 (Negative) | 12-18 (Borderline) | > 18 (Positive)'},
+    {code:'ACLA_M', name:'Anti-Cardiolipin Antibodies IgM (aCL IgM)', dept:'Immunology & Hormones', subGroup:'AUTOIMMUNE & ANTIPHOSPHOLIPID', method:'Automated ELISA / CLIA', type:'numeric', unit:'MPL U/mL', price:260, ref:{M:[0,12], F:[0,12], C:[0,12]}, normalText:'< 12 (Negative) | 12-18 (Borderline) | > 18 (Positive)'},
+    {code:'B2GP_G', name:'Anti-Beta-2 Glycoprotein I IgG', dept:'Immunology & Hormones', subGroup:'AUTOIMMUNE & ANTIPHOSPHOLIPID', method:'Automated ELISA / CLIA', type:'numeric', unit:'U/mL', price:290, ref:{M:[0,20], F:[0,20], C:[0,20]}, normalText:'< 20 U/mL (Negative)'},
+    {code:'B2GP_M', name:'Anti-Beta-2 Glycoprotein I IgM', dept:'Immunology & Hormones', subGroup:'AUTOIMMUNE & ANTIPHOSPHOLIPID', method:'Automated ELISA / CLIA', type:'numeric', unit:'U/mL', price:290, ref:{M:[0,20], F:[0,20], C:[0,20]}, normalText:'< 20 U/mL (Negative)'},
+    {code:'AMA', name:'Anti-Mitochondrial Antibodies (AMA)', dept:'Immunology & Hormones', subGroup:'AUTOIMMUNE LIVER & RHEUMATOLOGY', method:'Indirect Immunofluorescence / ELISA', type:'qual', unit:'', price:290, options:['Negative (< 1:20)','Positive'], normal:'Negative (< 1:20)'},
+    {code:'ASMA', name:'Anti-Smooth Muscle Antibodies (ASMA)', dept:'Immunology & Hormones', subGroup:'AUTOIMMUNE LIVER & RHEUMATOLOGY', method:'Indirect Immunofluorescence / ELISA', type:'qual', unit:'', price:290, options:['Negative (< 1:20)','Positive'], normal:'Negative (< 1:20)'},
+    {code:'LKM1', name:'Anti-Liver Kidney Microsomal-1 (Anti-LKM1)', dept:'Immunology & Hormones', subGroup:'AUTOIMMUNE LIVER & RHEUMATOLOGY', method:'Automated ELISA / IIF', type:'qual', unit:'', price:320, options:['Negative','Positive'], normal:'Negative'},
+    {code:'ENA', name:'ENA Profile (Sm, RNP, SS-A/Ro, SS-B/La, Scl-70, Jo-1)', dept:'Immunology & Hormones', subGroup:'AUTOIMMUNE LIVER & RHEUMATOLOGY', method:'Immunoblot / Automated ELISA', type:'qual', allowFreeInput:true, unit:'', price:580, options:['All Negative','SS-A (Ro) Positive','SS-B (La) Positive','Anti-Sm Positive','Anti-RNP Positive','Scl-70 Positive','Jo-1 Positive'], normal:'All Negative'},
+    {code:'LE_CELL', name:'LE Cells Preparation', dept:'Hematology', subGroup:'AUTOIMMUNE HEMATOLOGY', method:'Microscopic Smear Examination', type:'qual', unit:'', price:120, options:['Negative (Not Seen)','Positive (LE Cells Seen)'], normal:'Negative (Not Seen)'},
+    {code:'ROSE_W', name:'Rose-Waaler Test (Rheumatoid Factor)', dept:'Immunology & Hormones', subGroup:'RHEUMATOLOGY', method:'Hemagglutination Assay', type:'qual', unit:'', price:110, options:['Negative','Positive'], normal:'Negative'},
+    {code:'IGA_TOT', name:'Serum Immunoglobulin A (Total IgA)', dept:'Immunology & Hormones', subGroup:'IMMUNOGLOBULINS', method:'Nephelometry / Turbidimetry', type:'numeric', unit:'mg/dL', price:220, ref:{M:[70,400], F:[70,400], C:[30,250]}},
+    {code:'IGG_TOT', name:'Serum Immunoglobulin G (Total IgG)', dept:'Immunology & Hormones', subGroup:'IMMUNOGLOBULINS', method:'Nephelometry / Turbidimetry', type:'numeric', unit:'mg/dL', price:220, ref:{M:[700,1600], F:[700,1600], C:[500,1300]}},
+    {code:'IGM_TOT', name:'Serum Immunoglobulin M (Total IgM)', dept:'Immunology & Hormones', subGroup:'IMMUNOGLOBULINS', method:'Nephelometry / Turbidimetry', type:'numeric', unit:'mg/dL', price:220, ref:{M:[40,230], F:[40,230], C:[40,200]}},
+    {code:'CERULO', name:'Serum Ceruloplasmin', dept:'Clinical Chemistry', subGroup:'SPECIAL PROTEINS', method:'Immunoturbidimetric Assay', type:'numeric', unit:'mg/dL', price:260, ref:{M:[20,60], F:[20,60], C:[20,55]}},
+    {code:'PROT_ELEC', name:'Serum Protein Electrophoresis (SPEP)', dept:'Clinical Chemistry', subGroup:'SPECIAL PROTEINS', method:'Capillary / Agarose Electrophoresis', type:'qual', allowFreeInput:true, unit:'', price:360, options:['Normal Protein Electrophoresis Pattern','Polyclonal Gammopathy','Monoclonal Band (M-Spike) Detected','Hypoalbuminemia Pattern'], normal:'Normal Protein Electrophoresis Pattern'},
+
+    // INFECTIOUS, VIRAL, PARASITIC SEROLOGY & PCR
+    {code:'ADENOV', name:'Adenovirus Antigen in Stool', dept:'Clinical Pathology', subGroup:'STOOL CHEMISTRY', method:'Chromatographic Immunoassay', type:'qual', unit:'', price:160, options:['Negative','Positive'], normal:'Negative'},
+    {code:'AMOEBA_AB', name:'Entamoeba histolytica Antibodies (Amoeba IHA)', dept:'Immunology & Hormones', subGroup:'PARASITIC SEROLOGY', method:'Indirect Hemagglutination (IHA)', type:'qual', unit:'', price:160, options:['Negative (< 1:160)','Borderline (1:160)','Positive (≥ 1:320)'], normal:'Negative (< 1:160)'},
+    {code:'BILH_AB', name:'Bilharzia (Schistosoma) Antibodies (IHA)', dept:'Immunology & Hormones', subGroup:'PARASITIC SEROLOGY', method:'Indirect Hemagglutination (IHA)', type:'qual', unit:'', price:160, options:['Negative (< 1:80)','Borderline (1:80)','Positive (≥ 1:160)'], normal:'Negative (< 1:80)'},
+    {code:'FASCIOLA', name:'Fasciola Antibodies (IHA)', dept:'Immunology & Hormones', subGroup:'PARASITIC SEROLOGY', method:'Indirect Hemagglutination (IHA)', type:'qual', unit:'', price:200, options:['Negative (< 1:160)','Borderline (1:160)','Positive (≥ 1:320)'], normal:'Negative (< 1:160)'},
+    {code:'HYDATID', name:'Hydatid Cyst (Echinococcus) Antibodies (IHA)', dept:'Immunology & Hormones', subGroup:'PARASITIC SEROLOGY', method:'Indirect Hemagglutination (IHA)', type:'qual', unit:'', price:220, options:['Negative (< 1:160)','Borderline (1:160)','Positive (≥ 1:320)'], normal:'Negative (< 1:160)'},
+    {code:'CHLAM_G', name:'Chlamydia trachomatis IgG', dept:'Immunology & Hormones', subGroup:'INFECTIOUS SEROLOGY', method:'Automated ELISA', type:'qual', unit:'', price:220, options:['Negative','Equivocal','Positive'], normal:'Negative'},
+    {code:'CHLAM_M', name:'Chlamydia trachomatis IgM', dept:'Immunology & Hormones', subGroup:'INFECTIOUS SEROLOGY', method:'Automated ELISA', type:'qual', unit:'', price:220, options:['Negative','Equivocal','Positive'], normal:'Negative'},
+    {code:'HBEAB', name:'Hepatitis B e Antibody (Anti-HBe)', dept:'Immunology & Hormones', subGroup:'VIRAL SEROLOGY', method:'Automated ECLIA', type:'qual', unit:'', price:220, options:['Non-Reactive (Negative)','Reactive (Positive)'], normal:'Non-Reactive (Negative)'},
+    {code:'HEV_M', name:'Hepatitis E Virus IgM (HEV IgM)', dept:'Immunology & Hormones', subGroup:'VIRAL SEROLOGY', method:'Automated ELISA', type:'qual', unit:'', price:320, options:['Negative','Equivocal','Positive'], normal:'Negative'},
+    {code:'HSV1_G', name:'Herpes Simplex Virus Type 1 IgG (HSV-1 IgG)', dept:'Immunology & Hormones', subGroup:'TORCH PROFILE', method:'Automated ELISA / CLIA', type:'qual', unit:'', price:190, options:['Negative','Equivocal','Positive'], normal:'Negative'},
+    {code:'HSV1_M', name:'Herpes Simplex Virus Type 1 IgM (HSV-1 IgM)', dept:'Immunology & Hormones', subGroup:'TORCH PROFILE', method:'Automated ELISA / CLIA', type:'qual', unit:'', price:190, options:['Negative','Equivocal','Positive'], normal:'Negative'},
+    {code:'HSV2_G', name:'Herpes Simplex Virus Type 2 IgG (HSV-2 IgG)', dept:'Immunology & Hormones', subGroup:'TORCH PROFILE', method:'Automated ELISA / CLIA', type:'qual', unit:'', price:190, options:['Negative','Equivocal','Positive'], normal:'Negative'},
+    {code:'HSV2_M', name:'Herpes Simplex Virus Type 2 IgM (HSV-2 IgM)', dept:'Immunology & Hormones', subGroup:'TORCH PROFILE', method:'Automated ELISA / CLIA', type:'qual', unit:'', price:190, options:['Negative','Equivocal','Positive'], normal:'Negative'},
+    {code:'MONOSPOT', name:'Monospot Test (Infectious Mononucleosis)', dept:'Immunology & Hormones', subGroup:'INFECTIOUS SEROLOGY', method:'Latex Agglutination', type:'qual', unit:'', price:140, options:['Negative','Positive'], normal:'Negative'},
+    {code:'RPR', name:'RPR (Rapid Plasma Reagin — Syphilis)', dept:'Immunology & Hormones', subGroup:'INFECTIOUS SEROLOGY', method:'Carbon Flocculation Assay', type:'qual', unit:'', price:110, options:['Non-Reactive','Reactive'], normal:'Non-Reactive'},
+    {code:'TYPH_G', name:'Salmonella Typhi IgG (Typhoid IgG)', dept:'Immunology & Hormones', subGroup:'INFECTIOUS SEROLOGY', method:'Rapid Immunoassay / ELISA', type:'qual', unit:'', price:130, options:['Negative','Positive'], normal:'Negative'},
+    {code:'TYPH_M', name:'Salmonella Typhi IgM (Typhoid IgM)', dept:'Immunology & Hormones', subGroup:'INFECTIOUS SEROLOGY', method:'Rapid Immunoassay / ELISA', type:'qual', unit:'', price:130, options:['Negative','Positive'], normal:'Negative'},
+    {code:'WNV_M', name:'West Nile Virus IgM (WNV IgM)', dept:'Immunology & Hormones', subGroup:'VIRAL SEROLOGY', method:'Automated ELISA', type:'qual', unit:'', price:1200, options:['Negative','Equivocal','Positive'], normal:'Negative'},
+    {code:'PCR_CHLAM', name:'Chlamydia trachomatis DNA by PCR', dept:'Molecular Biology & PCR', subGroup:'INFECTIOUS DISEASE PCR', method:'Real-Time PCR', type:'qual', unit:'', price:560, options:['Not Detected','Detected'], normal:'Not Detected'},
+    {code:'PCR_TB', name:'Mycobacterium tuberculosis (TB) DNA by PCR', dept:'Molecular Biology & PCR', subGroup:'INFECTIOUS DISEASE PCR', method:'Real-Time PCR', type:'qual', unit:'', price:600, options:['Not Detected','Detected'], normal:'Not Detected'},
+
+    // HEMATOLOGY & COAGULATION FACTORS
+    {code:'BLOOD_F', name:'Peripheral Blood Film (Manual Smear)', dept:'Hematology', subGroup:'HEMATOLOGY MORPHOLOGY', method:'Leishman / Giemsa Stain Microscopy', type:'qual', allowFreeInput:true, unit:'', price:140, options:['Normocytic Normochromic RBCs, Normal WBCs & Platelets','Microcytic Hypochromic Anemia Picture','Macrocytic Anemia Picture','Neutrophilic Leukocytosis','Lymphocytosis','Thrombocytopenia Confirmed on Film'], normal:'Normocytic Normochromic RBCs, Normal WBCs & Platelets'},
+    {code:'FAC8', name:'Coagulation Factor VIII Activity', dept:'Hematology', subGroup:'COAGULATION PROFILE', method:'Automated Clotting Assay', type:'numeric', unit:'%', price:580, ref:{M:[50,150], F:[50,150], C:[50,150]}},
+    {code:'FAC9', name:'Coagulation Factor IX Activity', dept:'Hematology', subGroup:'COAGULATION PROFILE', method:'Automated Clotting Assay', type:'numeric', unit:'%', price:580, ref:{M:[50,150], F:[50,150], C:[50,150]}},
+    {code:'FDP', name:'Fibrin Degradation Products (FDP)', dept:'Hematology', subGroup:'COAGULATION PROFILE', method:'Latex Agglutination / Quantitative', type:'qual', allowFreeInput:true, unit:'µg/mL', price:260, options:['Negative (< 5 µg/mL)','Borderline (5–20 µg/mL)','Positive (> 20 µg/mL)'], normal:'Negative (< 5 µg/mL)'},
+    {code:'OSM_FR', name:'Osmotic Fragility Test (RBC)', dept:'Hematology', subGroup:'HEMOGLOBINOPATHIES', method:'NaCl Gradient Hemolysis', type:'qual', allowFreeInput:true, unit:'', price:160, options:['Normal Osmotic Fragility','Increased Osmotic Fragility (Spherocytosis)','Decreased Osmotic Fragility (Thalassemia)'], normal:'Normal Osmotic Fragility'},
+
+    // HORMONES, ENDOCRINOLOGY & TUMOR MARKERS
+    {code:'ALDO', name:'Serum Aldosterone', dept:'Immunology & Hormones', subGroup:'ADRENAL & PITUITARY HORMONES', method:'Automated CLIA', type:'numeric', unit:'ng/dL', price:420, ref:{M:[2.5,39.2], F:[2.5,39.2], C:[2.5,39.2]}, normalText:'Upright: 2.5 – 39.2 | Supine: 1.8 – 23.2 ng/dL'},
+    {code:'RENIN', name:'Plasma Renin Activity / Direct Renin', dept:'Immunology & Hormones', subGroup:'ADRENAL & PITUITARY HORMONES', method:'Automated CLIA (EDTA)', type:'numeric', unit:'µIU/mL', price:420, ref:{M:[4.4,46.1], F:[4.4,46.1], C:[4.4,46.1]}, normalText:'Upright: 4.4 – 46.1 | Supine: 2.8 – 39.9 µIU/mL'},
+    {code:'CALCIT', name:'Serum Calcitonin', dept:'Immunology & Hormones', subGroup:'THYROID & TUMOR MARKERS', method:'Automated ECLIA', type:'numeric', unit:'pg/mL', price:360, ref:{M:[0,9.5], F:[0,6.4], C:[0,9.5]}},
+    {code:'INS_PP', name:'Post-Prandial Serum Insulin (2-Hour PP)', dept:'Immunology & Hormones', subGroup:'DIABETES & INSULIN PROFILE', method:'Automated ECLIA', type:'numeric', unit:'µIU/mL', price:210, ref:{M:[16,166], F:[16,166], C:[16,166]}},
+    {code:'PREG_S', name:'Serum Pregnancy Test (hCG Qualitative)', dept:'Immunology & Hormones', subGroup:'PREGNANCY SCREENING', method:'Immunochromatographic Serum Assay', type:'qual', unit:'', price:90, options:['Negative','Positive','Weakly Positive'], normal:'Negative'},
+    {code:'TT3', name:'Total Triiodothyronine (Total T3)', dept:'Immunology & Hormones', subGroup:'THYROID PROFILE', method:'Automated ECLIA', type:'numeric', unit:'ng/mL', price:110, ref:{M:[0.8,2.0], F:[0.8,2.0], C:[0.9,2.4]}},
+    {code:'TT4', name:'Total Thyroxine (Total T4)', dept:'Immunology & Hormones', subGroup:'THYROID PROFILE', method:'Automated ECLIA', type:'numeric', unit:'µg/dL', price:110, ref:{M:[5.1,14.1], F:[5.1,14.1], C:[6.0,14.5]}},
+    {code:'CA724', name:'CA 72-4 (Gastric Tumor Marker)', dept:'Immunology & Hormones', subGroup:'TUMOR MARKERS', method:'Automated ECLIA', type:'numeric', unit:'U/mL', price:420, ref:{M:[0,6.9], F:[0,6.9], C:[0,6.9]}},
+    {code:'HE4', name:'HE4 (Human Epididymis Protein 4)', dept:'Immunology & Hormones', subGroup:'TUMOR MARKERS', method:'Automated ECLIA', type:'numeric', unit:'pmol/L', price:480, ref:{M:[0,70], F:[0,70], C:[0,70]}, normalText:'Premenopausal: < 70 | Postmenopausal: < 140 pmol/L'},
+    {code:'TG_TM', name:'Serum Thyroglobulin (Tumor Marker)', dept:'Immunology & Hormones', subGroup:'THYROID & TUMOR MARKERS', method:'Automated ECLIA', type:'numeric', unit:'ng/mL', price:350, ref:{M:[3.5,77], F:[3.5,77], C:[3.5,77]}},
+    {code:'FRUCT', name:'Serum Fructosamine', dept:'Clinical Chemistry', subGroup:'DIABETES & GLYCEMIC PROFILE', method:'Colorimetric NBT Assay', type:'numeric', unit:'µmol/L', price:180, ref:{M:[205,285], F:[205,285], C:[205,285]}},
+
+    // CARDIAC, CHEMISTRY, BODY FLUIDS & 24-HOUR URINE
+    {code:'TROP_T', name:'Troponin T (High-Sensitivity hs-cTnT)', dept:'Clinical Chemistry', subGroup:'CARDIAC & INFLAMMATORY MARKERS', method:'Automated ECLIA', type:'numeric', unit:'ng/L', price:480, ref:{M:[0,14], F:[0,14], C:[0,14]}, normalText:'< 14 ng/L (Normal)'},
+    {code:'TRANSF', name:'Serum Transferrin', dept:'Clinical Chemistry', subGroup:'IRON & ANEMIA PROFILE', method:'Immunoturbidimetric Assay', type:'numeric', unit:'mg/dL', price:200, ref:{M:[200,360], F:[200,360], C:[200,360]}},
+    {code:'ADA', name:'Adenosine Deaminase (ADA)', dept:'Clinical Chemistry', subGroup:'SPECIAL CHEMISTRY', method:'Enzymatic Colorimetric Assay', type:'numeric', unit:'U/L', price:300, ref:{M:[0,30], F:[0,30], C:[0,30]}, normalText:'Serum: < 15 | Pleural/Ascitic Fluid: < 30 U/L'},
+    {code:'CR_CLEAR', name:'Creatinine Clearance (24-Hour Urine)', dept:'Clinical Chemistry', subGroup:'RENAL FUNCTION PROFILE', method:'24-Hour Urine & Serum Kinetic Jaffe', type:'numeric', unit:'mL/min', price:130, ref:{M:[90,140], F:[80,125], C:[70,130]}},
+    {code:'URINE_CA24', name:'24-Hour Urine Calcium', dept:'Clinical Chemistry', subGroup:'24-HOUR URINE CHEMISTRY', method:'Colorimetric Arsenazo III', type:'numeric', unit:'mg/24hr', price:110, ref:{M:[100,300], F:[100,250], C:[50,200]}},
+    {code:'URINE_CR24', name:'24-Hour Urine Creatinine', dept:'Clinical Chemistry', subGroup:'24-HOUR URINE CHEMISTRY', method:'Kinetic Jaffe', type:'numeric', unit:'mg/24hr', price:90, ref:{M:[1000,2000], F:[800,1800], C:[500,1200]}},
+    {code:'URINE_OX24', name:'24-Hour Urine Oxalate', dept:'Clinical Chemistry', subGroup:'24-HOUR URINE CHEMISTRY', method:'Enzymatic Colorimetric', type:'numeric', unit:'mg/24hr', price:240, ref:{M:[7,44], F:[4,31], C:[10,40]}},
+    {code:'URINE_P24', name:'24-Hour Urine Phosphorus', dept:'Clinical Chemistry', subGroup:'24-HOUR URINE CHEMISTRY', method:'Phosphomolybdate UV', type:'numeric', unit:'mg/24hr', price:100, ref:{M:[400,1300], F:[400,1300], C:[300,1000]}},
+    {code:'URINE_UA24', name:'24-Hour Urine Uric Acid', dept:'Clinical Chemistry', subGroup:'24-HOUR URINE CHEMISTRY', method:'Enzymatic Uricase', type:'numeric', unit:'mg/24hr', price:110, ref:{M:[250,750], F:[250,750], C:[200,600]}},
+    {code:'URINE_VMA', name:'24-Hour Urine VMA (Vanillylmandelic Acid)', dept:'Clinical Chemistry', subGroup:'24-HOUR URINE CHEMISTRY', method:'HPLC / Colorimetric', type:'numeric', unit:'mg/24hr', price:340, ref:{M:[0,8], F:[0,8], C:[0,6]}},
+    {code:'ASCITIC', name:'Ascitic Fluid Analysis (Physical, Chemical & Microscopic)', dept:'Clinical Pathology', subGroup:'BODY FLUIDS ANALYSIS', method:'Chemical & Microscopic Examination', type:'qual', allowFreeInput:true, unit:'', price:240, options:['Transudate (Clear, Protein < 3 g/dL, Low WBCs)','Exudate (Turbid, Protein > 3 g/dL, Elevated WBCs)','Spontaneous Bacterial Peritonitis Pattern (PMN ≥ 250/µL)'], normal:'Transudate (Clear, Protein < 3 g/dL, Low WBCs)'},
+    {code:'CSF_EX', name:'CSF Analysis (Physical, Chemical & Microscopic)', dept:'Clinical Pathology', subGroup:'BODY FLUIDS ANALYSIS', method:'Chemical & Microscopic Examination', type:'qual', allowFreeInput:true, unit:'', price:240, options:['Normal CSF (Clear, Colorless, Cells < 5/µL, Normal Glucose & Protein)','Bacterial Meningitis Pattern (Turbid, High PMNs, Low Glucose, High Protein)','Viral Meningitis Pattern (Clear, Lymphocytic Pleocytosis, Normal Glucose)'], normal:'Normal CSF (Clear, Colorless, Cells < 5/µL, Normal Glucose & Protein)'},
+    {code:'PLEURAL', name:'Pleural Fluid Analysis (Physical, Chemical & Microscopic)', dept:'Clinical Pathology', subGroup:'BODY FLUIDS ANALYSIS', method:'Chemical & Microscopic Examination', type:'qual', allowFreeInput:true, unit:'', price:240, options:['Transudate (Light Criteria Negative)','Exudate (Light Criteria Positive)','Empyema / Purulent Effusion'], normal:'Transudate (Light Criteria Negative)'},
+    {code:'SYNOV', name:'Synovial Fluid Analysis (Joint Fluid)', dept:'Clinical Pathology', subGroup:'BODY FLUIDS ANALYSIS', method:'Chemical, Microscopic & Crystal Examination', type:'qual', allowFreeInput:true, unit:'', price:240, options:['Normal / Non-Inflammatory Synovial Fluid','Inflammatory Effusion','Gout (MSU Crystals Seen)','Pseudogout (CPPD Crystals Seen)','Septic Arthritis Pattern'], normal:'Normal / Non-Inflammatory Synovial Fluid'},
+
+    // THERAPEUTIC DRUG MONITORING (TDM) & TOXICOLOGY
+    {code:'CARBAM', name:'Serum Carbamazepine (Tegretol) Level', dept:'Clinical Chemistry', subGroup:'THERAPEUTIC DRUG MONITORING', method:'Automated Immunoassay (CMIA/FPIA)', type:'numeric', unit:'µg/mL', price:300, ref:{M:[4,12], F:[4,12], C:[4,12]}, normalText:'Therapeutic: 4.0 – 12.0 µg/mL | Toxic: > 15.0'},
+    {code:'DIGOX', name:'Serum Digoxin (Lanoxin) Level', dept:'Clinical Chemistry', subGroup:'THERAPEUTIC DRUG MONITORING', method:'Automated Immunoassay (CMIA)', type:'numeric', unit:'ng/mL', price:300, ref:{M:[0.8,2.0], F:[0.8,2.0], C:[0.8,2.0]}, normalText:'Therapeutic: 0.8 – 2.0 ng/mL | Toxic: > 2.4'},
+    {code:'LITHIUM', name:'Serum Lithium Level', dept:'Clinical Chemistry', subGroup:'THERAPEUTIC DRUG MONITORING', method:'ISE / Colorimetric Assay', type:'numeric', unit:'mEq/L', price:240, ref:{M:[0.6,1.2], F:[0.6,1.2], C:[0.6,1.2]}, normalText:'Therapeutic: 0.6 – 1.2 mEq/L | Toxic: > 1.5'},
+    {code:'PHENYT', name:'Serum Phenytoin (Epanutin) Level', dept:'Clinical Chemistry', subGroup:'THERAPEUTIC DRUG MONITORING', method:'Automated Immunoassay (CMIA)', type:'numeric', unit:'µg/mL', price:300, ref:{M:[10,20], F:[10,20], C:[10,20]}, normalText:'Therapeutic: 10.0 – 20.0 µg/mL | Toxic: > 25.0'},
+    {code:'VALPRO', name:'Serum Valproic Acid (Depakine) Level', dept:'Clinical Chemistry', subGroup:'THERAPEUTIC DRUG MONITORING', method:'Automated Immunoassay (CMIA)', type:'numeric', unit:'µg/mL', price:300, ref:{M:[50,100], F:[50,100], C:[50,100]}, normalText:'Therapeutic: 50.0 – 100.0 µg/mL | Toxic: > 120.0'},
+    {code:'CANNABIS', name:'Cannabis (THC / Hashish) in Urine', dept:'Clinical Pathology', subGroup:'TOXICOLOGY', method:'Immunochromatographic Assay (50 ng/mL)', type:'qual', unit:'', price:90, options:['Negative','Positive'], normal:'Negative'},
+    {code:'TRAMADOL', name:'Tramadol in Urine', dept:'Clinical Pathology', subGroup:'TOXICOLOGY', method:'Immunochromatographic Assay', type:'qual', unit:'', price:90, options:['Negative','Positive'], normal:'Negative'},
+
+
   ,
     // DEEP CATALOG EXPANSION (SEROLOGY, AUTOIMMUNE, HORMONES, HEMATOLOGY, 24H URINE, TDM, BODY FLUIDS)
     {"code": "VDRL", "name": "VDRL (Syphilis Screening)", "dept": "Immunology & Hormones", "subGroup": "INFECTIOUS SEROLOGY", "method": "Flocculation / Rapid Slide", "type": "qual", "unit": "", "price": 120, "options": ["Non-Reactive", "Weakly Reactive", "Reactive"], "normal": "Non-Reactive"},
@@ -5480,6 +5709,7 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
     document.getElementById('topbarSub').textContent = meta.sub;
     closeMobileSidebar();
     renderAll();
+    if(viewName==='lab2lab' && typeof window.rhRefreshLab2Lab==='function') try{ window.rhRefreshLab2Lab(); }catch(_){}
   }
 
   /* ==================== RENDER: VISITS & KPIs ==================== */
@@ -7159,18 +7389,53 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
       }
 
       let structHTML = '';
+      function isStructuredValAbnormal(f, rawVal){
+        const s = String(rawVal || '').trim().toLowerCase();
+        if(!s || s === '—' || s === 'not done' || s === 'absent' || s === 'negative' || s === 'nil' || s === 'none' || s.startsWith('no ') || s === '0-2' || s === '2-4' || s === 'few' || s === 'few (+)' || s === 'formed' || s === 'semi-formed' || s === 'soft' || s === 'brown' || s === 'yellowish brown' || s === 'light brown' || s === 'characteristic' || s === 'acidic' || s === 'neutral') return false;
+        if(/(present|positive|over |\+\+|\+\+\+|cyst|trophozoite|ova|larva|melena|reddish|watery|loose|putrid|offensive|foul|entamoeba|giardia|ascaris|hymenolepis|ancylostoma|enterobius|schistosoma|fasciola|taenia|blastocystis|cryptosporidium|strongyloides)/i.test(s)) return true;
+        const mNum = s.match(/^(\d+)/);
+        if(mNum && (f.k.includes('Pus') || f.k.includes('RBC')) && parseInt(mNum[1], 10) >= 5) return true;
+        return false;
+      }
       structTests.forEach(t=>{
         const spec = resolveTestSpec(t, patient, visit);
         const obj = (visit.results[t.code] && typeof visit.results[t.code]==='object') ? visit.results[t.code] : {};
-        structHTML += `
-          <div class="a4-sec-bar" style="margin-top:8px">${esc(spec.name.toUpperCase())}</div>
-          <table class="a4-tbl">
-            <thead><tr><th style="width:42%">Parameter</th><th style="width:58%;text-align:left">Result</th></tr></thead>
-            <tbody>
-              ${t.fields.map(f=>`<tr><td class="a4-t-name">${esc(f.k)}</td><td style="text-align:left;font-weight:700">${esc(obj[f.k]||'—')}</td></tr>`).join('')}
-            </tbody>
-          </table>
-        `;
+        const hasSecs = t.fields.some(f=>f.sec);
+        if(hasSecs){
+          let lastSec = '';
+          const rows = [];
+          t.fields.forEach(f=>{
+            const val = obj[f.k] || f.def || '—';
+            if(val === 'Not Done') return;
+            if(f.sec && f.sec !== lastSec){
+              lastSec = f.sec;
+              rows.push(`<tr style="background:#eef4fb"><td colspan="3" style="font-weight:900;font-size:10.5px;color:#0b1f3a;letter-spacing:.5px;padding:5px 8px;border-top:1.5px solid #cbd5e1">${esc(f.sec)}</td></tr>`);
+            }
+            const abn = isStructuredValAbnormal(f, val);
+            rows.push(`<tr>
+              <td class="a4-t-name" style="padding:4.5px 8px">${esc(f.k)}</td>
+              <td style="text-align:left;padding:4.5px 8px;font-weight:${abn?'900':'700'};color:${abn?'#b91c1c':'#0f172a'}">${esc(val)}${abn?' <span style="font-size:9.5px;background:#fee2e2;color:#991b1b;padding:1px 5px;border-radius:4px;margin-left:4px">ABNORMAL</span>':''}</td>
+              <td style="text-align:left;padding:4.5px 8px;color:#64748b;font-size:11px">${esc(f.ref || '—')}</td>
+            </tr>`);
+          });
+          structHTML += `
+            <div class="a4-sec-bar" style="margin-top:8px">${esc(spec.name.toUpperCase())}</div>
+            <table class="a4-tbl">
+              <thead><tr><th style="width:36%">Parameter</th><th style="width:38%;text-align:left">Result</th><th style="width:26%;text-align:left">Reference / Normal</th></tr></thead>
+              <tbody>${rows.join('')}</tbody>
+            </table>
+          `;
+        }else{
+          structHTML += `
+            <div class="a4-sec-bar" style="margin-top:8px">${esc(spec.name.toUpperCase())}</div>
+            <table class="a4-tbl">
+              <thead><tr><th style="width:42%">Parameter</th><th style="width:58%;text-align:left">Result</th></tr></thead>
+              <tbody>
+                ${t.fields.map(f=>`<tr><td class="a4-t-name">${esc(f.k)}</td><td style="text-align:left;font-weight:700">${esc(obj[f.k]||'—')}</td></tr>`).join('')}
+              </tbody>
+            </table>
+          `;
+        }
       });
 
       const combinedNotes = pageDepts.map(d=>{
@@ -8833,7 +9098,18 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
       }
       else if(act==='pay-due'){
         const v = state.visits.find(x=>x.id===id);
-        if(v){ v.paid = v.net; saveState(); renderAll(); toast(`Balance cleared for ${v.id}`, 'ok'); }
+        if(v){
+          const fullNet = Number(v.net ?? v.netTotal ?? v.total ?? 0);
+          v.net = fullNet;
+          v.netTotal = fullNet;
+          v.paid = fullNet;
+          v.paidAt = new Date().toISOString();
+          v.updatedAt = new Date().toISOString();
+          saveState();
+          renderAll();
+          if(typeof window.rhRefreshLab2Lab === 'function') try{ window.rhRefreshLab2Lab(); }catch(_){}
+          toast(`✅ تم تسديد الحساب بالكامل للحالة ${v.id} ومزامنة Lab-to-Lab`, 'ok');
+        }
       }
       else if(act==='new-visit-for'){
         const p = state.patients.find(x=>x.id===pid);
@@ -10001,6 +10277,29 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
       const it = state.catalog.find(t=>t && t.code===c);
       if(it) it.allowFreeInput = true;
     });
+    // Auto-merge newly added catalog tests & upgraded STOOL 4-section template into saved state.catalog
+    if(typeof DEFAULT_CATALOG !== 'undefined' && Array.isArray(DEFAULT_CATALOG)){
+      const existingCodes = new Set(state.catalog.map(t=>t && t.code));
+      let addedNew = 0;
+      DEFAULT_CATALOG.forEach(dt=>{
+        if(dt && dt.code && !existingCodes.has(dt.code)){
+          state.catalog.push(JSON.parse(JSON.stringify(dt)));
+          existingCodes.add(dt.code);
+          addedNew++;
+        }
+      });
+      // Upgrade STOOL fields to full 18-field 4-section clinical report
+      const defStool = DEFAULT_CATALOG.find(t=>t.code==='STOOL');
+      const curStool = state.catalog.find(t=>t.code==='STOOL');
+      if(defStool && curStool && (!curStool.fields || curStool.fields.length < 15)){
+        curStool.fields = JSON.parse(JSON.stringify(defStool.fields));
+      }
+      // Update HPYL & OCCULT display names for easy search
+      const curHpyl = state.catalog.find(t=>t.code==='HPYL');
+      if(curHpyl && curHpyl.name === 'H. pylori Antigen (Stool)') curHpyl.name = 'H. pylori Ag in Stool (Antigen)';
+      const curOcc = state.catalog.find(t=>t.code==='OCCULT');
+      if(curOcc && curOcc.name === 'Occult Blood in Stool') curOcc.name = 'Occult Blood in Stool (FOBT)';
+    }
   })();
 
   renderAll();
@@ -13954,7 +14253,7 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
         .filter(isElrahmaVisit)
         .filter(v => {
           if(mo && !(v.date || v.createdAt || '').slice(0, 7).startsWith(mo)) return false;
-          const isDone = (v.status === 'verified' || v.status === 'completed' || v.status === 'printed');
+          const isDone = (v.status === 'approved' || v.status === 'verified' || v.status === 'completed' || v.status === 'printed');
           if(st === 'completed' && !isDone) return false;
           if(st === 'pending' && isDone) return false;
           if(!q) return true;
@@ -13967,6 +14266,7 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
         .sort((a, b) => String(b.createdAt || b.date || '').localeCompare(String(a.createdAt || a.date || '')));
     }
 
+    window.rhRefreshLab2Lab = function(){ try{ rhRenderVisits(); if(typeof rhScheduleAutoSync==='function') rhScheduleAutoSync(); }catch(_){} };
     function rhRenderVisits(){
       const wrap = document.getElementById('rhVisitsWrap');
       const kpiRow = document.getElementById('rhKpiRow');
@@ -13975,9 +14275,9 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
       const map = getCatalogMap();
       let doneCnt = 0, pendCnt = 0, totalAmt = 0;
       list.forEach(v => {
-        const isDone = (v.status === 'verified' || v.status === 'completed' || v.status === 'printed');
+        const isDone = (v.status === 'approved' || v.status === 'verified' || v.status === 'completed' || v.status === 'printed');
         if(isDone) doneCnt++; else pendCnt++;
-        totalAmt += Number(v.netTotal ?? v.total ?? 0);
+        totalAmt += Number(v.net ?? v.netTotal ?? v.total ?? 0);
       });
       if(kpiRow){
         kpiRow.innerHTML =
@@ -14003,8 +14303,8 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
           const pat = getPatient(v.patientId);
           const dStr = (v.date || (v.createdAt || '').slice(0, 10));
           const tests = (v.tests || []).map(c => (map[c] && map[c].name) || c).join('، ');
-          const isDone = (v.status === 'verified' || v.status === 'completed' || v.status === 'printed');
-          const amt = Number(v.netTotal ?? v.total ?? 0);
+          const isDone = (v.status === 'approved' || v.status === 'verified' || v.status === 'completed' || v.status === 'printed');
+          const amt = Number(v.net ?? v.netTotal ?? v.total ?? 0);
           return `<tr style="border-bottom:1px solid #1e293b">
             <td style="padding:9px;color:#cbd5e1;white-space:nowrap">${bcEsc(dStr)}</td>
             <td style="padding:9px;font-weight:800;color:#f8fafc">${bcEsc(pat ? pat.name : v.patientId)}<div style="font-size:11px;color:#64748b">${bcEsc(v.id)}</div></td>
@@ -14034,12 +14334,12 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
       const list = getElrahmaVisitsFiltered();
       if(!list.length){ if(typeof toast === 'function') toast('لا توجد حالات للرحمة للطباعة', 'warn'); return; }
       const map = getCatalogMap();
-      const totalAmt = list.reduce((a, v) => a + Number(v.netTotal ?? v.total ?? 0), 0);
+      const totalAmt = list.reduce((a, v) => a + Number(v.net ?? v.netTotal ?? v.total ?? 0), 0);
       const mo = document.getElementById('rhMonth')?.value || new Date().toISOString().slice(0, 7);
       const rowsHtml = list.map((v, i) => {
         const pat = getPatient(v.patientId);
         const tests = (v.tests || []).map(c => (map[c] && map[c].name) || c).join(' | ');
-        const amt = Number(v.netTotal ?? v.total ?? 0);
+        const amt = Number(v.net ?? v.netTotal ?? v.total ?? 0);
         return `<tr><td>${i+1}</td><td style="white-space:nowrap">${bcEsc((v.date || (v.createdAt||'').slice(0,10)))}</td><td style="font-weight:700">${bcEsc(pat ? pat.name : v.patientId)}</td><td style="text-align:left;direction:ltr;font-size:8pt">${bcEsc(tests)}</td><td style="font-weight:800">${amt.toLocaleString('en-US')}</td></tr>`;
       }).join('');
       const html = `<div class="claim-page">
@@ -14525,7 +14825,7 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
 
       return getPartnerVisitsAll(activeDynamicPartnerId).filter(v => {
         const vDay = String(v.date || v.createdAt || '').slice(0, 10);
-        const net = Number(v.netTotal ?? v.total ?? 0);
+        const net = Number(v.net ?? v.netTotal ?? v.total ?? 0);
         const paid = Number(v.paid ?? 0);
         const due = Math.max(0, net - paid);
 
@@ -14534,7 +14834,7 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
         if(rhFilterMode === 'date' && dayVal && vDay !== dayVal) return false;
         if(rhFilterMode === 'unpaid' && due <= 0) return false;
 
-        const isDone = (v.status === 'verified' || v.status === 'completed' || v.status === 'printed');
+        const isDone = (v.status === 'approved' || v.status === 'verified' || v.status === 'completed' || v.status === 'printed');
         if(st === 'completed' && !isDone) return false;
         if(st === 'pending' && isDone) return false;
 
@@ -14572,9 +14872,9 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
       const map = getCatalogMap();
       let doneCnt = 0, totalAmt = 0, paidAmt = 0, dueAmt = 0;
       list.forEach(v => {
-        const isDone = (v.status === 'verified' || v.status === 'completed' || v.status === 'printed');
+        const isDone = (v.status === 'approved' || v.status === 'verified' || v.status === 'completed' || v.status === 'printed');
         if(isDone) doneCnt++;
-        const net = Number(v.netTotal ?? v.total ?? 0);
+        const net = Number(v.net ?? v.netTotal ?? v.total ?? 0);
         const paid = Number(v.paid ?? 0);
         totalAmt += net;
         paidAmt += Math.min(net, paid);
@@ -14608,7 +14908,7 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
             const vDay = String(v.date || v.createdAt || '').slice(0, 10);
             const tNames = (v.tests || []).slice(0, 4).map(c => (map[c] && map[c].code) || c).join(', ') + ((v.tests || []).length > 4 ? ` (+${v.tests.length - 4})` : '');
             const resCnt = Object.keys(v.results || {}).filter(k => !k.endsWith('__num') && String(v.results[k] || '').trim() !== '').length;
-            const net = Number(v.netTotal ?? v.total ?? 0);
+            const net = Number(v.net ?? v.netTotal ?? v.total ?? 0);
             const paid = Number(v.paid ?? 0);
             const due = Math.max(0, net - paid);
             const payBadge = due <= 0
@@ -14641,7 +14941,7 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
           const d = String(v.date || v.createdAt || '').slice(0, 10) || '—';
           if(!byDay.has(d)) byDay.set(d, { day: d, count: 0, net: 0, paid: 0, due: 0 });
           const g = byDay.get(d);
-          const n = Number(v.netTotal ?? v.total ?? 0);
+          const n = Number(v.net ?? v.netTotal ?? v.total ?? 0);
           const p = Number(v.paid ?? 0);
           g.count++;
           g.net += n;
@@ -14687,7 +14987,7 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
       if(payBtn){
         const v = (state.visits || []).find(x => x.id === payBtn.dataset.rhPay);
         if(v){
-          const net = Number(v.netTotal ?? v.total ?? 0);
+          const net = Number(v.net ?? v.netTotal ?? v.total ?? 0);
           v.paid = net;
           v.paymentMethod = document.getElementById('rhPayMethodBatch')?.value || 'Cash';
           v.paidAt = new Date().toISOString();
@@ -14701,7 +15001,7 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
       if(edBtn){
         const v = (state.visits || []).find(x => x.id === edBtn.dataset.rhEditpay);
         if(v){
-          const net = Number(v.netTotal ?? v.total ?? 0);
+          const net = Number(v.net ?? v.netTotal ?? v.total ?? 0);
           const ans = prompt(`تعديل المبلغ المدفوع لهذه الحالة (الإجمالي: ${net} ج.م):`, String(v.paid ?? 0));
           if(ans !== null){
             const num = Math.max(0, Math.min(net, parseFloat(ans) || 0));
@@ -14722,17 +15022,17 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
 
     document.getElementById('rhBtnSettleDay')?.addEventListener('click', () => {
       const list = getActivePartnerVisitsFiltered();
-      const unpaid = list.filter(v => Math.max(0, Number(v.netTotal ?? v.total ?? 0) - Number(v.paid ?? 0)) > 0);
+      const unpaid = list.filter(v => Math.max(0, Number(v.net ?? v.netTotal ?? v.total ?? 0) - Number(v.paid ?? 0)) > 0);
       if(!unpaid.length){
         if(typeof toast === 'function') toast('كل الحالات المعروضة مسددة بالفعل ✅');
         return;
       }
       const method = document.getElementById('rhPayMethodBatch')?.value || 'Cash';
-      const totalDue = unpaid.reduce((a, v) => a + Math.max(0, Number(v.netTotal ?? v.total ?? 0) - Number(v.paid ?? 0)), 0);
+      const totalDue = unpaid.reduce((a, v) => a + Math.max(0, Number(v.net ?? v.netTotal ?? v.total ?? 0) - Number(v.paid ?? 0)), 0);
       if(!confirm(`تأكيد تسديد ${unpaid.length} حالة بإجمالي ${totalDue.toLocaleString('en-US')} ج.م (${method})؟`)) return;
       const nowIso = new Date().toISOString();
       unpaid.forEach(v => {
-        v.paid = Number(v.netTotal ?? v.total ?? 0);
+        v.paid = Number(v.net ?? v.netTotal ?? v.total ?? 0);
         v.paymentMethod = method;
         v.paidAt = nowIso;
       });
@@ -14952,7 +15252,7 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
         const map = getCatalogMap();
         let totalAmt = 0, paidAmt = 0, dueAmt = 0;
         list.forEach(v => {
-          const n = Number(v.netTotal ?? v.total ?? 0);
+          const n = Number(v.net ?? v.netTotal ?? v.total ?? 0);
           const p = Number(v.paid ?? 0);
           totalAmt += n; paidAmt += Math.min(n, p); dueAmt += Math.max(0, n - p);
         });
@@ -14960,7 +15260,7 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
         const rowsHtml = list.map((v, idx) => {
           const pat = getPatient(v.patientId) || {};
           const tests = (v.tests || []).map(c => (map[c] && map[c].name) || c).join(' + ');
-          const n = Number(v.netTotal ?? v.total ?? 0);
+          const n = Number(v.net ?? v.netTotal ?? v.total ?? 0);
           const p = Math.min(n, Number(v.paid ?? 0));
           const d = Math.max(0, n - p);
           return `<tr><td>${idx+1}</td><td>${bcEsc(String(v.date || v.createdAt || '').slice(0,10))}</td><td style="text-align:right;font-weight:700">${bcEsc(pat.name || '—')}</td><td style="text-align:right;font-size:11px">${bcEsc(tests)}</td><td><b>${n}</b></td><td style="color:#059669">${p}</td><td style="color:${d>0?'#dc2626':'#059669'};font-weight:700">${d}</td></tr>`;
