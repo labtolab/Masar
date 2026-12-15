@@ -4450,7 +4450,7 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
   }
 
   function computeSmartPrintLayout(rawUnits, visit, map, maxPerPage, mode){
-    const cap = Math.max(6, Math.min(24, Number(maxPerPage || state.settings.maxTestsPerPage || 14)));
+    const cap = Math.max(6, Math.min(20, Number(maxPerPage || state.settings.maxTestsPerPage || 12)));
     const compactMode = (mode === 'compact');
     // Group units into clinical panels
     const panelGroups = new Map();
@@ -9052,7 +9052,6 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
     if(!reportAlreadyOpen || ui.activeReportVisitId !== visitId){
       openReportModal(visitId, true);
     }
-    // Let DOM paint briefly so html2canvas captures crisp layout
     await new Promise(r=>setTimeout(r, 180));
 
     const pages = document.querySelectorAll('#reportModalBody .a4-page');
@@ -9064,47 +9063,72 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
 
     const { jsPDF } = window.jspdf;
     const pdf = new jsPDF({ orientation: 'p', unit: 'mm', format: 'a4', compress: true });
-    const pageW = pdf.internal.pageSize.getWidth();
-    const pageH = pdf.internal.pageSize.getHeight();
+    const pageW = pdf.internal.pageSize.getWidth();   // 210mm
+    const pageH = pdf.internal.pageSize.getHeight();  // 297mm
+    const A4_PX_W = 794;
+    const A4_PX_H = 1122; // 794 * (297 / 210)
 
-    // Off-screen exact-A4 capture stage (794px = 210mm @ 96dpi) so EVERY page captures full A4 width even on mobile!
+    // Off-screen exact-A4 capture stage (794px = 210mm @ 96dpi)
     const stage = document.createElement('div');
     stage.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;min-width:794px;max-width:794px;background:#ffffff;z-index:-1;pointer-events:none;';
     document.body.appendChild(stage);
     let pdfPageIdx = 0;
+
     try{
       for(let i = 0; i < pages.length; i++){
         const clone = pages[i].cloneNode(true);
-        clone.style.width = '794px';
-        clone.style.minWidth = '794px';
-        clone.style.maxWidth = '794px';
-        clone.style.minHeight = '1122px';
-        clone.style.margin = '0';
-        clone.style.border = 'none';
-        clone.style.borderRadius = '0';
-        clone.style.boxShadow = 'none';
-        clone.style.boxSizing = 'border-box';
+        clone.classList.add('pdf-capture-exact');
+        clone.style.height = 'auto';
         stage.innerHTML = '';
         stage.appendChild(clone);
 
+        // Step 1: Smart progressive vertical tightening so dense pages (with Clinical Notes + Footer + QR)
+        // fit naturally inside ONE exact 794x1122 A4 page WITHOUT slicing the QR code or creating blank footer pages!
+        if(clone.scrollHeight > A4_PX_H){
+          clone.classList.add('pdf-fit-1');
+        }
+        if(clone.scrollHeight > A4_PX_H){
+          clone.classList.add('pdf-fit-2');
+        }
+        if(clone.scrollHeight > A4_PX_H){
+          clone.classList.add('pdf-fit-3');
+        }
+
+        // If it fits cleanly inside A4 height, lock height to exact 1122px so footer sits crisply at bottom
+        if(clone.scrollHeight <= A4_PX_H){
+          clone.style.height = A4_PX_H + 'px';
+        }
+
+        const captureH = Math.max(A4_PX_H, clone.scrollHeight);
         const canvas = await window.html2canvas(clone, {
           scale: 2,
           useCORS: true,
           backgroundColor: '#ffffff',
           logging: false,
-          width: 794,
-          windowWidth: 794
+          width: A4_PX_W,
+          height: captureH,
+          windowWidth: A4_PX_W
         });
 
-        // Always render at FULL 210mm A4 width (NEVER shrink sides into a narrow receipt!)
         const fullWHeightMm = (canvas.height * pageW) / canvas.width;
-        if(fullWHeightMm <= pageH * 1.06){
+
+        if(fullWHeightMm <= pageH * 1.02){
+          // Perfect 1:1 full-width A4 page!
           if(pdfPageIdx > 0) pdf.addPage();
           pdfPageIdx++;
-          const imgData = canvas.toDataURL('image/jpeg', 0.94);
-          pdf.addImage(imgData, 'JPEG', 0, 0, pageW, Math.min(fullWHeightMm, pageH), undefined, 'FAST');
+          pdf.addImage(canvas.toDataURL('image/jpeg', 0.94), 'JPEG', 0, 0, pageW, Math.min(fullWHeightMm, pageH), undefined, 'FAST');
+        }else if(fullWHeightMm <= pageH * 1.48){
+          // Slightly taller than A4 even after level-3 tightening:
+          // Fit cleanly onto ONE A4 page (full height, proportionally centered) so QR & Footer NEVER get cut in half!
+          if(pdfPageIdx > 0) pdf.addPage();
+          pdfPageIdx++;
+          const scaleRatio = pageH / fullWHeightMm;
+          const drawW = pageW * scaleRatio;
+          const drawH = pageH;
+          const xOffset = (pageW - drawW) / 2;
+          pdf.addImage(canvas.toDataURL('image/jpeg', 0.94), 'JPEG', xOffset, 0, drawW, drawH, undefined, 'FAST');
         }else{
-          // Tall page: slice cleanly into consecutive full-width 210mm A4 pages
+          // Only for genuinely ultra-tall pages (>1.48x A4): slice cleanly
           const slicePxH = Math.floor((canvas.width * pageH) / pageW);
           let yOff = 0;
           while(yOff < canvas.height){

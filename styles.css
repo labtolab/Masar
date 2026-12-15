@@ -3073,3 +3073,68 @@ body.sb-cmd-collapsed .main {
 [data-theme="dark"] .sc-badge-edited { color: #fbbf24; }
 [data-theme="dark"] .sc-badge-default { color: #cbd5e1; }
 
+/* ==================== SMART A4 PDF AUTO-FIT (ZERO CUTTING / ZERO BLANK FOOTER PAGES) ==================== */
+.a4-page.pdf-capture-exact {
+  width: 794px !important;
+  min-width: 794px !important;
+  max-width: 794px !important;
+  min-height: 1122px !important;
+  margin: 0 !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  box-sizing: border-box !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+.a4-page.pdf-capture-exact .a4-footer,
+.a4-page.pdf-capture-exact .rep-footer,
+.a4-page.pdf-capture-exact [class*="footer"] {
+  margin-top: auto;
+  break-inside: avoid !important;
+  page-break-inside: avoid !important;
+}
+
+/* Level 1: Gentle vertical tightening (keeps full 210mm width & crisp readability) */
+.a4-page.pdf-fit-1 { padding: 14px 20px !important; }
+.a4-page.pdf-fit-1 table td,
+.a4-page.pdf-fit-1 table th { padding-top: 4px !important; padding-bottom: 4px !important; line-height: 1.22 !important; }
+.a4-page.pdf-fit-1 .rep-notes,
+.a4-page.pdf-fit-1 .clinical-notes,
+.a4-page.pdf-fit-1 [class*="note"] { padding: 7px 10px !important; margin-top: 6px !important; margin-bottom: 6px !important; font-size: 11px !important; line-height: 1.32 !important; }
+
+/* Level 2: Medium vertical tightening */
+.a4-page.pdf-fit-2 { padding: 10px 18px !important; }
+.a4-page.pdf-fit-2 table td,
+.a4-page.pdf-fit-2 table th { padding-top: 2.5px !important; padding-bottom: 2.5px !important; font-size: 11.2px !important; line-height: 1.15 !important; }
+.a4-page.pdf-fit-2 .rep-sub,
+.a4-page.pdf-fit-2 small { font-size: 9.5px !important; line-height: 1.1 !important; }
+.a4-page.pdf-fit-2 .rep-notes,
+.a4-page.pdf-fit-2 .clinical-notes,
+.a4-page.pdf-fit-2 [class*="note"] { padding: 6px 9px !important; margin-top: 4px !important; margin-bottom: 4px !important; font-size: 10.5px !important; line-height: 1.25 !important; }
+.a4-page.pdf-fit-2 img[alt*="QR"],
+.a4-page.pdf-fit-2 canvas { max-height: 58px !important; }
+
+/* Level 3: Compact vertical tightening for very dense panels */
+.a4-page.pdf-fit-3 { padding: 8px 16px !important; }
+.a4-page.pdf-fit-3 table td,
+.a4-page.pdf-fit-3 table th { padding-top: 1.8px !important; padding-bottom: 1.8px !important; font-size: 10.5px !important; line-height: 1.1 !important; }
+.a4-page.pdf-fit-3 .rep-notes,
+.a4-page.pdf-fit-3 .clinical-notes,
+.a4-page.pdf-fit-3 [class*="note"] { padding: 5px 8px !important; margin-top: 3px !important; margin-bottom: 3px !important; font-size: 10px !important; line-height: 1.2 !important; }
+.a4-page.pdf-fit-3 img[alt*="QR"],
+.a4-page.pdf-fit-3 canvas { max-height: 48px !important; }
+
+@media print {
+  .a4-page {
+    break-after: page !important;
+    page-break-after: always !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+  .a4-page:last-child {
+    break-after: auto !important;
+    page-break-after: auto !important;
+  }
+}
+
