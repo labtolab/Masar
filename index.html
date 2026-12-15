@@ -4029,6 +4029,11 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
         </div>
         <div class="field"><label for="evNotes">Reception Note</label><input type="text" id="evNotes"></div>
       </div>
+      <div style="margin-top:12px;padding:10px;background:#f8fafc;border:1.5px solid var(--border);border-radius:10px">
+        <div style="font-size:12px;font-weight:800;color:var(--navy);margin-bottom:6px">➕ Add Test or Panel (إضافة تحليل أو مجموعة)</div>
+        <input type="text" id="evAddTestSearch" placeholder="ابحث باسم التحليل أو الكود أو المجموعة (مثال: CBC, Lipid, TSH, CRP, Vitamin D)..." autocomplete="off" style="width:100%;padding:8px 10px;border-radius:8px;border:1.5px solid var(--teal);font-size:13px;background:#fff">
+        <div id="evAddTestResults" style="display:none;max-height:190px;overflow-y:auto;margin-top:6px;border:1px solid var(--border);border-radius:8px;background:#fff"></div>
+      </div>
       <div style="margin-top:12px">
         <div style="font-size:12px;font-weight:800;color:var(--navy);margin-bottom:6px">Ordered Tests (click × to remove)</div>
         <div id="evTestsWrap" style="display:flex;flex-wrap:wrap;gap:6px"></div>
@@ -7091,8 +7096,9 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
     });
   }
 
-  function computeSmartPrintLayout(rawUnits, visit, map, maxPerPage){
+  function computeSmartPrintLayout(rawUnits, visit, map, maxPerPage, mode){
     const cap = Math.max(6, Math.min(24, Number(maxPerPage || state.settings.maxTestsPerPage || 14)));
+    const compactMode = (mode === 'compact');
     // Group units into clinical panels
     const panelGroups = new Map();
     rawUnits.forEach(u => {
@@ -7108,7 +7114,6 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
     const orderedUnits = [];
     const pageMap = {};
     let nextPage = 1;
-    // Track open packable pages: [{ pageNum, usedRows }]
     const packablePages = [];
 
     sortedPanels.forEach(pg => {
@@ -7122,9 +7127,23 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
       }
 
       const panelUnits = pg.units;
-      const panelCost = panelUnits.length + 1; // +1 row allowance for subgroup header
+      if(!compactMode){
+        // PANEL-PER-PAGE MODE (Default Smart Grouping):
+        // Keep EVERY clinical panel cleanly together on its own dedicated A4 page!
+        // Never mix unrelated panels (e.g. Liver + Tumor Markers + Kidney).
+        for(let i=0; i<panelUnits.length; i += cap){
+          const chunk = panelUnits.slice(i, i + cap);
+          const pNum = nextPage++;
+          chunk.forEach(u => {
+            orderedUnits.push(u);
+            pageMap[u.key] = pNum;
+          });
+        }
+        return;
+      }
 
-      // If entire panel fits inside a single page capacity, try to pack with a compatible open page!
+      // COMPACT MODE: pack whole panels without splitting any single panel across pages
+      const panelCost = panelUnits.length + 1;
       if(panelUnits.length <= cap){
         let target = packablePages.find(p => (p.usedRows + panelCost) <= (cap + 1));
         if(!target){
@@ -7137,7 +7156,6 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
         });
         target.usedRows += panelCost;
       }else{
-        // Oversized single panel (e.g. >14 tests in one panel): cleanly chunk across consecutive pages
         for(let i=0; i<panelUnits.length; i += cap){
           const chunk = panelUnits.slice(i, i + cap);
           const pNum = nextPage++;
@@ -7364,7 +7382,8 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
           <span style="font-size:12px;color:var(--muted);margin-left:6px">Combine tests on the same page or reorder with ↑ ↓</span>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
-          <button type="button" class="btn-teal btn-sm" id="rlSmartAutoBtn" title="ترتيب ذكي حسب المجموعات الإكلينيكية وسعة ورقة A4">✨ ترتيب ذكي</button>
+          <button type="button" class="btn-teal btn-sm" id="rlSmartAutoBtn" title="كل مجموعة تحاليل في ورقة A4 مستقلة (CBC، كبد، كلى، دهون، أورام...)">✨ ترتيب ذكي (مجموعة/ورقة)</button>
+          <button type="button" class="btn-outline btn-sm" id="rlSmartCompactBtn" title="تجميع ذكي لأقل عدد أوراق بدون فصل أي مجموعة">📦 دمج ذكي</button>
           <select id="rlMaxPerPageSel" class="rl-max-sel" title="الحد الأقصى للتحاليل في كل ورقة A4">
             ${[10,12,14,16,18].map(n => `<option value="${n}" ${(Number(state.settings.maxTestsPerPage||14)===n)?'selected':''}>${n} تحليل/ورقة${n===14?' (مثالي)':''}</option>`).join('')}
           </select>
@@ -8229,6 +8248,10 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
     document.getElementById('evNotes').value = v.notes || '';
     document.getElementById('evRecalcPrice').checked = true;
     document.getElementById('evDeleteBtn').textContent = 'Delete Visit';
+    const addIn = document.getElementById('evAddTestSearch');
+    const addRes = document.getElementById('evAddTestResults');
+    if(addIn) addIn.value = '';
+    if(addRes){ addRes.innerHTML = ''; addRes.style.display = 'none'; }
     syncEditVisitPartnerUI(v);
     renderEditVisitTests(v);
     openModal('editVisitModal');
@@ -8243,6 +8266,46 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
       </span>
     `).join('') || '<span style="color:var(--muted);font-size:12px">No tests in visit</span>';
   }
+
+  function renderEditVisitAddResults(){
+    const inp = document.getElementById('evAddTestSearch');
+    const box = document.getElementById('evAddTestResults');
+    if(!inp || !box || !editingVisitId) return;
+    const v = state.visits.find(x=>x.id===editingVisitId);
+    if(!v) return;
+    const q = inp.value.trim().toLowerCase();
+    if(!q){ box.style.display = 'none'; box.innerHTML = ''; return; }
+    const matchingBundles = (typeof BUNDLES !== 'undefined' ? BUNDLES : []).filter(b =>
+      b.name.toLowerCase().includes(q) || b.id.toLowerCase().includes(q)
+    ).slice(0, 6);
+    const matchingTests = (state.catalog || []).filter(t =>
+      t && t.code && (
+        t.name.toLowerCase().includes(q) ||
+        t.code.toLowerCase().includes(q) ||
+        (t.dept || '').toLowerCase().includes(q) ||
+        (t.subGroup || '').toLowerCase().includes(q)
+      )
+    ).slice(0, 25);
+    let rowsHtml = '';
+    matchingBundles.forEach(b => {
+      const rem = (b.codes || []).filter(c => !v.tests.includes(c)).length;
+      rowsHtml += `<div data-ev-add-bundle="${esc(b.id)}" style="padding:8px 10px;border-bottom:1px solid #f1f5f9;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;background:#f0fdfa">` +
+        `<div><b style="color:#0f766e;font-size:12.5px">📦 ${esc(b.name)}</b> <span style="font-size:11px;color:#64748b">(${(b.codes||[]).length} tests)</span></div>` +
+        `<span style="font-size:11.5px;font-weight:800;color:${rem?'#0d9488':'#64748b'}">${rem ? '+ أضف المجموعة' : '✓ مضافة'}</span></div>`;
+    });
+    matchingTests.forEach(t => {
+      const exists = v.tests.includes(t.code);
+      rowsHtml += `<div data-ev-add-code="${esc(t.code)}" style="padding:7px 10px;border-bottom:1px solid #f1f5f9;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;${exists?'opacity:.55':''}">` +
+        `<div style="min-width:0"><div style="font-weight:700;font-size:12.5px;color:#0f172a">${esc(t.name)}</div><div style="font-size:11px;color:#64748b">${esc(t.code)} · ${esc(t.dept||'')} ${t.price ? '· ' + t.price + ' EGP' : ''}</div></div>` +
+        `<span style="font-size:11.5px;font-weight:800;color:${exists?'#64748b':'#2563eb'};white-space:nowrap">${exists ? '✓ مضاف' : '+ إضافة'}</span></div>`;
+    });
+    if(!rowsHtml){
+      rowsHtml = '<div style="padding:10px;text-align:center;font-size:12px;color:#64748b">لا توجد تحاليل مطابقة للبحث</div>';
+    }
+    box.innerHTML = rowsHtml;
+    box.style.display = 'block';
+  }
+  document.getElementById('evAddTestSearch')?.addEventListener('input', renderEditVisitAddResults);
 
   function renderFinance(){
     const dateInp = document.getElementById('finDate');
@@ -9463,9 +9526,52 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
       const v = state.visits.find(x=>x.id===editingVisitId);
       if(v && v.tests.length > 1){
         v.tests = v.tests.filter(c=>c!==rmTestBtn.dataset.evRm);
+        delete v.reportLayout;
         renderEditVisitTests(v);
+        syncEditVisitPartnerUI(v);
+        renderEditVisitAddResults();
       }else{
         toast('A visit must keep at least 1 test', 'err');
+      }
+      return;
+    }
+    const addSingleBtn = e.target.closest('[data-ev-add-code]');
+    if(addSingleBtn && editingVisitId){
+      const v = state.visits.find(x=>x.id===editingVisitId);
+      const code = addSingleBtn.dataset.evAddCode;
+      if(v && code){
+        if(!v.tests.includes(code)){
+          v.tests.push(code);
+          delete v.reportLayout;
+          renderEditVisitTests(v);
+          syncEditVisitPartnerUI(v);
+          renderEditVisitAddResults();
+          const t = getCatalogMap()[code];
+          toast(`✅ تمت إضافة ${t ? t.name : code} للزيارة`, 'ok');
+        }else{
+          toast('التحليل مضاف بالفعل في هذه الزيارة', 'info');
+        }
+      }
+      return;
+    }
+    const addBundleBtn = e.target.closest('[data-ev-add-bundle]');
+    if(addBundleBtn && editingVisitId){
+      const v = state.visits.find(x=>x.id===editingVisitId);
+      const b = (typeof BUNDLES !== 'undefined' ? BUNDLES : []).find(x=>x.id===addBundleBtn.dataset.evAddBundle);
+      if(v && b){
+        let added = 0;
+        (b.codes || []).forEach(c=>{
+          if(!v.tests.includes(c)){ v.tests.push(c); added++; }
+        });
+        if(added > 0){
+          delete v.reportLayout;
+          renderEditVisitTests(v);
+          syncEditVisitPartnerUI(v);
+          renderEditVisitAddResults();
+          toast(`✅ تمت إضافة مجموعة ${b.name} (${added} تحليل)`, 'ok');
+        }else{
+          toast(`كل تحاليل ${b.name} مضافة بالفعل`, 'info');
+        }
       }
       return;
     }
@@ -9507,7 +9613,7 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
       }
       return;
     }
-    if(e.target.id==='rlSmartAutoBtn' && ui.activeReportVisitId){
+    if(e.target.closest('#rlSmartAutoBtn') && ui.activeReportVisitId){
       const v = state.visits.find(x=>x.id===ui.activeReportVisitId);
       if(v){
         delete v.reportLayout;
@@ -9516,7 +9622,20 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
         units.forEach(u => { v.reportLayout.pages[u.key] = u.page; });
         const totalP = new Set(units.map(u=>u.page)).size;
         saveState(); openReportModal(v.id, true);
-        toast(`✨ تم الترتيب الذكي تلقائياً على ${totalP} ورقة A4 (${state.settings.maxTestsPerPage||14} تحليل/ورقة)`, 'ok');
+        toast(`✨ تم ترتيب كل مجموعة تحاليل في ورقة مستقلة (${totalP} ورقة A4)`, 'ok');
+      }
+      return;
+    }
+    if(e.target.closest('#rlSmartCompactBtn') && ui.activeReportVisitId){
+      const v = state.visits.find(x=>x.id===ui.activeReportVisitId);
+      if(v){
+        delete v.reportLayout;
+        const baseUnits = getVisitReportUnits(v);
+        const smart = computeSmartPrintLayout(baseUnits, v, getCatalogMap(), state.settings.maxTestsPerPage || 14, 'compact');
+        v.reportLayout = { order: smart.order, pages: smart.pages };
+        const totalP = new Set(Object.values(smart.pages)).size;
+        saveState(); openReportModal(v.id, true);
+        toast(`📦 تم الدمج الذكي على ${totalP} ورقة A4 (${state.settings.maxTestsPerPage||14} تحليل/ورقة)`, 'ok');
       }
       return;
     }
@@ -11258,22 +11377,65 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
     const pageW = pdf.internal.pageSize.getWidth();
     const pageH = pdf.internal.pageSize.getHeight();
 
-    for(let i = 0; i < pages.length; i++){
-      if(i > 0) pdf.addPage();
-      const el = pages[i];
-      const canvas = await window.html2canvas(el, {
-        scale: 2,
-        useCORS: true,
-        backgroundColor: '#ffffff',
-        logging: false,
-        windowWidth: Math.max(el.scrollWidth, 794)
-      });
-      const imgData = canvas.toDataURL('image/jpeg', 0.94);
-      const ratio = Math.min(pageW / canvas.width, pageH / canvas.height);
-      const w = canvas.width * ratio;
-      const h = canvas.height * ratio;
-      const x = (pageW - w) / 2;
-      pdf.addImage(imgData, 'JPEG', x, 0, w, h, undefined, 'FAST');
+    // Off-screen exact-A4 capture stage (794px = 210mm @ 96dpi) so EVERY page captures full A4 width even on mobile!
+    const stage = document.createElement('div');
+    stage.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;min-width:794px;max-width:794px;background:#ffffff;z-index:-1;pointer-events:none;';
+    document.body.appendChild(stage);
+    let pdfPageIdx = 0;
+    try{
+      for(let i = 0; i < pages.length; i++){
+        const clone = pages[i].cloneNode(true);
+        clone.style.width = '794px';
+        clone.style.minWidth = '794px';
+        clone.style.maxWidth = '794px';
+        clone.style.minHeight = '1122px';
+        clone.style.margin = '0';
+        clone.style.border = 'none';
+        clone.style.borderRadius = '0';
+        clone.style.boxShadow = 'none';
+        clone.style.boxSizing = 'border-box';
+        stage.innerHTML = '';
+        stage.appendChild(clone);
+
+        const canvas = await window.html2canvas(clone, {
+          scale: 2,
+          useCORS: true,
+          backgroundColor: '#ffffff',
+          logging: false,
+          width: 794,
+          windowWidth: 794
+        });
+
+        // Always render at FULL 210mm A4 width (NEVER shrink sides into a narrow receipt!)
+        const fullWHeightMm = (canvas.height * pageW) / canvas.width;
+        if(fullWHeightMm <= pageH * 1.06){
+          if(pdfPageIdx > 0) pdf.addPage();
+          pdfPageIdx++;
+          const imgData = canvas.toDataURL('image/jpeg', 0.94);
+          pdf.addImage(imgData, 'JPEG', 0, 0, pageW, Math.min(fullWHeightMm, pageH), undefined, 'FAST');
+        }else{
+          // Tall page: slice cleanly into consecutive full-width 210mm A4 pages
+          const slicePxH = Math.floor((canvas.width * pageH) / pageW);
+          let yOff = 0;
+          while(yOff < canvas.height){
+            if(pdfPageIdx > 0) pdf.addPage();
+            pdfPageIdx++;
+            const curH = Math.min(slicePxH, canvas.height - yOff);
+            const sliceCanvas = document.createElement('canvas');
+            sliceCanvas.width = canvas.width;
+            sliceCanvas.height = curH;
+            const sctx = sliceCanvas.getContext('2d');
+            sctx.fillStyle = '#ffffff';
+            sctx.fillRect(0, 0, sliceCanvas.width, sliceCanvas.height);
+            sctx.drawImage(canvas, 0, yOff, canvas.width, curH, 0, 0, canvas.width, curH);
+            const sliceMmH = (curH * pageW) / canvas.width;
+            pdf.addImage(sliceCanvas.toDataURL('image/jpeg', 0.94), 'JPEG', 0, 0, pageW, sliceMmH, undefined, 'FAST');
+            yOff += curH;
+          }
+        }
+      }
+    }finally{
+      stage.remove();
     }
 
     const blob = pdf.output('blob');
@@ -12735,10 +12897,16 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
     function bcUpsertClaim(claimObj){
       if(!claimObj) return null;
       if(!Array.isArray(bcStore.claims)) bcStore.claims = [];
+      const idKey = String(claimObj.id || '').trim();
       const refKey = String(claimObj.ref || '').trim();
-      const dateKey = String(claimObj.dateKey || '').trim();
+      let dateKey = String(claimObj.dateKey || '').trim();
+      if(!dateKey){
+        const rm = refKey.match(/^MSR-(\d{4})-(\d{2})(\d{2})$/i);
+        if(rm) dateKey = `${rm[1]}-${rm[2]}-${rm[3]}`;
+      }
+      if(dateKey) claimObj.dateKey = dateKey;
       const exIdx = bcStore.claims.findIndex(x =>
-        (refKey && x.ref === refKey) || (dateKey && x.dateKey === dateKey)
+        (idKey && x.id === idKey) || (refKey && x.ref === refKey) || (dateKey && x.dateKey === dateKey)
       );
       if(exIdx >= 0){
         const prev = bcStore.claims[exIdx];
@@ -12943,7 +13111,13 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
       }
 
       const syncedClaim = bcAutoSyncClaimForBatch(savedBatch);
-      bcSave();
+      if(!silent){
+        bcCloudHydrated = true;
+        bcSave(true);
+        if(typeof bcPushToFirebase === 'function') bcPushToFirebase(true);
+      }else{
+        bcSave();
+      }
       bcUpdateProgressAndHero();
       if(bcSubTab === 'archive') bcRenderArchive();
       if(bcSubTab === 'claims') bcRenderClaimsStub();
@@ -13747,6 +13921,19 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
       if(!cb) return;
       if(cb.checked) selectedClaimBatchIds.add(cb.dataset.clBid);
       else selectedClaimBatchIds.delete(cb.dataset.clBid);
+      if(selectedClaimBatchIds.size === 1 && !bcEditingSavedClaimId){
+        const onlyId = Array.from(selectedClaimBatchIds)[0];
+        const b = (bcStore.batches || []).find(x => x.id === onlyId);
+        if(b){
+          const dInfo = bcParseDateParts(b.dateKey || b.date);
+          const refIn = document.getElementById('bcClRef');
+          const arIn  = document.getElementById('bcClDateAr');
+          const enIn  = document.getElementById('bcClDateEn');
+          if(refIn) refIn.value = dInfo.claimRef;
+          if(arIn)  arIn.value  = b.dateAr || dInfo.dateAr;
+          if(enIn)  enIn.value  = b.dateEn || dInfo.dateEn;
+        }
+      }
       bcRenderClaimsStub();
     });
     ['WNV','HBs','HCV','HIV','VDRL','HCVPCR'].forEach(k => {
@@ -13855,11 +14042,13 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
       if(!obj) return;
       const saved = bcUpsertClaim(obj);
       bcEditingSavedClaimId = null;
-      bcSave();
+      bcCloudHydrated = true;
+      bcSave(true);
+      if(typeof bcPushToFirebase === 'function') bcPushToFirebase(true);
       bcRenderClaimsStub();
       bcUpdateProgressAndHero();
       if(typeof logAudit === 'function') logAudit('Lab2Lab Blockchain Claim', `Saved claim ${saved.ref} (${saved.grandTotal} EGP)`);
-      if(typeof toast === 'function') toast(`✅ تم حفظ/تحديث المطالبة ${saved.ref} (${Number(saved.grandTotal||0).toLocaleString('en-US')} ج.م) بنجاح`, 'ok');
+      if(typeof toast === 'function') toast(`✅ تم حفظ المطالبة ${saved.ref} (${Number(saved.grandTotal||0).toLocaleString('en-US')} ج.م) ومزامنتها فوراً مع بوابة بلوكتشين`, 'ok');
     });
     document.getElementById('bcClSavedList')?.addEventListener('click', e => {
       const ep = e.target.closest('[data-cl-edit-prices]');
@@ -14195,10 +14384,12 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
       }else if(e.target.closest('#bcBtnSavePreviewClaim')){
         if(bcActivePreviewClaim){
           const saved = bcUpsertClaim(bcActivePreviewClaim);
-          bcSave();
+          bcCloudHydrated = true;
+          bcSave(true);
+          if(typeof bcPushToFirebase === 'function') bcPushToFirebase(true);
           bcRenderAll();
           bcUpdateProgressAndHero();
-          if(typeof toast === 'function') toast(`✅ تم حفظ المطالبة ${saved.ref} (${Number(saved.grandTotal||0).toLocaleString('en-US')} ج.م) ومزامنتها`, 'ok');
+          if(typeof toast === 'function') toast(`✅ تم حفظ المطالبة ${saved.ref} (${Number(saved.grandTotal||0).toLocaleString('en-US')} ج.م) ومزامنتها فوراً مع بوابة بلوكتشين`, 'ok');
         }
       }else if(e.target.closest('#bcBtnDoPrint')){
         bcPrintPreviewPages();
