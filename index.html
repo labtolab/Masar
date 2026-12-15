@@ -966,6 +966,22 @@
 
           <!-- PARTNER 2+: ELRAHMA & ALL DYNAMIC LAB-TO-LAB PARTNERS (DAILY INSTANT SETTLEMENT + CLAIMS) -->
           <div id="l2lPartnerElrahma" style="display:none">
+            <!-- Incoming Orders from Elrahma Portal (Awaiting Sample Receipt) -->
+            <div class="bc-card" id="rhInboxCard" style="margin-bottom:14px;border:1.5px solid rgba(245,158,11,0.45);background:linear-gradient(135deg,rgba(15,23,42,0.96),rgba(30,41,59,0.92))">
+              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px">
+                <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+                  <h3 style="margin:0;color:#fbbf24;font-size:15.5px">📥 حالات واردة من بوابة الرحمة (بانتظار استلام العينة)</h3>
+                  <span id="rhInboxCountBadge" style="background:rgba(245,158,11,0.2);color:#fde68a;border:1px solid rgba(245,158,11,0.45);padding:2px 10px;border-radius:999px;font-size:12px;font-weight:800">0 معلّقة</span>
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap">
+                  <button type="button" class="bc-btn mini gold" id="rhBtnRefreshInbox">🔄 فحص الحالات الواردة</button>
+                  <button type="button" class="bc-btn mini sec" id="rhBtnPushPricesNow" title="رفع قائمة أسعار الرحمة الحالية إلى البوابة فوراً">💲 تحديث أسعار البوابة</button>
+                </div>
+              </div>
+              <div id="rhInboxStatusLine" style="font-size:12px;color:#94a3b8;margin-bottom:8px">يمكن لمعمل الرحمة تسجيل حالاته من البوابة؛ تظهر هنا بتفصيل أسعار الرحمة لتضغط «استلام العينة» فتدخل الشغل والمطالبات فوراً.</div>
+              <div id="rhInboxListWrap"></div>
+            </div>
+
             <div class="bc-card" style="margin-bottom:14px">
               <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px">
                 <div>
@@ -13033,21 +13049,48 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
         });
 
         if(rows.length > 0){
+          const breakdown = (typeof window.buildElrahmaPriceBreakdown === 'function')
+            ? window.buildElrahmaPriceBreakdown(v.tests || [])
+            : { items: [], total: Number(v.total || 0) };
           readyVisits.push({
             visitId: v.id || '',
+            orderId: v.elrahmaOrderId || '',
             patientName: pat.name || '—',
             age: pat.age != null ? String(pat.age) : '—',
             sex: pat.sex || '—',
             date: (v.date || v.createdAt || '').slice(0, 10),
+            total: Number(v.total || breakdown.total || 0),
+            priceBreakdown: breakdown.items,
             rows
           });
         }
       });
 
+      // Build Elrahma-specific PriceList & Bundles so portal shows exact Elrahma pricing
+      const priceList = (state && Array.isArray(state.catalog) ? state.catalog : []).map(t => ({
+        code: t.code,
+        name: t.name || t.code,
+        dept: t.dept || 'General',
+        panel: t.panel || '',
+        price: (typeof getEffectiveTestPrice === 'function') ? Number(getEffectiveTestPrice(t, 'AL_RAHMA') || 0) : Number(t.price || 0)
+      }));
+      const bundles = (typeof BUNDLES !== 'undefined' && Array.isArray(BUNDLES)) ? BUNDLES.map(b => ({
+        id: b.id,
+        name: b.name,
+        codes: Array.isArray(b.codes) ? b.codes : [],
+        price: (typeof getEffectiveBundlePrice === 'function') ? Number(getEffectiveBundlePrice(b, 'AL_RAHMA') || 0) : Number(b.price || 0)
+      })) : [];
+      const receivedOrderIds = (state && Array.isArray(state.visits) ? state.visits : [])
+        .filter(v => isElrahmaVisit(v) && v.elrahmaOrderId)
+        .map(v => String(v.elrahmaOrderId));
+
       return {
         portalPin: getElrahmaPortalPin(),
         updatedAt: new Date().toISOString(),
-        visits: readyVisits
+        visits: readyVisits,
+        priceList,
+        bundles,
+        receivedOrderIds
       };
     }
 
@@ -14855,6 +14898,269 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
   }
 })();
 /* ==================== END COMMAND DARK CONTROL CENTER ==================== */
+
+
+
+/* ==================== ELRAHMA TWO-WAY PORTAL INBOX & PRICING ENGINE ==================== */
+(function(){
+  const RH_INBOX_URL = 'https://firestore.googleapis.com/v1/projects/aahl-lab/databases/(default)/documents/lis_labs/aahl-lab-v1/lab_to_lab/elrahma_inbox';
+  let rhInboxOrders = [];
+  let rhInboxBusy = false;
+
+  // Compute exact Elrahma per-test/bundle breakdown matching calcVisitSubtotalForPartner
+  window.buildElrahmaPriceBreakdown = function(testCodes){
+    const map = (typeof getCatalogMap === 'function') ? getCatalogMap() : {};
+    const codeSet = new Set(testCodes || []);
+    const covered = new Set();
+    const items = [];
+    let total = 0;
+
+    if(typeof BUNDLES !== 'undefined' && Array.isArray(BUNDLES)){
+      const sortedBundles = [...BUNDLES].sort((a,b) => (b.codes||[]).length - (a.codes||[]).length);
+      sortedBundles.forEach(b => {
+        if(b.codes && b.codes.length > 0 && b.codes.every(c => codeSet.has(c) && !covered.has(c))){
+          const p = (typeof getEffectiveBundlePrice === 'function') ? Number(getEffectiveBundlePrice(b, 'AL_RAHMA') || 0) : Number(b.price || 0);
+          items.push({ code: b.id, name: b.name + ' (باقة)', price: p, isBundle: true, codes: b.codes });
+          total += p;
+          b.codes.forEach(c => covered.add(c));
+        }
+      });
+    }
+    codeSet.forEach(c => {
+      if(!covered.has(c) && map[c]){
+        const t = map[c];
+        const p = (typeof getEffectiveTestPrice === 'function') ? Number(getEffectiveTestPrice(t, 'AL_RAHMA') || 0) : Number(t.price || 0);
+        items.push({ code: c, name: t.name || c, price: p, isBundle: false });
+        total += p;
+      }
+    });
+    return { items, total };
+  };
+
+  async function rhSaveInboxToCloud(orders){
+    const body = {
+      fields: {
+        ordersJson: { stringValue: JSON.stringify(orders) },
+        updatedAt: { stringValue: new Date().toISOString() },
+        pendingCount: { integerValue: String(orders.filter(o => o.status === 'pending').length) }
+      }
+    };
+    const res = await fetch(RH_INBOX_URL, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    if(!res.ok) throw new Error('HTTP ' + res.status);
+    return true;
+  }
+
+  window.rhFetchInbox = async function(silent){
+    if(rhInboxBusy) return rhInboxOrders;
+    rhInboxBusy = true;
+    const stEl = document.getElementById('rhInboxStatusLine');
+    if(!silent && stEl) stEl.textContent = '⏳ جاري فحص الحالات الواردة من بوابة الرحمة...';
+    try{
+      const res = await fetch(RH_INBOX_URL + '?t=' + Date.now(), { cache: 'no-store' });
+      if(res.status === 404){
+        rhInboxOrders = [];
+      } else if(res.ok){
+        const doc = await res.json();
+        const raw = doc && doc.fields && doc.fields.ordersJson && doc.fields.ordersJson.stringValue;
+        rhInboxOrders = raw ? JSON.parse(raw) : [];
+        if(!Array.isArray(rhInboxOrders)) rhInboxOrders = [];
+      }
+      // Cross-check with already-received visits in state.visits
+      const receivedIds = new Set(
+        (state && Array.isArray(state.visits) ? state.visits : [])
+          .filter(v => v && v.elrahmaOrderId)
+          .map(v => String(v.elrahmaOrderId))
+      );
+      rhInboxOrders.forEach(o => {
+        if(o.status === 'pending' && receivedIds.has(String(o.id))){
+          o.status = 'received';
+        }
+      });
+      renderRhInbox();
+      if(!silent && stEl){
+        const pend = rhInboxOrders.filter(o => o.status === 'pending').length;
+        stEl.textContent = pend > 0
+          ? `✅ تم التحديث — يوجد ${pend} حالة جديدة بانتظار استلام العينة.`
+          : '✅ تم التحديث — لا توجد حالات معلّقة حالياً من بوابة الرحمة.';
+      }
+    }catch(err){
+      if(!silent && stEl) stEl.textContent = '⚠️ تعذر فحص صندوق الوارد: ' + (err.message || err);
+    }finally{
+      rhInboxBusy = false;
+    }
+    return rhInboxOrders;
+  };
+
+  function renderRhInbox(){
+    const wrap = document.getElementById('rhInboxListWrap');
+    const badge = document.getElementById('rhInboxCountBadge');
+    const pending = rhInboxOrders.filter(o => o.status === 'pending');
+    if(badge){
+      badge.textContent = pending.length + ' معلّقة';
+      badge.style.background = pending.length > 0 ? 'rgba(245,158,11,0.28)' : 'rgba(100,116,139,0.2)';
+      badge.style.color = pending.length > 0 ? '#fde68a' : '#cbd5e1';
+    }
+    // Also update sidebar Elrahma badge hint if pending orders exist
+    const sbCnt = document.getElementById('cntL2LElrahma');
+    if(sbCnt && pending.length > 0){
+      sbCnt.title = `يوجد ${pending.length} حالة واردة جديدة من بوابة الرحمة بانتظار الاستلام`;
+    }
+    if(!wrap) return;
+    if(!pending.length){
+      wrap.innerHTML = '<div style="padding:10px 12px;border-radius:10px;background:rgba(15,23,42,0.5);color:#94a3b8;font-size:12.5px">لا توجد حالات جديدة بانتظار الاستلام من بوابة الرحمة حالياً.</div>';
+      return;
+    }
+    wrap.innerHTML = pending.map(o => {
+      const bd = window.buildElrahmaPriceBreakdown(o.tests || []);
+      const totalEgp = bd.total || Number(o.total || 0);
+      const breakdownHtml = (bd.items.length ? bd.items : (o.priceBreakdown || [])).map(it =>
+        `<span style="display:inline-flex;align-items:center;gap:5px;background:rgba(20,184,166,0.14);border:1px solid rgba(45,212,191,0.3);color:#ccfbf1;padding:3px 8px;border-radius:7px;font-size:11.5px;margin:2px">
+          <b>${esc(it.name || it.code)}</b>
+          <span style="color:#fbbf24;font-weight:800">${Number(it.price||0)} ج.م</span>
+        </span>`
+      ).join('');
+      const createdLbl = o.createdAt ? new Date(o.createdAt).toLocaleString('ar-EG') : '';
+      return `<div style="background:rgba(2,6,23,0.55);border:1px solid rgba(251,191,36,0.35);border-radius:12px;padding:12px 14px;margin-bottom:10px">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px">
+          <div>
+            <div style="font-size:15px;font-weight:800;color:#f8fafc">
+              👤 ${esc(o.patientName || '—')}
+              <span style="font-size:12px;color:#94a3b8;font-weight:600;margin-right:8px">${esc(o.age || '')} ${esc(o.ageUnit || 'سنة')} · ${o.sex === 'Female' ? 'أنثى' : 'ذكر'}${o.phone ? ' · 📞 ' + esc(o.phone) : ''}</span>
+            </div>
+            <div style="font-size:11.5px;color:#94a3b8;margin-top:3px">رقم الطلب: <code style="color:#5eead4">${esc(o.id)}</code> · أُرسلت: ${esc(createdLbl)}${o.notes ? ' · 📝 ' + esc(o.notes) : ''}</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <div style="background:rgba(251,191,36,0.15);border:1px solid rgba(251,191,36,0.45);color:#fde68a;padding:5px 12px;border-radius:9px;font-weight:900;font-size:13.5px">الإجمالي: ${totalEgp} ج.م</div>
+            <button type="button" class="bc-btn mini" style="background:linear-gradient(135deg,#059669,#10b981);color:#fff;font-weight:800" data-rh-accept="${esc(o.id)}">✅ استلام العينة وإدخالها للشغل</button>
+            <button type="button" class="bc-btn mini sec" style="color:#fca5a5;border-color:rgba(239,68,68,0.4)" data-rh-reject="${esc(o.id)}">✕ رفض</button>
+          </div>
+        </div>
+        <div style="margin-top:9px;padding-top:8px;border-top:1px dashed rgba(148,163,184,0.2)">${breakdownHtml || '<span class="muted">لا توجد تحاليل محددة</span>'}</div>
+      </div>`;
+    }).join('');
+  }
+
+  window.rhAcceptInboxOrder = async function(orderId){
+    const order = rhInboxOrders.find(o => String(o.id) === String(orderId));
+    if(!order) return;
+    // Prevent double accept
+    if((state.visits || []).some(v => v && String(v.elrahmaOrderId) === String(orderId))){
+      if(typeof toast === 'function') toast('هذه الحالة تم استلامها بالفعل!');
+      return;
+    }
+    // Create or match patient
+    const pid = 'P-' + Date.now().toString().slice(-6) + Math.floor(Math.random()*90+10);
+    const newPat = {
+      id: pid,
+      name: String(order.patientName || 'مريض الرحمة').trim(),
+      age: order.age ? String(order.age) : '',
+      ageUnit: order.ageUnit || 'Years',
+      sex: order.sex || 'Male',
+      phone: order.phone || ''
+    };
+    state.patients.unshift(newPat);
+
+    const testCodes = Array.isArray(order.tests) ? order.tests.filter(Boolean) : [];
+    const bd = window.buildElrahmaPriceBreakdown(testCodes);
+    const totalPrice = bd.total || Number(order.total || 0);
+    const nowIso = new Date().toISOString();
+    const todayStr = nowIso.slice(0, 10);
+    const vid = (typeof nextVisitId === 'function') ? nextVisitId() : ('V-' + todayStr.replace(/-/g,'').slice(2) + '-' + String(Math.floor(Math.random()*900+100)));
+
+    const newVisit = {
+      id: vid,
+      patientId: pid,
+      partnerId: 'AL_RAHMA',
+      partnerName: 'الرحمة',
+      elrahmaOrderId: String(order.id),
+      date: todayStr,
+      createdAt: nowIso,
+      refDoc: 'معمل الرحمة',
+      branch: 'Main Lab',
+      notes: order.notes || 'واردة من بوابة معمل الرحمة',
+      tests: testCodes,
+      results: {},
+      microReports: {},
+      status: 'pending',
+      sampleReceived: true,
+      sampleReceivedAt: nowIso,
+      total: totalPrice,
+      paid: 0,
+      discount: 0,
+      customOverrides: {}
+    };
+    state.visits.unshift(newVisit);
+
+    // Update order status in inbox & push both inbox + main portal
+    order.status = 'received';
+    order.receivedAt = nowIso;
+    order.visitId = vid;
+    order.total = totalPrice;
+    order.priceBreakdown = bd.items;
+
+    saveState();
+    renderRhInbox();
+    if(typeof rhRenderVisits === 'function') try{ rhRenderVisits(); }catch(_){}
+    if(typeof renderAll === 'function') try{ renderAll(); }catch(_){}
+
+    try{
+      await rhSaveInboxToCloud(rhInboxOrders);
+      if(typeof rhPushToFirebase === 'function') await rhPushToFirebase(true, true);
+      if(typeof toast === 'function') toast(`✅ تم استلام عينة «${newPat.name}» (${vid}) وإدخالها للشغل بقيمة ${totalPrice} ج.م`);
+    }catch(err){
+      if(typeof toast === 'function') toast('تم إدخال الحالة للبرنامج محلياً، تعذر تحديث حالة البوابة: ' + (err.message || err));
+    }
+  };
+
+  window.rhRejectInboxOrder = async function(orderId){
+    const order = rhInboxOrders.find(o => String(o.id) === String(orderId));
+    if(!order) return;
+    if(!confirm(`رفض/إلغاء الطلب الوارد للمريض «${order.patientName}»؟`)) return;
+    order.status = 'rejected';
+    order.rejectedAt = new Date().toISOString();
+    renderRhInbox();
+    try{
+      await rhSaveInboxToCloud(rhInboxOrders);
+      if(typeof toast === 'function') toast('تم رفض الطلب وتحديث حالة البوابة');
+    }catch(err){
+      if(typeof toast === 'function') toast('تعذر تحديث البوابة: ' + (err.message || err));
+    }
+  };
+
+  function bindRhInboxEvents(){
+    document.getElementById('rhBtnRefreshInbox')?.addEventListener('click', () => window.rhFetchInbox(false));
+    document.getElementById('rhBtnPushPricesNow')?.addEventListener('click', () => {
+      if(typeof rhPushToFirebase === 'function') rhPushToFirebase(false, true);
+    });
+    document.getElementById('rhInboxListWrap')?.addEventListener('click', (e) => {
+      const acc = e.target.closest('[data-rh-accept]');
+      if(acc){ window.rhAcceptInboxOrder(acc.dataset.rhAccept); return; }
+      const rej = e.target.closest('[data-rh-reject]');
+      if(rej){ window.rhRejectInboxOrder(rej.dataset.rhReject); return; }
+    });
+    // Auto-fetch inbox when switching to Elrahma tab or periodically
+    document.addEventListener('click', (e) => {
+      if(e.target.closest('[data-l2l-switch="elrahma"]') || e.target.closest('[data-l2l-partner="elrahma"]')){
+        setTimeout(() => window.rhFetchInbox(true), 200);
+      }
+    });
+    setTimeout(() => window.rhFetchInbox(true), 1800);
+    setInterval(() => {
+      if(document.visibilityState === 'visible') window.rhFetchInbox(true);
+    }, 45000);
+  }
+
+  if(document.readyState === 'loading'){
+    document.addEventListener('DOMContentLoaded', bindRhInboxEvents);
+  } else {
+    bindRhInboxEvents();
+  }
+})();
+/* ==================== END ELRAHMA TWO-WAY PORTAL INBOX ==================== */
 
 </script>
 </body>

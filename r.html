@@ -242,6 +242,46 @@
 .a4-micro-body .comm{margin-top:10px;background:#F8FAFC;border-left:4px solid #2B6CB0;padding:8px 12px;font-size:11.5px;line-height:1.55;color:#2D3748}
 .a4-micro-body .comm b{display:block;color:#1E3A5F;margin-bottom:3px}
 
+
+  /* Two-Way Portal Tabs, Order Builder & Price Breakdown */
+  .rh-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;background:#fff;padding:8px;border-radius:14px;border:1px solid #e2e8f0;box-shadow:0 2px 10px rgba(15,23,42,.04)}
+  .rh-tab{flex:1;min-width:150px;padding:10px 14px;border-radius:10px;border:1px solid transparent;background:#f8fafc;color:#475569;font:inherit;font-weight:800;font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px;transition:.16s}
+  .rh-tab:hover{background:#f1f5f9;color:#0f172a}
+  .rh-tab.active{background:linear-gradient(135deg,#0f2342,#1e3a5f);color:#f3d778;border-color:#d4af37;box-shadow:0 4px 12px rgba(15,35,66,.2)}
+  .rh-tab-badge{background:rgba(212,175,55,.22);color:#fbbf24;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:900}
+  .rh-pane{display:none}
+  .rh-pane.active{display:block}
+  .ord-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:10px;margin-bottom:14px}
+  .ord-field label{display:block;font-size:12px;font-weight:800;color:#334155;margin-bottom:4px}
+  .ord-field input,.ord-field select{width:100%;padding:9px 11px;border-radius:10px;border:1.5px solid #cbd5e1;font:inherit;font-size:13px;background:#fff;color:#0f172a;box-sizing:border-box}
+  .ord-field input:focus,.ord-field select:focus{outline:none;border-color:#0d9488;box-shadow:0 0 0 3px rgba(13,148,136,.15)}
+  .bundle-bar{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+  .bundle-chip{background:#f0fdfa;border:1px solid #99f6e4;color:#0f766e;padding:5px 10px;border-radius:999px;font:inherit;font-size:12px;font-weight:800;cursor:pointer;transition:.15s}
+  .bundle-chip:hover{background:#ccfbf1;transform:translateY(-1px)}
+  .test-search-results{max-height:210px;overflow-y:auto;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;margin-top:6px}
+  .ts-row{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border-bottom:1px solid #e2e8f0;cursor:pointer;transition:.12s}
+  .ts-row:hover{background:#ecfdf5}
+  .ts-row:last-child{border-bottom:none}
+  .ts-price{background:#fef3c7;color:#92400e;border:1px solid #fcd34d;padding:2px 8px;border-radius:7px;font-size:12px;font-weight:900;white-space:nowrap}
+  .price-box{background:#0f172a;color:#f8fafc;border-radius:14px;padding:14px 16px;margin-top:14px;border:1px solid #1e293b}
+  .price-table{width:100%;border-collapse:collapse;margin:10px 0;font-size:12.5px}
+  .price-table th,.price-table td{padding:7px 8px;border-bottom:1px solid rgba(148,163,184,.18);text-align:right}
+  .price-table th{color:#94a3b8;font-size:11.5px}
+  .price-total-bar{display:flex;justify-content:space-between;align-items:center;padding-top:10px;border-top:1.5px solid rgba(212,175,55,.4);font-size:16px;font-weight:900;color:#fbbf24}
+  .st-pill{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;font-size:11.5px;font-weight:800}
+  .st-pending{background:#fef3c7;color:#92400e;border:1px solid #fcd34d}
+  .st-received{background:#dbeafe;color:#1e40af;border:1px solid #93c5fd}
+  .st-ready{background:#d1fae5;color:#065f46;border:1px solid #6ee7b7}
+  .st-rejected{background:#fee2e2;color:#991b1b;border:1px solid #fca5a5}
+  .bd-details{margin-top:8px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:8px 12px;font-size:12px}
+  .bd-details summary{cursor:pointer;font-weight:800;color:#0f2342;list-style:none;display:flex;justify-content:space-between;align-items:center}
+  .bd-mini-tbl{width:100%;border-collapse:collapse;margin-top:8px}
+  .bd-mini-tbl td,.bd-mini-tbl th{padding:5px 6px;border-bottom:1px solid #e2e8f0;text-align:right;font-size:12px}
+  .ord-card{background:#fff;border:1.5px solid #e2e8f0;border-radius:14px;padding:14px 16px;margin-bottom:10px;box-shadow:0 2px 8px rgba(15,23,42,.04)}
+  .ord-actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  .btn-danger-sm{background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;padding:6px 11px;border-radius:8px;font:inherit;font-size:12px;font-weight:800;cursor:pointer}
+  .btn-edit-sm{background:#eff6ff;color:#1d4ed8;border:1px solid #93c5fd;padding:6px 11px;border-radius:8px;font:inherit;font-size:12px;font-weight:800;cursor:pointer}
+
 </style>
 </head>
 <body>
@@ -289,12 +329,101 @@
 
   <div class="kpi-grid" id="portalKpis"></div>
 
-  <div class="card">
-    <div class="toolbar">
-      <input type="text" id="resSearch" placeholder="🔎 بحث باسم المريض أو رقم الزيارة أو اسم التحليل...">
-      <input type="month" id="resMonth">
+  <div class="rh-tabs" id="rhPortalTabs">
+    <button type="button" class="rh-tab active" data-rh-tab="results">📋 النتائج والتقارير الجاهزة <span class="rh-tab-badge" id="tabCntResults">0</span></button>
+    <button type="button" class="rh-tab" data-rh-tab="neworder">➕ تسجيل حالة جديدة (بالأسعار)</button>
+    <button type="button" class="rh-tab" data-rh-tab="sent">📥 الحالات المرسلة <span class="rh-tab-badge" id="tabCntSent">0</span></button>
+  </div>
+
+  <!-- TAB 1: READY RESULTS WITH PER-TEST ELRAHMA PRICING -->
+  <div class="rh-pane active" id="rhPane-results">
+    <div class="card">
+      <div class="toolbar">
+        <input type="text" id="resSearch" placeholder="🔎 بحث باسم المريض أو رقم الزيارة أو اسم التحليل...">
+        <input type="month" id="resMonth">
+      </div>
+      <div id="visitsList"></div>
     </div>
-    <div id="visitsList"></div>
+  </div>
+
+  <!-- TAB 2: REGISTER / EDIT ORDER WITH LIVE ELRAHMA PRICING -->
+  <div class="rh-pane" id="rhPane-neworder">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:14px">
+        <div>
+          <h3 id="ordFormTitle" style="margin:0;color:#0f2342">➕ تسجيل حالة جديدة لمعمل مسار</h3>
+          <small style="color:#64748b">اختر التحاليل وسيظهرلك فوراً سعر كل تحليل بتسعير معمل الرحمة والإجمالي الكلي</small>
+        </div>
+        <button type="button" class="btn mini" id="btnCancelEditOrder" style="display:none">✕ إلغاء وضع التعديل</button>
+      </div>
+      <input type="hidden" id="ordEditId" value="">
+      <div class="ord-grid">
+        <div class="ord-field" style="grid-column:span 2"><label>اسم المريض *</label><input type="text" id="ordPatName" placeholder="الاسم ثلاثي أو رباعي"></div>
+        <div class="ord-field"><label>السن</label><input type="number" id="ordPatAge" min="0" max="120" placeholder="مثال: 35"></div>
+        <div class="ord-field"><label>وحدة السن</label>
+          <select id="ordPatAgeUnit">
+            <option value="Years">سنة</option>
+            <option value="Months">شهر</option>
+            <option value="Days">يوم</option>
+          </select>
+        </div>
+        <div class="ord-field"><label>النوع</label>
+          <select id="ordPatSex">
+            <option value="Male">ذكر (Male)</option>
+            <option value="Female">أنثى (Female)</option>
+          </select>
+        </div>
+        <div class="ord-field"><label>رقم الموبايل (اختياري)</label><input type="tel" id="ordPatPhone" placeholder="01xxxxxxxxx"></div>
+        <div class="ord-field" style="grid-column:span 2"><label>ملاحظة العينة (صائم / فاطر / ملاحظة طبية)</label><input type="text" id="ordNotes" placeholder="اختياري"></div>
+      </div>
+
+      <div style="margin-bottom:8px;font-size:12.5px;font-weight:800;color:#0f2342">⚡ باقات سريعة بتسعير الرحمة:</div>
+      <div class="bundle-bar" id="ordBundlesBar"></div>
+
+      <div class="ord-field">
+        <label>🔍 ابحث وأضف تحاليل (يظهر سعر الرحمة بجانب كل تحليل):</label>
+        <input type="text" id="ordTestSearch" placeholder="اكتب اسم التحليل أو الكود... مثال: CBC, HB, ALT, TSH, HbA1c, Lipid" autocomplete="off">
+      </div>
+      <div class="test-search-results" id="ordSearchResults" style="display:none"></div>
+
+      <!-- Live Price Breakdown Box -->
+      <div class="price-box">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+          <strong style="font-size:14px;color:#5eead4">💰 تفاصيل أسعار الحالة (تسعير معمل الرحمة)</strong>
+          <span id="ordSelectedCount" style="font-size:12px;color:#94a3b8">0 تحليل مختار</span>
+        </div>
+        <table class="price-table">
+          <thead><tr><th>التحليل / الباقة</th><th>الكود</th><th>السعر (ج.م)</th><th>حذف</th></tr></thead>
+          <tbody id="ordBreakdownTbody">
+            <tr><td colspan="4" style="text-align:center;color:#94a3b8;padding:16px">اختر التحاليل من البحث أو الباقات ليظهر سعر كل تحليل هنا</td></tr>
+          </tbody>
+        </table>
+        <div class="price-total-bar">
+          <span>الإجمالي الكلي للحالة:</span>
+          <span id="ordTotalEgp">0 ج.م</span>
+        </div>
+      </div>
+
+      <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+        <button type="button" class="btn gold" id="btnSubmitOrder" style="padding:11px 22px;font-size:14px">📤 إرسال الحالة لمعمل مسار</button>
+        <button type="button" class="btn" id="btnClearOrder">مسح الحقول</button>
+        <span id="ordSubmitMsg" style="font-size:12.5px;font-weight:700;color:#0f766e"></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 3: SENT ORDERS (EDIT / CANCEL BEFORE SAMPLE RECEIPT) -->
+  <div class="rh-pane" id="rhPane-sent">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px">
+        <div>
+          <h3 style="margin:0;color:#0f2342">📥 الحالات المرسلة من بوابة الرحمة</h3>
+          <small style="color:#64748b">يمكنك <b>تعديل</b> أو <b>إلغاء</b> أي حالة طالما لم يتم استلام العينة بعد في معمل مسار</small>
+        </div>
+        <button type="button" class="btn gold mini" id="btnRefreshSent">🔄 تحديث الحالة</button>
+      </div>
+      <div id="sentOrdersList"></div>
+    </div>
   </div>
 
   <div class="portal-footer">
@@ -338,6 +467,9 @@
       portalData = {
         portalPin: String(parsed.portalPin || (doc.fields.portalPin && doc.fields.portalPin.stringValue) || '2027').trim(),
         visits: Array.isArray(parsed.visits) ? parsed.visits : [],
+        priceList: Array.isArray(parsed.priceList) ? parsed.priceList : [],
+        bundles: Array.isArray(parsed.bundles) ? parsed.bundles : [],
+        receivedOrderIds: Array.isArray(parsed.receivedOrderIds) ? parsed.receivedOrderIds : [],
         updatedAt: parsed.updatedAt || ''
       };
     }
@@ -345,6 +477,7 @@
   }
 
   function renderPortal(){
+    window.__rhPortalRef = { getData: () => portalData, refreshAll: () => { if(typeof window.__rhTwoWayRefresh === 'function') window.__rhTwoWayRefresh(); }, openPreview: (v) => openPreview(v) };
     const readyVisits = (portalData.visits || []).filter(v => Array.isArray(v.rows) && v.rows.length > 0);
     const totalTests = readyVisits.reduce((a, v) => a + v.rows.length, 0);
     const latestDate = readyVisits.length ? (readyVisits[0].date || '—') : '—';
@@ -635,5 +768,451 @@
   document.addEventListener('visibilitychange', () => { if(!document.hidden) silentRefresh(); });
 })();
 </script>
+
+<script>
+(function(){
+  'use strict';
+  const INBOX_URL = 'https://firestore.googleapis.com/v1/projects/aahl-lab/databases/(default)/documents/lis_labs/aahl-lab-v1/lab_to_lab/elrahma_inbox';
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+  let sentOrders = [];
+  let selectedCodes = [];
+  let editingOrderId = '';
+
+  function getPortalData(){
+    return (window.__rhPortalRef && window.__rhPortalRef.getData()) || { visits:[], priceList:[], bundles:[], receivedOrderIds:[] };
+  }
+
+  function calcBreakdown(codes){
+    const pd = getPortalData();
+    const map = {};
+    (pd.priceList || []).forEach(t => { map[t.code] = t; });
+    const codeSet = new Set(codes || []);
+    const covered = new Set();
+    const items = [];
+    let total = 0;
+
+    const sortedBundles = [...(pd.bundles || [])].sort((a,b) => (b.codes||[]).length - (a.codes||[]).length);
+    sortedBundles.forEach(b => {
+      if(b.codes && b.codes.length > 0 && b.codes.every(c => codeSet.has(c) && !covered.has(c))){
+        const p = Number(b.price || 0);
+        items.push({ code: b.id, name: b.name + ' (باقة)', price: p, isBundle: true, codes: b.codes });
+        total += p;
+        b.codes.forEach(c => covered.add(c));
+      }
+    });
+    codeSet.forEach(c => {
+      if(!covered.has(c)){
+        const t = map[c] || { code: c, name: c, price: 0 };
+        const p = Number(t.price || 0);
+        items.push({ code: c, name: t.name || c, price: p, isBundle: false });
+        total += p;
+      }
+    });
+    return { items, total };
+  }
+
+  async function fetchInboxOrders(){
+    try{
+      const res = await fetch(INBOX_URL + '?t=' + Date.now(), { cache: 'no-store' });
+      if(res.status === 404){ sentOrders = []; return sentOrders; }
+      if(!res.ok) throw new Error('HTTP ' + res.status);
+      const doc = await res.json();
+      const raw = doc && doc.fields && doc.fields.ordersJson && doc.fields.ordersJson.stringValue;
+      sentOrders = raw ? JSON.parse(raw) : [];
+      if(!Array.isArray(sentOrders)) sentOrders = [];
+    }catch(_e){}
+    return sentOrders;
+  }
+
+  async function pushInboxOrders(orders){
+    const body = {
+      fields: {
+        ordersJson: { stringValue: JSON.stringify(orders) },
+        updatedAt: { stringValue: new Date().toISOString() },
+        pendingCount: { integerValue: String(orders.filter(o => o.status === 'pending').length) }
+      }
+    };
+    const res = await fetch(INBOX_URL, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    if(!res.ok) throw new Error('HTTP ' + res.status);
+    return true;
+  }
+
+  function switchTab(tab){
+    document.querySelectorAll('#rhPortalTabs .rh-tab').forEach(b => b.classList.toggle('active', b.dataset.rhTab === tab));
+    document.querySelectorAll('.rh-pane').forEach(p => p.classList.toggle('active', p.id === 'rhPane-' + tab));
+    if(tab === 'neworder'){ renderBundlesBar(); renderOrderBreakdown(); }
+    if(tab === 'sent'){ fetchInboxOrders().then(renderSentOrders); }
+  }
+
+  function renderBundlesBar(){
+    const bar = document.getElementById('ordBundlesBar');
+    if(!bar) return;
+    const pd = getPortalData();
+    const bundles = pd.bundles || [];
+    if(!bundles.length){
+      bar.innerHTML = '<span style="font-size:12px;color:#94a3b8">اضغط «تحديث» لتحميل قائمة أسعار معمل الرحمة من المعمل الرئيسي...</span>';
+      return;
+    }
+    bar.innerHTML = bundles.slice(0, 14).map(b =>
+      `<button type="button" class="bundle-chip" data-add-bundle="${esc(b.id)}">➕ ${esc(b.name)} <b style="color:#b45309">(${Number(b.price||0)} ج.م)</b></button>`
+    ).join('');
+  }
+
+  function renderSearchDropdown(){
+    const box = document.getElementById('ordSearchResults');
+    const q = (document.getElementById('ordTestSearch')?.value || '').trim().toLowerCase();
+    if(!box) return;
+    if(!q){ box.style.display = 'none'; return; }
+    const pd = getPortalData();
+    const matches = (pd.priceList || []).filter(t =>
+      (t.code + ' ' + (t.name||'') + ' ' + (t.dept||'')).toLowerCase().includes(q)
+    ).slice(0, 35);
+    box.style.display = 'block';
+    if(!matches.length){
+      box.innerHTML = '<div style="padding:10px 12px;font-size:12.5px;color:#64748b">لا توجد تحاليل مطابقة — تأكد من تحديث قائمة الأسعار من معمل مسار</div>';
+      return;
+    }
+    box.innerHTML = matches.map(t => {
+      const added = selectedCodes.includes(t.code);
+      return `<div class="ts-row" data-pick-code="${esc(t.code)}">
+        <div>
+          <strong style="font-size:13px;color:#0f172a">${esc(t.name)}</strong>
+          <div style="font-size:11px;color:#64748b">${esc(t.code)} · ${esc(t.dept || '')}</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <span class="ts-price">${Number(t.price||0)} ج.م</span>
+          <span style="font-size:12px;font-weight:800;color:${added ? '#059669' : '#0284c7'}">${added ? '✓ مضاف' : '+ إضافة'}</span>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  function renderOrderBreakdown(){
+    const tbody = document.getElementById('ordBreakdownTbody');
+    const cntEl = document.getElementById('ordSelectedCount');
+    const totEl = document.getElementById('ordTotalEgp');
+    if(!tbody) return;
+    const bd = calcBreakdown(selectedCodes);
+    if(cntEl) cntEl.textContent = selectedCodes.length + ' تحليل مختار';
+    if(totEl) totEl.textContent = bd.total + ' ج.م';
+    if(!bd.items.length){
+      tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:#94a3b8;padding:16px">اختر التحاليل من البحث أو الباقات ليظهر سعر كل تحليل هنا</td></tr>';
+      return;
+    }
+    tbody.innerHTML = bd.items.map(it =>
+      `<tr>
+        <td><b>${esc(it.name)}</b></td>
+        <td style="font-family:monospace;color:#5eead4">${esc(it.code)}</td>
+        <td style="color:#fbbf24;font-weight:900">${Number(it.price||0)} ج.م</td>
+        <td><button type="button" class="btn-danger-sm" style="padding:2px 8px" data-rm-item="${esc(it.code)}" data-rm-bundle="${it.isBundle ? '1' : '0'}">×</button></td>
+      </tr>`
+    ).join('');
+  }
+
+  function clearOrderForm(){
+    editingOrderId = '';
+    selectedCodes = [];
+    document.getElementById('ordEditId').value = '';
+    document.getElementById('ordPatName').value = '';
+    document.getElementById('ordPatAge').value = '';
+    document.getElementById('ordPatAgeUnit').value = 'Years';
+    document.getElementById('ordPatSex').value = 'Male';
+    document.getElementById('ordPatPhone').value = '';
+    document.getElementById('ordNotes').value = '';
+    document.getElementById('ordTestSearch').value = '';
+    document.getElementById('ordSearchResults').style.display = 'none';
+    document.getElementById('ordFormTitle').textContent = '➕ تسجيل حالة جديدة لمعمل مسار';
+    document.getElementById('btnSubmitOrder').textContent = '📤 إرسال الحالة لمعمل مسار';
+    document.getElementById('btnCancelEditOrder').style.display = 'none';
+    renderOrderBreakdown();
+  }
+
+  function startEditOrder(orderId){
+    const o = sentOrders.find(x => String(x.id) === String(orderId));
+    if(!o) return;
+    const pd = getPortalData();
+    const isRec = o.status !== 'pending' || (pd.receivedOrderIds || []).includes(String(o.id));
+    if(isRec){
+      alert('تم استلام العينة بالفعل في معمل مسار — لا يمكن تعديلها الآن.');
+      return;
+    }
+    editingOrderId = String(o.id);
+    selectedCodes = Array.isArray(o.tests) ? [...o.tests] : [];
+    document.getElementById('ordEditId').value = editingOrderId;
+    document.getElementById('ordPatName').value = o.patientName || '';
+    document.getElementById('ordPatAge').value = o.age || '';
+    document.getElementById('ordPatAgeUnit').value = o.ageUnit || 'Years';
+    document.getElementById('ordPatSex').value = o.sex || 'Male';
+    document.getElementById('ordPatPhone').value = o.phone || '';
+    document.getElementById('ordNotes').value = o.notes || '';
+    document.getElementById('ordFormTitle').textContent = '✏️ تعديل الحالة المرسلة (' + editingOrderId + ')';
+    document.getElementById('btnSubmitOrder').textContent = '💾 حفظ التعديلات وإرسالها';
+    document.getElementById('btnCancelEditOrder').style.display = '';
+    switchTab('neworder');
+  }
+
+  async function submitOrder(){
+    const name = (document.getElementById('ordPatName').value || '').trim();
+    const msg = document.getElementById('ordSubmitMsg');
+    if(!name){ alert('يرجى كتابة اسم المريض.'); return; }
+    if(!selectedCodes.length){ alert('يرجى اختيار تحليل واحد على الأقل.'); return; }
+
+    const btn = document.getElementById('btnSubmitOrder');
+    btn.disabled = true;
+    if(msg) msg.textContent = '⏳ جاري حفظ وإرسال الحالة...';
+    try{
+      // Always pull latest inbox first to avoid clobbering concurrent orders or editing an already-received order
+      await fetchInboxOrders();
+      const pd = getPortalData();
+      const bd = calcBreakdown(selectedCodes);
+      const nowIso = new Date().toISOString();
+
+      if(editingOrderId){
+        const existing = sentOrders.find(x => String(x.id) === editingOrderId);
+        if(!existing || existing.status !== 'pending' || (pd.receivedOrderIds || []).includes(editingOrderId)){
+          alert('عذراً! تم استلام هذه العينة للتو في معمل مسار ولا يمكن تعديلها.');
+          clearOrderForm();
+          switchTab('sent');
+          return;
+        }
+        existing.patientName = name;
+        existing.age = document.getElementById('ordPatAge').value || '';
+        existing.ageUnit = document.getElementById('ordPatAgeUnit').value || 'Years';
+        existing.sex = document.getElementById('ordPatSex').value || 'Male';
+        existing.phone = (document.getElementById('ordPatPhone').value || '').trim();
+        existing.notes = (document.getElementById('ordNotes').value || '').trim();
+        existing.tests = [...selectedCodes];
+        existing.priceBreakdown = bd.items;
+        existing.total = bd.total;
+        existing.updatedAt = nowIso;
+      } else {
+        const ordId = 'RH-' + nowIso.slice(2,10).replace(/-/g,'') + '-' + String(Math.floor(Math.random()*900+100));
+        sentOrders.unshift({
+          id: ordId,
+          patientName: name,
+          age: document.getElementById('ordPatAge').value || '',
+          ageUnit: document.getElementById('ordPatAgeUnit').value || 'Years',
+          sex: document.getElementById('ordPatSex').value || 'Male',
+          phone: (document.getElementById('ordPatPhone').value || '').trim(),
+          notes: (document.getElementById('ordNotes').value || '').trim(),
+          tests: [...selectedCodes],
+          priceBreakdown: bd.items,
+          total: bd.total,
+          status: 'pending',
+          createdAt: nowIso
+        });
+      }
+
+      await pushInboxOrders(sentOrders);
+      clearOrderForm();
+      renderSentOrders();
+      if(msg) msg.textContent = '✅ تم الإرسال بنجاح!';
+      switchTab('sent');
+    }catch(err){
+      alert('تعذر إرسال الحالة للسحابة: ' + (err.message || err));
+      if(msg) msg.textContent = '⚠️ فشل الإرسال';
+    }finally{
+      btn.disabled = false;
+    }
+  }
+
+  async function cancelOrder(orderId){
+    if(!confirm('هل أنت متأكد من إلغاء هذه الحالة؟')) return;
+    try{
+      await fetchInboxOrders();
+      const pd = getPortalData();
+      const target = sentOrders.find(x => String(x.id) === String(orderId));
+      if(!target) return;
+      if(target.status !== 'pending' || (pd.receivedOrderIds || []).includes(String(orderId))){
+        alert('عذراً! تم استلام العينة بالفعل في معمل مسار ولا يمكن إلغاؤها الآن.');
+        renderSentOrders();
+        return;
+      }
+      sentOrders = sentOrders.filter(x => String(x.id) !== String(orderId));
+      await pushInboxOrders(sentOrders);
+      renderSentOrders();
+    }catch(err){
+      alert('تعذر إلغاء الحالة: ' + (err.message || err));
+    }
+  }
+
+  function renderSentOrders(){
+    const listEl = document.getElementById('sentOrdersList');
+    const cntBadge = document.getElementById('tabCntSent');
+    if(cntBadge) cntBadge.textContent = sentOrders.length;
+    if(!listEl) return;
+    if(!sentOrders.length){
+      listEl.innerHTML = '<div style="text-align:center;padding:28px;color:#64748b">لم يتم تسجيل حالات من البوابة بعد — اضغط «➕ تسجيل حالة جديدة» للبدء.</div>';
+      return;
+    }
+    const pd = getPortalData();
+    const readyByOrderId = new Map();
+    const readyByVisitId = new Map();
+    (pd.visits || []).forEach(v => {
+      if(v.orderId) readyByOrderId.set(String(v.orderId), v);
+      if(v.visitId) readyByVisitId.set(String(v.visitId), v);
+    });
+
+    listEl.innerHTML = sentOrders.map(o => {
+      const readyV = readyByOrderId.get(String(o.id)) || (o.visitId ? readyByVisitId.get(String(o.visitId)) : null);
+      const isReceived = o.status === 'received' || (pd.receivedOrderIds || []).includes(String(o.id)) || !!readyV;
+      const isRejected = o.status === 'rejected';
+      const canModify = !isReceived && !isRejected && o.status === 'pending';
+
+      let badgeHtml = '<span class="st-pill st-pending">🟡 بانتظار استلام العينة</span>';
+      if(readyV) badgeHtml = '<span class="st-pill st-ready">🟢 النتيجة جاهزة</span>';
+      else if(isReceived) badgeHtml = '<span class="st-pill st-received">🔵 تم الاستلام وجاري العمل</span>';
+      else if(isRejected) badgeHtml = '<span class="st-pill st-rejected">🔴 مرفوضة / ملغاة</span>';
+
+      const items = (Array.isArray(o.priceBreakdown) && o.priceBreakdown.length) ? o.priceBreakdown : calcBreakdown(o.tests || []).items;
+      const total = Number(o.total || items.reduce((a,b) => a + Number(b.price||0), 0));
+      const rowsHtml = items.map(it =>
+        `<tr><td>${esc(it.name || it.code)}</td><td style="font-family:monospace">${esc(it.code)}</td><td style="font-weight:800;color:#0f766e">${Number(it.price||0)} ج.م</td></tr>`
+      ).join('');
+
+      return `<div class="ord-card">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px">
+          <div>
+            <div style="font-size:15px;font-weight:900;color:#0f2342">👤 ${esc(o.patientName)} ${badgeHtml}</div>
+            <div style="font-size:12px;color:#64748b;margin-top:4px">
+              طلب: <b>${esc(o.id)}</b>${o.visitId ? ' · زيارة: <b>' + esc(o.visitId) + '</b>' : ''} · ${esc(o.age || '')} ${esc(o.ageUnit || '')} · ${o.sex === 'Female' ? 'أنثى' : 'ذكر'}
+              ${o.createdAt ? ' · ' + new Date(o.createdAt).toLocaleString('ar-EG') : ''}
+            </div>
+            ${o.notes ? '<div style="font-size:12px;color:#475569;margin-top:3px">📝 ' + esc(o.notes) + '</div>' : ''}
+          </div>
+          <div class="ord-actions">
+            <span class="ts-price" style="font-size:13.5px;padding:5px 12px">الإجمالي: ${total} ج.م</span>
+            ${canModify ? `<button type="button" class="btn-edit-sm" data-ord-edit="${esc(o.id)}">✏️ تعديل</button>
+                           <button type="button" class="btn-danger-sm" data-ord-cancel="${esc(o.id)}">🗑️ إلغاء</button>` : ''}
+            ${readyV ? `<button type="button" class="btn gold mini" data-ord-view-ready="${esc(readyV.visitId)}">📄 عرض التقرير</button>` : ''}
+            ${(!canModify && !readyV && isReceived) ? '<span style="font-size:11.5px;color:#64748b">🔒 تم الاستلام — التعديل مغلق</span>' : ''}
+          </div>
+        </div>
+        <details class="bd-details">
+          <summary><span>💰 تفاصيل أسعار التحاليل (${items.length} بند) — اضغط للعرض</span><b>${total} ج.م</b></summary>
+          <table class="bd-mini-tbl">
+            <thead><tr><th>التحليل / الباقة</th><th>الكود</th><th>سعر الرحمة</th></tr></thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        </details>
+      </div>`;
+    }).join('');
+  }
+
+  // Enhance existing ready visits list with Elrahma total & per-test price breakdown
+  function enhanceReadyVisitsPricing(){
+    const pd = getPortalData();
+    const cntRes = document.getElementById('tabCntResults');
+    if(cntRes) cntRes.textContent = (pd.visits || []).filter(v => Array.isArray(v.rows) && v.rows.length > 0).length;
+
+    const list = document.getElementById('visitsList');
+    if(!list) return;
+    const visitById = new Map((pd.visits || []).map(v => [String(v.visitId), v]));
+    list.querySelectorAll('.visit-card, .v-card, [data-vid]').forEach(card => {
+      if(card.querySelector('.rh-ready-price-bd')) return;
+      // Find visitId from button or card text
+      const txt = card.textContent || '';
+      let matched = null;
+      visitById.forEach((v, id) => { if(id && txt.includes(id)) matched = v; });
+      if(!matched) return;
+      const items = Array.isArray(matched.priceBreakdown) ? matched.priceBreakdown : [];
+      const total = Number(matched.total || items.reduce((a,b) => a + Number(b.price||0), 0));
+      if(!total && !items.length) return;
+      const det = document.createElement('details');
+      det.className = 'bd-details rh-ready-price-bd';
+      const rowsHtml = items.map(it =>
+        `<tr><td>${esc(it.name || it.code)}</td><td style="font-family:monospace">${esc(it.code)}</td><td style="font-weight:800;color:#0f766e">${Number(it.price||0)} ج.م</td></tr>`
+      ).join('');
+      det.innerHTML = `<summary><span>💰 سعر الحالة وتفاصيل التحاليل بتسعير الرحمة (${items.length} بند)</span><b style="color:#b45309">${total} ج.م</b></summary>
+        ${items.length ? `<table class="bd-mini-tbl"><thead><tr><th>التحليل / الباقة</th><th>الكود</th><th>سعر الرحمة</th></tr></thead><tbody>${rowsHtml}</tbody></table>` : ''}`;
+      card.appendChild(det);
+    });
+  }
+
+  window.__rhTwoWayRefresh = async function(){
+    renderBundlesBar();
+    setTimeout(enhanceReadyVisitsPricing, 60);
+    await fetchInboxOrders();
+    renderSentOrders();
+  };
+
+  function initTwoWayUI(){
+    document.querySelectorAll('#rhPortalTabs .rh-tab').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.rhTab));
+    });
+    document.getElementById('ordTestSearch')?.addEventListener('input', renderSearchDropdown);
+    document.getElementById('ordSearchResults')?.addEventListener('click', (e) => {
+      const row = e.target.closest('[data-pick-code]');
+      if(!row) return;
+      const code = row.dataset.pickCode;
+      if(!selectedCodes.includes(code)) selectedCodes.push(code);
+      renderOrderBreakdown();
+      renderSearchDropdown();
+    });
+    document.getElementById('ordBundlesBar')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-add-bundle]');
+      if(!btn) return;
+      const pd = getPortalData();
+      const b = (pd.bundles || []).find(x => x.id === btn.dataset.addBundle);
+      if(!b || !Array.isArray(b.codes)) return;
+      b.codes.forEach(c => { if(!selectedCodes.includes(c)) selectedCodes.push(c); });
+      renderOrderBreakdown();
+    });
+    document.getElementById('ordBreakdownTbody')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-rm-item]');
+      if(!btn) return;
+      const code = btn.dataset.rmItem;
+      if(btn.dataset.rmBundle === '1'){
+        const pd = getPortalData();
+        const b = (pd.bundles || []).find(x => x.id === code);
+        if(b && Array.isArray(b.codes)){
+          const rmSet = new Set(b.codes);
+          selectedCodes = selectedCodes.filter(c => !rmSet.has(c));
+        }
+      } else {
+        selectedCodes = selectedCodes.filter(c => c !== code);
+      }
+      renderOrderBreakdown();
+    });
+    document.getElementById('btnSubmitOrder')?.addEventListener('click', submitOrder);
+    document.getElementById('btnClearOrder')?.addEventListener('click', clearOrderForm);
+    document.getElementById('btnCancelEditOrder')?.addEventListener('click', clearOrderForm);
+    document.getElementById('btnRefreshSent')?.addEventListener('click', () => {
+      fetchInboxOrders().then(renderSentOrders);
+    });
+    document.getElementById('sentOrdersList')?.addEventListener('click', (e) => {
+      const ed = e.target.closest('[data-ord-edit]');
+      if(ed){ startEditOrder(ed.dataset.ordEdit); return; }
+      const cn = e.target.closest('[data-ord-cancel]');
+      if(cn){ cancelOrder(cn.dataset.ordCancel); return; }
+      const vw = e.target.closest('[data-ord-view-ready]');
+      if(vw){
+        const pd = getPortalData();
+        const found = (pd.visits || []).find(v => String(v.visitId) === vw.dataset.ordViewReady);
+        if(found && window.__rhPortalRef && window.__rhPortalRef.openPreview){
+          window.__rhPortalRef.openPreview(found);
+        }
+      }
+    });
+
+    // Observe #visitsList changes so ready-visit pricing stays attached after search/month filters
+    const vList = document.getElementById('visitsList');
+    if(vList){
+      const obs = new MutationObserver(() => enhanceReadyVisitsPricing());
+      obs.observe(vList, { childList: true });
+    }
+    setTimeout(() => window.__rhTwoWayRefresh(), 900);
+  }
+
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initTwoWayUI);
+  else initTwoWayUI();
+})();
+</script>
+
 </body>
 </html>
