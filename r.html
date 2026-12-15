@@ -447,9 +447,14 @@
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px">
         <div>
           <h3 style="margin:0;color:#0f2342">📥 الحالات المرسلة من بوابة الرحمة</h3>
-          <small style="color:#64748b">يمكنك <b>تعديل</b> أو <b>إلغاء</b> أي حالة طالما لم يتم استلام العينة بعد في AAHL LAB</small>
+          <small style="color:#64748b">يمكنك <b>حذف أي تحليل</b> أو إلغاء الحالة (حتى بعد الاستلام) ويسمّع التعديل تلقائياً في AAHL LAB، مع إرسال <b>Worklist يومي</b>.</small>
         </div>
-        <button type="button" class="btn gold mini" id="btnRefreshSent">🔄 تحديث الحالة</button>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+          <input type="date" id="rhWlDate" style="background:#0b1324;color:#fde68a;border:1px solid #334155;border-radius:8px;padding:6px 9px;font:inherit;font-size:12px;font-weight:700" title="تاريخ الـ Worklist اليومي">
+          <button type="button" class="btn mini" id="btnPortalWlPrint" style="background:linear-gradient(135deg,#0284c7,#0369a1);color:#fff;border:none">📋 طباعة Worklist اليوم</button>
+          <button type="button" class="btn mini" id="btnPortalWlWa" style="background:linear-gradient(135deg,#16a34a,#15803d);color:#fff;border:none">💬 إرسال Worklist واتساب</button>
+          <button type="button" class="btn gold mini" id="btnRefreshSent">🔄 تحديث</button>
+        </div>
       </div>
       <div id="sentOrdersList"></div>
     </div>
@@ -1090,13 +1095,171 @@
     }
   }
 
+  async function deleteTestFromSentOrder(orderId, itemCode, isBundle){
+    if(!confirm('حذف هذا التحليل من الحالة وإعادة حساب السعر وتحديث معمل AAHL LAB؟')) return;
+    try{
+      await fetchInboxOrders();
+      const target = sentOrders.find(x => String(x.id) === String(orderId));
+      if(!target) return;
+      let nextCodes = Array.isArray(target.tests) ? [...target.tests] : [];
+      if(isBundle){
+        const pd = getPortalData();
+        const b = (pd.bundles || []).find(x => String(x.id) === String(itemCode));
+        if(b && Array.isArray(b.codes)){
+          const rmSet = new Set(b.codes);
+          nextCodes = nextCodes.filter(c => !rmSet.has(c));
+        }
+      } else {
+        nextCodes = nextCodes.filter(c => String(c) !== String(itemCode));
+      }
+      const bd = calcBreakdown(nextCodes);
+      target.tests = nextCodes;
+      target.priceBreakdown = bd.items;
+      target.total = bd.total;
+      target.updatedAt = new Date().toISOString();
+      target.lastEditedBy = 'portal';
+      if(nextCodes.length === 0){
+        target.status = 'cancelled_by_portal';
+      }
+      await pushInboxOrders(sentOrders);
+      renderSentOrders();
+    }catch(err){
+      alert('تعذر حذف التحليل وتحديث السحابة: ' + (err.message || err));
+    }
+  }
+
+  async function cancelOrDeleteOrderAnytime(orderId){
+    if(!confirm('حذف/إلغاء هذه الحالة بالكامل وتحديث معمل AAHL LAB؟')) return;
+    try{
+      await fetchInboxOrders();
+      const target = sentOrders.find(x => String(x.id) === String(orderId));
+      if(!target) return;
+      if(target.status === 'pending'){
+        sentOrders = sentOrders.filter(x => String(x.id) !== String(orderId));
+      } else {
+        target.status = 'cancelled_by_portal';
+        target.tests = [];
+        target.priceBreakdown = [];
+        target.total = 0;
+        target.updatedAt = new Date().toISOString();
+        target.lastEditedBy = 'portal';
+      }
+      await pushInboxOrders(sentOrders);
+      renderSentOrders();
+    }catch(err){
+      alert('تعذر إلغاء الحالة: ' + (err.message || err));
+    }
+  }
+
+  function getPortalWorklistForDate(dateStr){
+    return (sentOrders || []).filter(o => {
+      if(!o || o.status === 'rejected' || o.status === 'cancelled_by_portal' || o.status === 'deleted_by_lab') return false;
+      const d = String(o.createdAt || '').slice(0, 10);
+      return !dateStr || d === dateStr;
+    }).map(o => {
+      const items = (Array.isArray(o.priceBreakdown) && o.priceBreakdown.length) ? o.priceBreakdown : calcBreakdown(o.tests || []).items;
+      const total = Number(o.total || items.reduce((a,b) => a + Number(b.price||0), 0));
+      return {
+        refId: o.visitId || o.id,
+        patientName: o.patientName || '—',
+        ageSex: `${o.age || ''} ${o.ageUnit || ''} · ${o.sex === 'Female' ? 'أنثى' : 'ذكر'}`.trim(),
+        breakdown: items,
+        total,
+        statusLbl: o.status === 'received' ? 'تم الاستلام' : 'بانتظار الاستلام'
+      };
+    });
+  }
+
+  function openPortalWorklistPrint(){
+    const dateStr = document.getElementById('rhWlDate')?.value || new Date().toISOString().slice(0, 10);
+    const list = getPortalWorklistForDate(dateStr);
+    if(!list.length){ alert('لا توجد حالات مرسلة بتاريخ ' + dateStr); return; }
+    const grandTotal = list.reduce((a, b) => a + Number(b.total || 0), 0);
+    const totalTests = list.reduce((a, b) => a + (b.breakdown || []).length, 0);
+    const rowsHtml = list.map((it, i) => {
+      const testsTxt = (it.breakdown || []).map(b =>
+        `<span style="display:inline-block;background:#f1f5f9;border:1px solid #cbd5e1;border-radius:5px;padding:2px 6px;margin:2px;font-size:11.5px"><b>${esc(b.name || b.code)}</b> (${Number(b.price||0)} ج.م)</span>`
+      ).join('');
+      return `<tr>
+        <td style="text-align:center;font-weight:800">${i+1}</td>
+        <td style="font-family:monospace;font-size:11.5px">${esc(it.refId)}</td>
+        <td><b>${esc(it.patientName)}</b><div style="font-size:11px;color:#64748b">${esc(it.ageSex)}</div></td>
+        <td>${testsTxt || '—'}</td>
+        <td style="text-align:center;font-weight:900;color:#0f766e">${it.total} ج.م</td>
+        <td style="text-align:center;font-size:11.5px">${esc(it.statusLbl)}</td>
+      </tr>`;
+    }).join('');
+    const w = window.open('', '_blank', 'width=960,height=780');
+    if(!w){ alert('يرجى السماح بفتح النوافذ المنبثقة لطباعة الـ Worklist'); return; }
+    w.document.write(`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+      <title>Worklist معمل الرحمة — ${dateStr}</title>
+      <style>
+        body{font-family:"Cairo","Segoe UI",Tahoma,Arial,sans-serif;margin:0;padding:18px;background:#fff;color:#0f172a}
+        .hdr{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #0f2342;padding-bottom:10px;margin-bottom:14px}
+        .hdr h1{margin:0;font-size:20px;color:#0f2342}
+        .kpis{display:flex;gap:12px;margin-bottom:14px}
+        .kpi{flex:1;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:10px;text-align:center}
+        .kpi b{display:block;font-size:18px;color:#0f2342}
+        table{width:100%;border-collapse:collapse;font-size:12.5px}
+        th,td{border:1px solid #cbd5e1;padding:7px 8px;text-align:right;vertical-align:top}
+        th{background:#0f2342;color:#fff}
+        .tot-row td{background:#fef3c7;font-weight:900;font-size:14px}
+        .noprint{margin-bottom:12px;display:flex;gap:8px}
+        .btn{background:#0f2342;color:#fff;border:none;padding:8px 16px;border-radius:8px;font:inherit;font-weight:800;cursor:pointer}
+        @media print{.noprint{display:none}}
+      </style></head><body>
+      <div class="noprint"><button class="btn" onclick="window.print()">🖨️ طباعة / حفظ PDF</button><button class="btn" style="background:#475569" onclick="window.close()">إغلاق</button></div>
+      <div class="hdr">
+        <div><h1>AAHL LAB × معمل الرحمة — Daily Worklist</h1><div style="font-size:12.5px;color:#475569">كشف الحالات المرسلة اليوم بالتحاليل المطلوبة وتسعير الرحمة</div></div>
+        <div style="text-align:left;font-size:12.5px"><b>التاريخ:</b> ${dateStr}<br><b>Powered by Dr. Ahmed Saleh · 01150045554</b></div>
+      </div>
+      <div class="kpis">
+        <div class="kpi"><span>عدد الحالات</span><b>${list.length}</b></div>
+        <div class="kpi"><span>إجمالي التحاليل / الباقات</span><b>${totalTests}</b></div>
+        <div class="kpi"><span>الإجمالي المالي (تسعير الرحمة)</span><b style="color:#0f766e">${grandTotal} ج.م</b></div>
+      </div>
+      <table>
+        <thead><tr><th>#</th><th>رقم الزيارة / الطلب</th><th>اسم المريض</th><th>التحاليل المطلوبة والأسعار</th><th>الإجمالي</th><th>الحالة</th></tr></thead>
+        <tbody>${rowsHtml}<tr class="tot-row"><td colspan="4">الإجمالي الكلي لليوم (${list.length} حالة)</td><td style="text-align:center">${grandTotal} ج.م</td><td></td></tr></tbody>
+      </table></body></html>`);
+    w.document.close();
+  }
+
+  function sendPortalWorklistWhatsApp(){
+    const dateStr = document.getElementById('rhWlDate')?.value || new Date().toISOString().slice(0, 10);
+    const list = getPortalWorklistForDate(dateStr);
+    if(!list.length){ alert('لا توجد حالات مرسلة بتاريخ ' + dateStr); return; }
+    const grandTotal = list.reduce((a, b) => a + Number(b.total || 0), 0);
+    const lines = [
+      `📋 *AAHL LAB × معمل الرحمة — Daily Worklist*`,
+      `📅 التاريخ: ${dateStr}`,
+      `👥 عدد الحالات: ${list.length}`,
+      `━━━━━━━━━━━━━━`
+    ];
+    list.forEach((it, i) => {
+      lines.push(`*${i+1}. ${it.patientName}* (${it.refId}) — *${it.total} ج.م*`);
+      (it.breakdown || []).forEach(b => {
+        lines.push(`   • ${b.name || b.code}: ${Number(b.price||0)} ج.م`);
+      });
+    });
+    lines.push(`━━━━━━━━━━━━━━`);
+    lines.push(`💰 *الإجمالي الكلي لليوم: ${grandTotal} ج.م*`);
+    lines.push(`_بوابة معمل الرحمة — AAHL LAB_`);
+    const text = lines.join('\n');
+    try{ navigator.clipboard.writeText(text); }catch(_){}
+    window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank');
+  }
+
   function renderSentOrders(){
     const listEl = document.getElementById('sentOrdersList');
     const cntBadge = document.getElementById('tabCntSent');
-    if(cntBadge) cntBadge.textContent = sentOrders.length;
+    const activeOrders = (sentOrders || []).filter(o => o.status !== 'cancelled_by_portal' && o.status !== 'deleted_by_lab');
+    if(cntBadge) cntBadge.textContent = activeOrders.length;
+    const wlDateEl = document.getElementById('rhWlDate');
+    if(wlDateEl && !wlDateEl.value) wlDateEl.value = new Date().toISOString().slice(0, 10);
     if(!listEl) return;
     if(!sentOrders.length){
-      listEl.innerHTML = '<div style="text-align:center;padding:28px;color:#64748b">لم يتم تسجيل حالات من البوابة بعد — اضغط «➕ تسجيل حالة جديدة» للبدء.</div>';
+      listEl.innerHTML = '<div style="text-align:center;padding:28px;color:#94a3b8">لم يتم تسجيل حالات من البوابة بعد — اضغط «➕ تسجيل حالة جديدة» للبدء.</div>';
       return;
     }
     const pd = getPortalData();
@@ -1109,46 +1272,53 @@
 
     listEl.innerHTML = sentOrders.map(o => {
       const readyV = readyByOrderId.get(String(o.id)) || (o.visitId ? readyByVisitId.get(String(o.visitId)) : null);
-      const isReceived = o.status === 'received' || (pd.receivedOrderIds || []).includes(String(o.id)) || !!readyV;
-      const isRejected = o.status === 'rejected';
-      const canModify = !isReceived && !isRejected && o.status === 'pending';
+      const isCancelled = o.status === 'cancelled_by_portal' || o.status === 'deleted_by_lab' || o.status === 'rejected';
+      const isReceived = !isCancelled && (o.status === 'received' || (pd.receivedOrderIds || []).includes(String(o.id)) || !!readyV);
+      const canFullEdit = !isReceived && !isCancelled && o.status === 'pending';
+      const canDeleteItems = !isCancelled && !readyV;
 
       let badgeHtml = '<span class="st-pill st-pending">🟡 بانتظار استلام العينة</span>';
-      if(readyV) badgeHtml = '<span class="st-pill st-ready">🟢 النتيجة جاهزة</span>';
+      if(o.status === 'deleted_by_lab') badgeHtml = '<span class="st-pill st-rejected">🔴 تم الحذف من المعمل</span>';
+      else if(o.status === 'cancelled_by_portal') badgeHtml = '<span class="st-pill st-rejected">🔴 ملغاة من البوابة</span>';
+      else if(o.status === 'rejected') badgeHtml = '<span class="st-pill st-rejected">🔴 مرفوضة</span>';
+      else if(readyV) badgeHtml = '<span class="st-pill st-ready">🟢 النتيجة جاهزة</span>';
       else if(isReceived) badgeHtml = '<span class="st-pill st-received">🔵 تم الاستلام وجاري العمل</span>';
-      else if(isRejected) badgeHtml = '<span class="st-pill st-rejected">🔴 مرفوضة / ملغاة</span>';
 
       const items = (Array.isArray(o.priceBreakdown) && o.priceBreakdown.length) ? o.priceBreakdown : calcBreakdown(o.tests || []).items;
       const total = Number(o.total || items.reduce((a,b) => a + Number(b.price||0), 0));
       const rowsHtml = items.map(it =>
-        `<tr><td>${esc(it.name || it.code)}</td><td style="font-family:monospace">${esc(it.code)}</td><td style="font-weight:800;color:#0f766e">${Number(it.price||0)} ج.م</td></tr>`
+        `<tr>
+          <td>${esc(it.name || it.code)}</td>
+          <td style="font-family:monospace">${esc(it.code)}</td>
+          <td style="font-weight:800;color:#5eead4">${Number(it.price||0)} ج.م</td>
+          <td style="text-align:center">${canDeleteItems ? `<button type="button" class="btn-danger-sm" style="padding:2px 8px" data-ord-del-test="${esc(o.id)}" data-item-code="${esc(it.code)}" data-is-bundle="${it.isBundle ? '1' : '0'}" title="حذف هذا التحليل حتى بعد الاستلام">🗑️</button>` : '—'}</td>
+        </tr>`
       ).join('');
 
-      return `<div class="ord-card">
+      return `<div class="ord-card" style="${isCancelled ? 'opacity:0.6' : ''}">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px">
           <div>
-            <div style="font-size:15px;font-weight:900;color:#f8fafc">👤 ${esc(o.patientName)} ${badgeHtml}</div>
-            <div style="font-size:12px;color:#64748b;margin-top:4px">
+            <div class="ord-pat-title" style="font-size:15px;font-weight:900;color:#f8fafc">👤 ${esc(o.patientName)} ${badgeHtml}</div>
+            <div style="font-size:12px;color:#94a3b8;margin-top:4px">
               طلب: <b>${esc(o.id)}</b>${o.visitId ? ' · زيارة: <b>' + esc(o.visitId) + '</b>' : ''} · ${esc(o.age || '')} ${esc(o.ageUnit || '')} · ${o.sex === 'Female' ? 'أنثى' : 'ذكر'}
               ${o.createdAt ? ' · ' + new Date(o.createdAt).toLocaleString('ar-EG') : ''}
             </div>
-            ${o.notes ? '<div style="font-size:12px;color:#475569;margin-top:3px">📝 ' + esc(o.notes) + '</div>' : ''}
+            ${o.notes ? '<div style="font-size:12px;color:#cbd5e1;margin-top:3px">📝 ' + esc(o.notes) + '</div>' : ''}
           </div>
           <div class="ord-actions">
             <span class="ts-price" style="font-size:13.5px;padding:5px 12px">الإجمالي: ${total} ج.م</span>
-            ${canModify ? `<button type="button" class="btn-edit-sm" data-ord-edit="${esc(o.id)}">✏️ تعديل</button>
-                           <button type="button" class="btn-danger-sm" data-ord-cancel="${esc(o.id)}">🗑️ إلغاء</button>` : ''}
+            ${canFullEdit ? `<button type="button" class="btn-edit-sm" data-ord-edit="${esc(o.id)}">✏️ تعديل</button>` : ''}
+            ${canDeleteItems ? `<button type="button" class="btn-danger-sm" data-ord-cancel="${esc(o.id)}">🗑️ حذف الحالة</button>` : ''}
             ${readyV ? `<button type="button" class="btn gold mini" data-ord-view-ready="${esc(readyV.visitId)}">📄 عرض التقرير</button>` : ''}
-            ${(!canModify && !readyV && isReceived) ? '<span style="font-size:11.5px;color:#64748b">🔒 تم الاستلام — التعديل مغلق</span>' : ''}
           </div>
         </div>
-        <details class="bd-details">
-          <summary><span>💰 تفاصيل أسعار التحاليل (${items.length} بند) — اضغط للعرض</span><b>${total} ج.م</b></summary>
+        ${items.length ? `<details class="bd-details" open>
+          <summary><span>💰 تفاصيل أسعار التحاليل (${items.length} بند) — يمكنك حذف أي تحليل بضغطة زر</span><b>${total} ج.م</b></summary>
           <table class="bd-mini-tbl">
-            <thead><tr><th>التحليل / الباقة</th><th>الكود</th><th>سعر الرحمة</th></tr></thead>
+            <thead><tr><th>التحليل / الباقة</th><th>الكود</th><th>سعر الرحمة</th><th style="text-align:center">حذف</th></tr></thead>
             <tbody>${rowsHtml}</tbody>
           </table>
-        </details>
+        </details>` : ''}
       </div>`;
     }).join('');
   }
@@ -1249,14 +1419,18 @@
     document.getElementById('btnSubmitOrder')?.addEventListener('click', submitOrder);
     document.getElementById('btnClearOrder')?.addEventListener('click', clearOrderForm);
     document.getElementById('btnCancelEditOrder')?.addEventListener('click', clearOrderForm);
+    document.getElementById('btnPortalWlPrint')?.addEventListener('click', openPortalWorklistPrint);
+    document.getElementById('btnPortalWlWa')?.addEventListener('click', sendPortalWorklistWhatsApp);
     document.getElementById('btnRefreshSent')?.addEventListener('click', () => {
       fetchInboxOrders().then(renderSentOrders);
     });
     document.getElementById('sentOrdersList')?.addEventListener('click', (e) => {
       const ed = e.target.closest('[data-ord-edit]');
       if(ed){ startEditOrder(ed.dataset.ordEdit); return; }
+      const dt = e.target.closest('[data-ord-del-test]');
+      if(dt){ deleteTestFromSentOrder(dt.dataset.ordDelTest, dt.dataset.itemCode, dt.dataset.isBundle === '1'); return; }
       const cn = e.target.closest('[data-ord-cancel]');
-      if(cn){ cancelOrder(cn.dataset.ordCancel); return; }
+      if(cn){ cancelOrDeleteOrderAnytime(cn.dataset.ordCancel); return; }
       const vw = e.target.closest('[data-ord-view-ready]');
       if(vw){
         const pd = getPortalData();

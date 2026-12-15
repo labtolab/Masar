@@ -60,7 +60,7 @@
         <div class="sb-brand-info sb-text">
           <div class="sb-brand-row">
             <h1 id="hdrLabName">AAHL Lab</h1>
-            <span class="badge-lis">LIS v3.5</span>
+            <span class="badge-lis">LIS v3.6</span>
           </div>
           <div class="sb-brand-sub">Command Dark · Full Control</div>
         </div>
@@ -995,6 +995,8 @@
                   <button type="button" class="bc-btn sec" id="rhBtnSyncNow">☁️ مزامنة البوابة</button>
                   <button type="button" class="bc-btn sec" id="rhBtnPriceModal">💲 قائمة الأسعار</button>
                   <button type="button" class="bc-btn sec" id="rhBtnPrintClaim">🧾 كشف حساب اليوم</button>
+                  <button type="button" class="bc-btn" id="rhBtnWorklistPrint" style="background:linear-gradient(135deg,#0284c7,#0369a1);color:#fff;font-weight:800">📋 Worklist اليوم (طباعة)</button>
+                  <button type="button" class="bc-btn" id="rhBtnWorklistWa" style="background:linear-gradient(135deg,#16a34a,#15803d);color:#fff;font-weight:800">💬 إرسال Worklist واتساب</button>
                 </div>
               </div>
 
@@ -7920,6 +7922,12 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
     v.payMethod = document.getElementById('evPayMethod').value;
     v.notes = document.getElementById('evNotes').value.trim();
     saveState();
+    if(typeof isElrahmaVisit === 'function' && isElrahmaVisit(v)){
+      const rhSub = calcVisitSubtotalForPartner(v.tests, 'AL_RAHMA');
+      v.subtotal = rhSub;
+      v.total = Math.max(0, rhSub - Number(v.discount || 0));
+      if(typeof window.rhSyncVisitToPortalInbox === 'function') window.rhSyncVisitToPortalInbox(v, false);
+    }
     closeModal('editVisitModal');
     renderAll();
     toast(v.labToLab ? `Converted ${v.id} to Lab-to-Lab (${v.partnerName}) — ${v.net} EGP` : `Updated visit ${v.id}`, 'ok');
@@ -7936,7 +7944,9 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
       state.deletedVisitIds.push(editingVisitId);
       if(state.deletedVisitIds.length > 500) state.deletedVisitIds = state.deletedVisitIds.slice(-500);
     }
+    const _delVisitRef = state.visits.find(x=>x.id===editingVisitId);
     state.visits = state.visits.filter(x=>x.id!==editingVisitId);
+    if(_delVisitRef && typeof window.rhSyncVisitToPortalInbox === 'function') window.rhSyncVisitToPortalInbox(_delVisitRef, true);
     if(ui.benchVisitId===editingVisitId) ui.benchVisitId = null;
     editingVisitId = null;
     saveState();
@@ -13870,6 +13880,8 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
   let rhInboxOrders = [];
   let rhInboxBusy = false;
 
+  function getSt(){ return (typeof state !== 'undefined' ? state : window.state); }
+
   // Compute exact Elrahma per-test/bundle breakdown matching calcVisitSubtotalForPartner
   window.buildElrahmaPriceBreakdown = function(testCodes){
     const map = (typeof getCatalogMap === 'function') ? getCatalogMap() : {};
@@ -13917,11 +13929,54 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
     return true;
   }
 
+  // Push lab-side test deletion/edit or visit deletion back to Elrahma Portal Inbox & Ready Portal
+  window.rhSyncVisitToPortalInbox = async function(visit, isDeleted){
+    if(!visit) return;
+    const isRh = (typeof isElrahmaVisit === 'function' && isElrahmaVisit(visit)) || visit.partnerId === 'AL_RAHMA' || !!visit.elrahmaOrderId;
+    if(!isRh) return;
+    try{
+      // Refresh latest inbox first
+      const res = await fetch(RH_INBOX_URL + '?t=' + Date.now(), { cache: 'no-store' });
+      let orders = [];
+      if(res.ok){
+        const doc = await res.json();
+        const raw = doc && doc.fields && doc.fields.ordersJson && doc.fields.ordersJson.stringValue;
+        orders = raw ? JSON.parse(raw) : [];
+        if(!Array.isArray(orders)) orders = [];
+      }
+      const match = orders.find(o =>
+        (visit.elrahmaOrderId && String(o.id) === String(visit.elrahmaOrderId)) ||
+        (visit.id && o.visitId && String(o.visitId) === String(visit.id))
+      );
+      if(match){
+        const nowIso = new Date().toISOString();
+        if(isDeleted){
+          match.status = 'deleted_by_lab';
+          match.tests = [];
+          match.priceBreakdown = [];
+          match.total = 0;
+          match.updatedAt = nowIso;
+          match.lastEditedBy = 'lab';
+        } else {
+          const bd = window.buildElrahmaPriceBreakdown(visit.tests || []);
+          match.tests = Array.isArray(visit.tests) ? [...visit.tests] : [];
+          match.priceBreakdown = bd.items;
+          match.total = bd.total;
+          match.updatedAt = nowIso;
+          match.lastEditedBy = 'lab';
+        }
+        rhInboxOrders = orders;
+        await rhSaveInboxToCloud(orders);
+      }
+      if(typeof window.rhPushToFirebase === 'function') await window.rhPushToFirebase(true, true);
+    }catch(_e){}
+  };
+
   window.rhFetchInbox = async function(silent){
     if(rhInboxBusy) return rhInboxOrders;
     rhInboxBusy = true;
     const stEl = document.getElementById('rhInboxStatusLine');
-    if(!silent && stEl) stEl.textContent = '⏳ جاري فحص الحالات الواردة من بوابة الرحمة...';
+    if(!silent && stEl) stEl.textContent = '⏳ جاري فحص الحالات الواردة والتعديلات من بوابة الرحمة...';
     try{
       const res = await fetch(RH_INBOX_URL + '?t=' + Date.now(), { cache: 'no-store' });
       if(res.status === 404){
@@ -13932,17 +13987,44 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
         rhInboxOrders = raw ? JSON.parse(raw) : [];
         if(!Array.isArray(rhInboxOrders)) rhInboxOrders = [];
       }
-      // Cross-check with already-received visits in state.visits
-      const receivedIds = new Set(
-        ((typeof state !== 'undefined' ? state : window.state)?.visits || [])
-          .filter(v => v && v.elrahmaOrderId)
-          .map(v => String(v.elrahmaOrderId))
-      );
+      const st = getSt();
+      const visitsArr = (st && Array.isArray(st.visits)) ? st.visits : [];
+      const visitByOrderId = new Map();
+      visitsArr.forEach(v => {
+        if(v && v.elrahmaOrderId) visitByOrderId.set(String(v.elrahmaOrderId), v);
+      });
+
+      let localSyncedChanges = 0;
       rhInboxOrders.forEach(o => {
-        if(o.status === 'pending' && receivedIds.has(String(o.id))){
-          o.status = 'received';
+        const v = visitByOrderId.get(String(o.id));
+        if(v){
+          if(o.status === 'pending') o.status = 'received';
+          // Apply post-receipt edits/test-deletions made from the Portal!
+          if(o.lastEditedBy === 'portal' && o.updatedAt && String(o.updatedAt) > String(v.portalSyncedAt || '')){
+            if(o.status === 'cancelled_by_portal'){
+              if(v.status !== 'approved'){
+                st.visits = st.visits.filter(x => x.id !== v.id);
+                localSyncedChanges++;
+              }
+            } else if(Array.isArray(o.tests)){
+              v.tests = [...o.tests];
+              const bd = window.buildElrahmaPriceBreakdown(v.tests);
+              v.subtotal = bd.total;
+              v.total = Math.max(0, bd.total - Number(v.discount || 0));
+              v.portalSyncedAt = o.updatedAt;
+              localSyncedChanges++;
+            }
+          }
         }
       });
+
+      if(localSyncedChanges > 0){
+        if(typeof saveState === 'function') saveState();
+        if(typeof window.rhRenderVisits === 'function') try{ window.rhRenderVisits(); }catch(_){}
+        if(typeof renderAll === 'function') try{ renderAll(); }catch(_){}
+        if(typeof toast === 'function') toast(`🔄 تم تحديث ${localSyncedChanges} حالة بناءً على تعديلات بوابة الرحمة`);
+      }
+
       renderRhInbox();
       if(!silent && stEl){
         const pend = rhInboxOrders.filter(o => o.status === 'pending').length;
@@ -13966,11 +14048,6 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
       badge.textContent = pending.length + ' معلّقة';
       badge.style.background = pending.length > 0 ? 'rgba(245,158,11,0.28)' : 'rgba(100,116,139,0.2)';
       badge.style.color = pending.length > 0 ? '#fde68a' : '#cbd5e1';
-    }
-    // Also update sidebar Elrahma badge hint if pending orders exist
-    const sbCnt = document.getElementById('cntL2LElrahma');
-    if(sbCnt && pending.length > 0){
-      sbCnt.title = `يوجد ${pending.length} حالة واردة جديدة من بوابة الرحمة بانتظار الاستلام`;
     }
     if(!wrap) return;
     if(!pending.length){
@@ -14008,14 +14085,13 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
   }
 
   window.rhAcceptInboxOrder = async function(orderId){
+    const st = getSt();
     const order = rhInboxOrders.find(o => String(o.id) === String(orderId));
     if(!order) return;
-    // Prevent double accept
-    if((state.visits || []).some(v => v && String(v.elrahmaOrderId) === String(orderId))){
+    if((st.visits || []).some(v => v && String(v.elrahmaOrderId) === String(orderId))){
       if(typeof toast === 'function') toast('هذه الحالة تم استلامها بالفعل!');
       return;
     }
-    // Create or match patient
     const pid = 'P-' + Date.now().toString().slice(-6) + Math.floor(Math.random()*90+10);
     const newPat = {
       id: pid,
@@ -14025,7 +14101,7 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
       sex: order.sex || 'Male',
       phone: order.phone || ''
     };
-    state.patients.unshift(newPat);
+    st.patients.unshift(newPat);
 
     const testCodes = Array.isArray(order.tests) ? order.tests.filter(Boolean) : [];
     const bd = window.buildElrahmaPriceBreakdown(testCodes);
@@ -14040,6 +14116,7 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
       partnerId: 'AL_RAHMA',
       partnerName: 'الرحمة',
       elrahmaOrderId: String(order.id),
+      portalSyncedAt: order.updatedAt || nowIso,
       date: todayStr,
       createdAt: nowIso,
       refDoc: 'معمل الرحمة',
@@ -14051,14 +14128,14 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
       status: 'pending',
       sampleReceived: true,
       sampleReceivedAt: nowIso,
+      subtotal: totalPrice,
       total: totalPrice,
       paid: 0,
       discount: 0,
       customOverrides: {}
     };
-    state.visits.unshift(newVisit);
+    st.visits.unshift(newVisit);
 
-    // Update order status in inbox & push both inbox + main portal
     order.status = 'received';
     order.receivedAt = nowIso;
     order.visitId = vid;
@@ -14067,12 +14144,12 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
 
     saveState();
     renderRhInbox();
-    if(typeof rhRenderVisits === 'function') try{ rhRenderVisits(); }catch(_){}
+    if(typeof window.rhRenderVisits === 'function') try{ window.rhRenderVisits(); }catch(_){}
     if(typeof renderAll === 'function') try{ renderAll(); }catch(_){}
 
     try{
       await rhSaveInboxToCloud(rhInboxOrders);
-      if(typeof rhPushToFirebase === 'function') await rhPushToFirebase(true, true);
+      if(typeof window.rhPushToFirebase === 'function') await window.rhPushToFirebase(true, true);
       if(typeof toast === 'function') toast(`✅ تم استلام عينة «${newPat.name}» (${vid}) وإدخالها للشغل بقيمة ${totalPrice} ج.م`);
     }catch(err){
       if(typeof toast === 'function') toast('تم إدخال الحالة للبرنامج محلياً، تعذر تحديث حالة البوابة: ' + (err.message || err));
@@ -14094,18 +14171,150 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
     }
   };
 
+  // ==================== DAILY WORKLIST GENERATOR (LAB SIDE: PRINT A4 + WHATSAPP) ====================
+  function collectElrahmaWorklistForDate(dateStr){
+    const st = getSt();
+    const items = [];
+    const seenOrderIds = new Set();
+
+    // 1. Received/Lab visits for AL_RAHMA on dateStr
+    (st && Array.isArray(st.visits) ? st.visits : []).forEach(v => {
+      if(!v || !isElrahmaVisit(v)) return;
+      const vDate = String(v.date || v.createdAt || '').slice(0, 10);
+      if(dateStr && vDate !== dateStr) return;
+      const pat = (typeof getPatient === 'function') ? (getPatient(v.patientId) || {}) : {};
+      const bd = window.buildElrahmaPriceBreakdown(v.tests || []);
+      if(v.elrahmaOrderId) seenOrderIds.add(String(v.elrahmaOrderId));
+      items.push({
+        refId: v.id || v.elrahmaOrderId || '—',
+        patientName: pat.name || '—',
+        ageSex: `${pat.age || ''} ${pat.ageUnit || ''} · ${pat.sex === 'Female' ? 'أنثى' : 'ذكر'}`.trim(),
+        breakdown: bd.items,
+        total: Number(v.total || bd.total || 0),
+        statusLbl: v.status === 'approved' ? 'معتمد' : 'مستلم - قيد العمل'
+      });
+    });
+
+    // 2. Pending portal orders on dateStr not yet received
+    (rhInboxOrders || []).forEach(o => {
+      if(!o || o.status === 'rejected' || o.status === 'cancelled_by_portal' || o.status === 'deleted_by_lab') return;
+      if(seenOrderIds.has(String(o.id))) return;
+      const oDate = String(o.createdAt || '').slice(0, 10);
+      if(dateStr && oDate !== dateStr) return;
+      const bd = window.buildElrahmaPriceBreakdown(o.tests || []);
+      items.push({
+        refId: o.id || '—',
+        patientName: o.patientName || '—',
+        ageSex: `${o.age || ''} ${o.ageUnit || ''} · ${o.sex === 'Female' ? 'أنثى' : 'ذكر'}`.trim(),
+        breakdown: bd.items.length ? bd.items : (o.priceBreakdown || []),
+        total: Number(bd.total || o.total || 0),
+        statusLbl: 'بانتظار الاستلام'
+      });
+    });
+    return items;
+  }
+
+  function openElrahmaWorklistPrint(){
+    const dateStr = document.getElementById('rhDayDate')?.value || new Date().toISOString().slice(0, 10);
+    const list = collectElrahmaWorklistForDate(dateStr);
+    if(!list.length){
+      if(typeof toast === 'function') toast(`لا توجد حالات للرحمة بتاريخ ${dateStr} لإنشاء Worklist`);
+      return;
+    }
+    const grandTotal = list.reduce((a, b) => a + Number(b.total || 0), 0);
+    const totalTests = list.reduce((a, b) => a + (b.breakdown || []).length, 0);
+    const rowsHtml = list.map((it, i) => {
+      const testsTxt = (it.breakdown || []).map(b =>
+        `<span style="display:inline-block;background:#f1f5f9;border:1px solid #cbd5e1;border-radius:5px;padding:2px 6px;margin:2px;font-size:11.5px"><b>${esc(b.name || b.code)}</b> (${Number(b.price||0)} ج.م)</span>`
+      ).join('');
+      return `<tr>
+        <td style="text-align:center;font-weight:800">${i+1}</td>
+        <td style="font-family:monospace;font-size:11.5px">${esc(it.refId)}</td>
+        <td><b>${esc(it.patientName)}</b><div style="font-size:11px;color:#64748b">${esc(it.ageSex)}</div></td>
+        <td>${testsTxt || '—'}</td>
+        <td style="text-align:center;font-weight:900;color:#0f766e">${it.total} ج.م</td>
+        <td style="text-align:center;font-size:11.5px">${esc(it.statusLbl)}</td>
+      </tr>`;
+    }).join('');
+
+    const w = window.open('', '_blank', 'width=960,height=780');
+    if(!w){ alert('يرجى السماح بفتح النوافذ المنبثقة لطباعة الـ Worklist'); return; }
+    w.document.write(`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+      <title>Worklist معمل الرحمة — ${dateStr}</title>
+      <style>
+        body{font-family:"Cairo","Segoe UI",Tahoma,Arial,sans-serif;margin:0;padding:18px;background:#fff;color:#0f172a}
+        .hdr{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #0f2342;padding-bottom:10px;margin-bottom:14px}
+        .hdr h1{margin:0;font-size:20px;color:#0f2342}
+        .kpis{display:flex;gap:12px;margin-bottom:14px}
+        .kpi{flex:1;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:10px;text-align:center}
+        .kpi b{display:block;font-size:18px;color:#0f2342}
+        table{width:100%;border-collapse:collapse;font-size:12.5px}
+        th,td{border:1px solid #cbd5e1;padding:7px 8px;text-align:right;vertical-align:top}
+        th{background:#0f2342;color:#fff}
+        .tot-row td{background:#fef3c7;font-weight:900;font-size:14px}
+        .noprint{margin-bottom:12px;display:flex;gap:8px}
+        .btn{background:#0f2342;color:#fff;border:none;padding:8px 16px;border-radius:8px;font:inherit;font-weight:800;cursor:pointer}
+        @media print{.noprint{display:none}}
+      </style></head><body>
+      <div class="noprint"><button class="btn" onclick="window.print()">🖨️ طباعة / حفظ PDF</button><button class="btn" style="background:#475569" onclick="window.close()">إغلاق</button></div>
+      <div class="hdr">
+        <div><h1>AAHL LAB × معمل الرحمة — Daily Worklist</h1><div style="font-size:12.5px;color:#475569">كشف التشغيل اليومي بالحالات والتحاليل المطلوبة وتسعير الرحمة</div></div>
+        <div style="text-align:left;font-size:12.5px"><b>التاريخ:</b> ${dateStr}<br><b>Powered by Dr. Ahmed Saleh · 01150045554</b></div>
+      </div>
+      <div class="kpis">
+        <div class="kpi"><span>عدد الحالات</span><b>${list.length}</b></div>
+        <div class="kpi"><span>إجمالي التحاليل / الباقات</span><b>${totalTests}</b></div>
+        <div class="kpi"><span>الإجمالي المالي (تسعير الرحمة)</span><b style="color:#0f766e">${grandTotal} ج.م</b></div>
+      </div>
+      <table>
+        <thead><tr><th>#</th><th>رقم الزيارة / الطلب</th><th>اسم المريض</th><th>التحاليل المطلوبة والأسعار</th><th>الإجمالي</th><th>الحالة</th></tr></thead>
+        <tbody>${rowsHtml}<tr class="tot-row"><td colspan="4">الإجمالي الكلي لليوم (${list.length} حالة)</td><td style="text-align:center">${grandTotal} ج.م</td><td></td></tr></tbody>
+      </table></body></html>`);
+    w.document.close();
+  }
+
+  function sendElrahmaWorklistWhatsApp(){
+    const dateStr = document.getElementById('rhDayDate')?.value || new Date().toISOString().slice(0, 10);
+    const list = collectElrahmaWorklistForDate(dateStr);
+    if(!list.length){
+      if(typeof toast === 'function') toast(`لا توجد حالات للرحمة بتاريخ ${dateStr} لإرسال Worklist`);
+      return;
+    }
+    const grandTotal = list.reduce((a, b) => a + Number(b.total || 0), 0);
+    const lines = [
+      `📋 *AAHL LAB × معمل الرحمة — Daily Worklist*`,
+      `📅 التاريخ: ${dateStr}`,
+      `👥 عدد الحالات: ${list.length}`,
+      `━━━━━━━━━━━━━━`
+    ];
+    list.forEach((it, i) => {
+      lines.push(`*${i+1}. ${it.patientName}* (${it.refId}) — *${it.total} ج.م*`);
+      (it.breakdown || []).forEach(b => {
+        lines.push(`   • ${b.name || b.code}: ${Number(b.price||0)} ج.م`);
+      });
+    });
+    lines.push(`━━━━━━━━━━━━━━`);
+    lines.push(`💰 *الإجمالي الكلي لليوم: ${grandTotal} ج.م*`);
+    lines.push(`_Powered by AAHL LAB · Dr. Ahmed Saleh_`);
+    const text = lines.join('\n');
+    try{ navigator.clipboard.writeText(text); }catch(_){}
+    window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank');
+    if(typeof toast === 'function') toast('✅ تم تجهيز ونسخ Worklist اليوم وفتح واتساب!');
+  }
+
   function bindRhInboxEvents(){
     document.getElementById('rhBtnRefreshInbox')?.addEventListener('click', () => window.rhFetchInbox(false));
     document.getElementById('rhBtnPushPricesNow')?.addEventListener('click', () => {
-      if(typeof rhPushToFirebase === 'function') rhPushToFirebase(false, true);
+      if(typeof window.rhPushToFirebase === 'function') window.rhPushToFirebase(false, true);
     });
+    document.getElementById('rhBtnWorklistPrint')?.addEventListener('click', openElrahmaWorklistPrint);
+    document.getElementById('rhBtnWorklistWa')?.addEventListener('click', sendElrahmaWorklistWhatsApp);
     document.getElementById('rhInboxListWrap')?.addEventListener('click', (e) => {
       const acc = e.target.closest('[data-rh-accept]');
       if(acc){ window.rhAcceptInboxOrder(acc.dataset.rhAccept); return; }
       const rej = e.target.closest('[data-rh-reject]');
       if(rej){ window.rhRejectInboxOrder(rej.dataset.rhReject); return; }
     });
-    // Auto-fetch inbox when switching to Elrahma tab or periodically
     document.addEventListener('click', (e) => {
       if(e.target.closest('[data-l2l-switch="elrahma"]') || e.target.closest('[data-l2l-partner="elrahma"]')){
         setTimeout(() => window.rhFetchInbox(true), 200);
