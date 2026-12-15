@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>بوابة معمل الرحمة — معمل مسار للتحاليل الطبية</title>
+<title>بوابة معمل الرحمة — AAHL LAB</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet">
@@ -282,15 +282,44 @@
   .btn-danger-sm{background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;padding:6px 11px;border-radius:8px;font:inherit;font-size:12px;font-weight:800;cursor:pointer}
   .btn-edit-sm{background:#eff6ff;color:#1d4ed8;border:1px solid #93c5fd;padding:6px 11px;border-radius:8px;font:inherit;font-size:12px;font-weight:800;cursor:pointer}
 
+
+  /* High-Contrast Dark Royal Navy Theme Fixes for Two-Way Portal */
+  .rh-tabs{background:rgba(15,23,42,.85) !important;border:1px solid rgba(212,175,55,.28) !important}
+  .rh-tab{background:rgba(30,41,59,.75) !important;color:#cbd5e1 !important;border:1px solid rgba(148,163,184,.18) !important}
+  .rh-tab:hover{background:#1e293b !important;color:#fff !important}
+  .rh-tab.active{background:linear-gradient(135deg,#0d9488,#0f766e) !important;color:#fff !important;border-color:#5eead4 !important}
+  #rhPane-neworder h3, #rhPane-sent h3{color:#f8fafc !important}
+  #rhPane-neworder small, #rhPane-sent small{color:#94a3b8 !important}
+  .ord-field label{color:#e2e8f0 !important;font-size:12.5px !important}
+  .ord-field input, .ord-field select{background:#0b1324 !important;color:#f8fafc !important;border:1.5px solid #334155 !important}
+  .ord-field input::placeholder{color:#64748b !important}
+  .ord-field input:focus, .ord-field select:focus{border-color:#14b8a6 !important;box-shadow:0 0 0 3px rgba(20,184,166,.22) !important}
+  .bundle-lbl{color:#fbbf24 !important}
+  .bundle-chip{background:rgba(20,184,166,.16) !important;border:1px solid rgba(45,212,191,.4) !important;color:#ccfbf1 !important}
+  .bundle-chip:hover{background:rgba(20,184,166,.3) !important}
+  .bundle-chip b{color:#fde68a !important}
+  .test-search-results{background:#0b1324 !important;border:1.5px solid #334155 !important}
+  .ts-row{border-bottom:1px solid #1e293b !important}
+  .ts-row:hover{background:#1e293b !important}
+  .ts-row strong{color:#f8fafc !important}
+  .ts-row div{color:#94a3b8 !important}
+  .ord-card{background:rgba(15,23,42,.88) !important;border:1.5px solid rgba(148,163,184,.22) !important;color:#f1f5f9 !important}
+  .ord-card .ord-pat-title{color:#f8fafc !important}
+  .bd-details{background:rgba(2,6,23,.55) !important;border:1px solid rgba(148,163,184,.22) !important;color:#e2e8f0 !important}
+  .bd-details summary{color:#5eead4 !important}
+  .bd-mini-tbl th{color:#94a3b8 !important;border-bottom:1px solid rgba(148,163,184,.2) !important}
+  .bd-mini-tbl td{color:#f1f5f9 !important;border-bottom:1px solid rgba(148,163,184,.12) !important}
+
 </style>
+  <script src="catalog.js"></script>
 </head>
 <body>
 
 <div id="loginScreen">
   <div class="login-card">
-    <div class="login-logo">م</div>
+    <div class="login-logo" style="font-size:18px;letter-spacing:-0.5px">AAHL</div>
     <h1>بوابة نتائج معمل الرحمة</h1>
-    <p>معمل مسار للتحاليل الطبية — Elrahma Partner Portal</p>
+    <p>AAHL LAB — Elrahma Partner Portal</p>
     <input type="password" id="pinInput" placeholder="أدخل كود الدخول (PIN)" autocomplete="off">
     <div class="login-err" id="loginErr"></div>
     <button type="button" class="btn gold" id="btnLogin" style="width:100%;justify-content:center;padding:13px;font-size:15px">🔓 دخول آمن للبوابة</button>
@@ -306,9 +335,9 @@
   <div class="hero">
     <div class="hero-top">
       <div class="brand-box">
-        <div class="brand-ic">م</div>
+        <div class="brand-ic" style="font-size:12px;letter-spacing:-0.5px">AAHL</div>
         <div>
-          <h2>بوابة معمل الرحمة — معمل مسار للتحاليل الطبية</h2>
+          <h2>بوابة معمل الرحمة — AAHL LAB</h2>
           <small><span class="pulse-dot"></span><span id="lastSyncLbl">جاري الاتصال بالسحابة...</span></small>
         </div>
       </div>
@@ -351,7 +380,7 @@
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:14px">
         <div>
-          <h3 id="ordFormTitle" style="margin:0;color:#0f2342">➕ تسجيل حالة جديدة لمعمل مسار</h3>
+          <h3 id="ordFormTitle" style="margin:0;color:#0f2342">➕ تسجيل حالة جديدة — AAHL LAB</h3>
           <small style="color:#64748b">اختر التحاليل وسيظهرلك فوراً سعر كل تحليل بتسعير معمل الرحمة والإجمالي الكلي</small>
         </div>
         <button type="button" class="btn mini" id="btnCancelEditOrder" style="display:none">✕ إلغاء وضع التعديل</button>
@@ -377,7 +406,7 @@
         <div class="ord-field" style="grid-column:span 2"><label>ملاحظة العينة (صائم / فاطر / ملاحظة طبية)</label><input type="text" id="ordNotes" placeholder="اختياري"></div>
       </div>
 
-      <div style="margin-bottom:8px;font-size:12.5px;font-weight:800;color:#0f2342">⚡ باقات سريعة بتسعير الرحمة:</div>
+      <div style="margin-bottom:8px;font-size:12.5px;font-weight:800;color:#fbbf24">⚡ باقات سريعة بتسعير الرحمة:</div>
       <div class="bundle-bar" id="ordBundlesBar"></div>
 
       <div class="ord-field">
@@ -405,7 +434,7 @@
       </div>
 
       <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center">
-        <button type="button" class="btn gold" id="btnSubmitOrder" style="padding:11px 22px;font-size:14px">📤 إرسال الحالة لمعمل مسار</button>
+        <button type="button" class="btn gold" id="btnSubmitOrder" style="padding:11px 22px;font-size:14px">📤 إرسال الحالة إلى AAHL LAB</button>
         <button type="button" class="btn" id="btnClearOrder">مسح الحقول</button>
         <span id="ordSubmitMsg" style="font-size:12.5px;font-weight:700;color:#0f766e"></span>
       </div>
@@ -418,7 +447,7 @@
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px">
         <div>
           <h3 style="margin:0;color:#0f2342">📥 الحالات المرسلة من بوابة الرحمة</h3>
-          <small style="color:#64748b">يمكنك <b>تعديل</b> أو <b>إلغاء</b> أي حالة طالما لم يتم استلام العينة بعد في معمل مسار</small>
+          <small style="color:#64748b">يمكنك <b>تعديل</b> أو <b>إلغاء</b> أي حالة طالما لم يتم استلام العينة بعد في AAHL LAB</small>
         </div>
         <button type="button" class="btn gold mini" id="btnRefreshSent">🔄 تحديث الحالة</button>
       </div>
@@ -427,7 +456,7 @@
   </div>
 
   <div class="portal-footer">
-    <div>معمل مسار للتحاليل الطبية المتخصصة — بوابة نتائج معمل الرحمة المعتمدة</div>
+    <div>AAHL LAB — بوابة نتائج وطلبات معمل الرحمة المعتمدة</div>
     <div class="pf-sig">
       <small>Powered &amp; Supervised</small>
       by Dr. Ahmed Saleh <a href="tel:01150045554">📞 01150045554</a>
@@ -661,7 +690,7 @@
     });
     return `<div class="a4-page">
       <div class="a4-hdr">
-        <div class="a4-brand">MASAR MEDICAL LABORATORY<small>معمل مسار للتحاليل الطبية — Partner Report (معمل الرحمة)</small></div>
+        <div class="a4-brand">AAHL LAB<small>AAHL Clinical Laboratory — Partner Report (معمل الرحمة)</small></div>
         <div style="text-align:right;font-size:8.5pt;color:#475569"><b>Powered &amp; Supervised by Dr. Ahmed Saleh</b><br>Tel: 01150045554</div>
       </div>
       <div class="a4-meta-box">
@@ -779,8 +808,28 @@
   let selectedCodes = [];
   let editingOrderId = '';
 
+  const FALLBACK_RH_PRICES = {"HB": 0, "RBC": 0, "HCT": 0, "MCV": 0, "MCH": 0, "MCHC": 0, "RDW": 0, "PLT": 0, "MPV": 0, "WBC": 0, "NEUT": 0, "LYMPH": 0, "MONO": 0, "EOS": 0, "BASO": 0, "NRBC": 0, "ESR1": 30, "ABO": 35, "ALT": 20, "AST": 20, "ALP": 20, "TBIL": 20, "DBIL": 20, "IBIL": 0, "TP": 25, "ALB": 20, "AGR": 0, "UREA": 20, "CREAT": 20, "URIC": 20, "FBS": 20, "PPBS": 20, "HBA1C": 40, "CHOL": 20, "TG": 20, "HDL": 35, "LDL": 35, "VLDL": 20, "ASOT": 50, "CRP": 55, "TSH": 40, "FT3": 40, "FT4": 40, "FSH": 50, "LH": 50, "E2": 80, "VITD": 240, "HBSAG": 70, "HCV": 70, "URINE": 20, "STOOL": 25, "PT": 35, "PTCON": 0, "INR": 0, "PTT": 35, "FE": 30, "TIBC": 80, "TSAT": 0, "FERR": 65, "NA": 25, "K": 25, "CA": 20, "CAION": 35, "MG": 30, "TROP": 240, "CKMB": 70, "SEMEN": 60, "GGT": 20, "LDH": 20, "AMY": 45, "LIP": 45, "GLOB": 0, "DERITIS": 0, "BUN": 0, "BUNCR": 0, "EGFR": 70, "MALB": 70, "UCREAT": 20, "ACR": 80, "CACORR": 0, "PHOS": 20, "NONHDL": 0, "CHOLHDL": 0, "INS": 110, "HOMAIR": 130, "DDIM": 130, "ESR2": 30, "RETIC": 50, "PRL": 50, "TEST": 75, "PROG": 50, "BHCG": 120, "AMH": 330, "CORT": 110, "PSA": 100, "FPSA": 100, "FPSAR": 0, "RF": 50, "B12": 200, "ANA": 170, "HPYL": 100, "HIV": 120, "MENTZ": 0, "FIBR": 110, "CL": 35, "HCO3": 100, "AGAP": 270, "OSMOL": 90, "LDLHDL": 0, "TGHDL": 0, "AFP": 100, "CEA": 90, "CA125": 115, "CA153": 115, "CA199": 115, "ATPO": 260, "ATG": 280, "PTH": 350, "DHEAS": 220, "SHBG": 590, "FAI": 270, "FOL": 350, "ZN": 110, "PCT": 600, "ACCP": 240, "CKTOT": 40, "CU": 90, "FTEST": 90, "GH": 120, "OHP17": 250, "CPEP": 120, "C3": 80, "C4": 80, "TOXO_G": 80, "TOXO_M": 80, "RUB_G": 95, "RUB_M": 95, "CMV_G": 90, "CMV_M": 90, "BRUC_G": 220, "BRUC_M": 220, "WIDAL": 60, "G6PD": 120, "MALARIA": 70, "LUPUS": 150, "PROTC": 350, "PROTS": 350, "ATIII": 250, "OCCULT": 50, "UCULT": 100, "BCULT": 220, "SCULT": 120, "PCULT": 130, "MCULT": 105, "SPCULT": 110, "TCULT": 100, "HVSCULT": 110, "SEMCULT": 110, "CSFCULT": 140, "EARCULT": 105, "FUNGCULT": 130, "ZNSTAIN": 60, "GRAMST": 50, "KOHMNT": 50, "INDINK": 60, "UPROT": 25, "UPCR": 70, "PCR_HCV": 200, "PCR_HBV": 250, "PCR_HIV": 300, "PCR_CMV": 300, "PCR_EBV": 300, "PCR_TB": 300, "PCR_HPV": 350, "PCR_COVID": 250, "PCR_HPYL": 200, "PCR_CHLAM": 280, "PCR_MTB": 320, "PCR_JAK2": 450, "PCR_BCR": 500, "VDRL": 50, "RPR": 55, "TPHA": 95, "HBEAG": 110, "HBEAB": 110, "HBC_M": 120, "HBC_T": 110, "HBSAB": 110, "HAV_M": 120, "HAV_G": 115, "HEV_M": 160, "HSV1_G": 95, "HSV1_M": 95, "HSV2_G": 95, "HSV2_M": 95, "EBV_M": 125, "EBV_G": 125, "WNV_M": 800, "HPYL_AB": 60, "TYPH_M": 65, "TYPH_G": 65, "CHLAM_G": 110, "CHLAM_M": 110, "BILH_AB": 80, "AMOEBA_AB": 80, "FASCIOLA": 100, "HYDATID": 110, "MONOSPOT": 70, "IGE_TOT": 110, "IGG_TOT": 110, "IGM_TOT": 110, "IGA_TOT": 110, "ADS_DNA": 160, "ACLA_G": 130, "ACLA_M": 130, "B2GP_G": 145, "B2GP_M": 145, "CANCA": 170, "PANCA": 170, "AMA": 145, "ASMA": 145, "LKM1": 160, "TTG_A": 155, "TTG_G": 155, "ENA": 290, "ROSE_W": 55, "TT3": 40, "TT4": 40, "CORT_PM": 100, "ACTH": 170, "IGF1": 210, "CALCIT": 180, "ALDO": 210, "RENIN": 210, "PREG_U": 25, "PREG_S": 45, "INS_PP": 105, "CA724": 210, "HE4": 240, "TG_TM": 175, "BNP": 290, "TROP_T": 240, "BT": 25, "CT": 25, "COOMBS_D": 75, "COOMBS_I": 80, "HB_ELEC": 180, "SICKLE": 50, "OSM_FR": 80, "BLOOD_F": 70, "LE_CELL": 60, "FDP": 130, "FAC8": 290, "FAC9": 290, "HOMOCYS": 210, "RBS": 20, "OGTT_1H": 25, "OGTT_2H": 25, "FRUCT": 90, "AMMONIA": 120, "LACTATE": 120, "URINE_P24": 50, "URINE_CR24": 45, "CR_CLEAR": 65, "URINE_CA24": 55, "URINE_UA24": 55, "URINE_OX24": 120, "URINE_VMA": 170, "PROT_ELEC": 180, "CERULO": 130, "TRANSF": 100, "ADA": 150, "DIGOX": 150, "VALPRO": 150, "CARBAM": 150, "PHENYT": 150, "LITHIUM": 120, "DRUG_SCR": 100, "CANNABIS": 45, "TRAMADOL": 45, "CALPROT": 290, "ROTAVIR": 80, "ADENOV": 80, "RED_SUB": 40, "STONE": 130, "CSF_EX": 120, "ASCITIC": 120, "PLEURAL": 120, "SYNOV": 120};
+  const FALLBACK_RH_BUNDLES = [{"id": "CBC", "name": "CBC 5-Part Diff", "codes": ["HB", "RBC", "HCT", "MCV", "MCH", "MCHC", "RDW", "PLT", "MPV", "WBC", "NEUT", "LYMPH", "MONO", "EOS", "BASO", "NRBC"], "price": 35}, {"id": "LFT", "name": "Liver Function (LFT)", "codes": ["ALT", "AST", "DERITIS", "ALP", "TBIL", "DBIL", "IBIL", "TP", "ALB", "GLOB", "AGR"], "price": 140}, {"id": "KFT", "name": "Kidney Function (KFT)", "codes": ["UREA", "CREAT", "URIC"], "price": 60}, {"id": "LIPID", "name": "Lipid Profile", "codes": ["CHOL", "TG", "HDL", "LDL", "VLDL", "NONHDL", "CHOLHDL"], "price": 120}, {"id": "DIAB", "name": "Diabetes Panel", "codes": ["FBS", "PPBS", "HBA1C"], "price": 80}, {"id": "THY", "name": "Thyroid Profile", "codes": ["TSH", "FT3", "FT4"], "price": 120}, {"id": "FERT", "name": "Fertility Hormones", "codes": ["FSH", "LH", "E2"], "price": 180}, {"id": "URINE", "name": "Urine Analysis", "codes": ["URINE"], "price": 20}, {"id": "STOOL", "name": "Stool Analysis", "codes": ["STOOL"], "price": 25}, {"id": "COAG", "name": "Coagulation (PT/INR)", "codes": ["PT", "PTCON", "INR", "PTT"], "price": 70}, {"id": "IRON", "name": "Iron Profile", "codes": ["FE", "TIBC", "TSAT", "FERR"], "price": 175}, {"id": "ELEC", "name": "Electrolytes", "codes": ["NA", "K", "CA", "CAION", "MG"], "price": 135}, {"id": "CARD", "name": "Cardiac Markers", "codes": ["TROP", "CKMB", "CKTOT"], "price": 350}, {"id": "SEMEN", "name": "Semen Analysis", "codes": ["SEMEN"], "price": 60}, {"id": "RENAL_ADV", "name": "Renal + eGFR", "codes": ["UREA", "BUN", "CREAT", "BUNCR", "EGFR", "URIC"], "price": 130}, {"id": "PANCR", "name": "Pancreatic Enzymes", "codes": ["AMY", "LIP"], "price": 90}, {"id": "IR", "name": "Insulin Resistance", "codes": ["FBS", "INS", "HOMAIR"], "price": 130}, {"id": "PSA_P", "name": "Prostate Profile (PSA)", "codes": ["PSA", "FPSA", "FPSAR"], "price": 200}, {"id": "TORCH", "name": "TORCH IgG + IgM", "codes": ["TOXO_G", "TOXO_M", "RUB_G", "RUB_M", "CMV_G", "CMV_M"], "price": 450}, {"id": "ACR_P", "name": "Albumin / Creatinine Ratio (ACR)", "codes": ["MALB", "UCREAT", "ACR"], "price": 80}, {"id": "UPCR_P", "name": "Protein / Creatinine Ratio (UPCR)", "codes": ["UPROT", "UCREAT", "UPCR"], "price": 70}, {"id": "PREMARITAL", "name": "Pre-Marital & Viral Screen", "codes": ["HB", "RBC", "HCT", "MCV", "MCH", "MCHC", "RDW", "PLT", "MPV", "WBC", "NEUT", "LYMPH", "MONO", "EOS", "BASO", "NRBC", "ABO", "HBSAG", "HCV", "HIV", "VDRL", "RBS"], "price": 310}, {"id": "HEP_B_P", "name": "Hepatitis B Complete Profile", "codes": ["HBSAG", "HBEAG", "HBEAB", "HBC_M", "HBC_T", "HBSAB"], "price": 550}, {"id": "ANTIPHOS", "name": "Antiphospholipid Profile", "codes": ["LUPUS", "ACLA_G", "ACLA_M", "B2GP_G", "B2GP_M"], "price": 650}, {"id": "CELIAC_P", "name": "Celiac Disease Profile", "codes": ["TTG_A", "TTG_G", "IGA_TOT"], "price": 390}, {"id": "TORCH_FULL", "name": "TORCH Full (+ HSV 1 & 2)", "codes": ["TOXO_G", "TOXO_M", "RUB_G", "RUB_M", "CMV_G", "CMV_M", "HSV1_G", "HSV1_M", "HSV2_G", "HSV2_M"], "price": 790}, {"id": "VIRAL_4", "name": "Viral & Syphilis 4-Panel", "codes": ["HBSAG", "HCV", "HIV", "VDRL"], "price": 230}];
+
+  function buildFallbackPriceList(){
+    const cat = Array.isArray(window.AAHL_DEFAULT_CATALOG) ? window.AAHL_DEFAULT_CATALOG : [];
+    return cat.filter(t => t && t.code).map(t => ({
+      code: t.code,
+      name: t.name || t.code,
+      dept: t.dept || 'General',
+      panel: t.panel || '',
+      price: (FALLBACK_RH_PRICES[t.code] !== undefined) ? Number(FALLBACK_RH_PRICES[t.code]) : Number(t.price || 0)
+    }));
+  }
+
   function getPortalData(){
-    return (window.__rhPortalRef && window.__rhPortalRef.getData()) || { visits:[], priceList:[], bundles:[], receivedOrderIds:[] };
+    const raw = (window.__rhPortalRef && window.__rhPortalRef.getData()) || { visits:[], priceList:[], bundles:[], receivedOrderIds:[] };
+    return {
+      visits: Array.isArray(raw.visits) ? raw.visits : [],
+      priceList: (Array.isArray(raw.priceList) && raw.priceList.length) ? raw.priceList : buildFallbackPriceList(),
+      bundles: (Array.isArray(raw.bundles) && raw.bundles.length) ? raw.bundles : FALLBACK_RH_BUNDLES,
+      receivedOrderIds: Array.isArray(raw.receivedOrderIds) ? raw.receivedOrderIds : []
+    };
   }
 
   function calcBreakdown(codes){
@@ -874,7 +923,7 @@
     ).slice(0, 35);
     box.style.display = 'block';
     if(!matches.length){
-      box.innerHTML = '<div style="padding:10px 12px;font-size:12.5px;color:#64748b">لا توجد تحاليل مطابقة — تأكد من تحديث قائمة الأسعار من معمل مسار</div>';
+      box.innerHTML = '<div style="padding:10px 12px;font-size:12.5px;color:#64748b">لا توجد تحاليل مطابقة — جرّب البحث بكود التحليل مثل CBC أو HB أو ALT</div>';
       return;
     }
     box.innerHTML = matches.map(t => {
@@ -926,8 +975,8 @@
     document.getElementById('ordNotes').value = '';
     document.getElementById('ordTestSearch').value = '';
     document.getElementById('ordSearchResults').style.display = 'none';
-    document.getElementById('ordFormTitle').textContent = '➕ تسجيل حالة جديدة لمعمل مسار';
-    document.getElementById('btnSubmitOrder').textContent = '📤 إرسال الحالة لمعمل مسار';
+    document.getElementById('ordFormTitle').textContent = '➕ تسجيل حالة جديدة — AAHL LAB';
+    document.getElementById('btnSubmitOrder').textContent = '📤 إرسال الحالة إلى AAHL LAB';
     document.getElementById('btnCancelEditOrder').style.display = 'none';
     renderOrderBreakdown();
   }
@@ -938,7 +987,7 @@
     const pd = getPortalData();
     const isRec = o.status !== 'pending' || (pd.receivedOrderIds || []).includes(String(o.id));
     if(isRec){
-      alert('تم استلام العينة بالفعل في معمل مسار — لا يمكن تعديلها الآن.');
+      alert('تم استلام العينة بالفعل في AAHL LAB — لا يمكن تعديلها الآن.');
       return;
     }
     editingOrderId = String(o.id);
@@ -975,7 +1024,7 @@
       if(editingOrderId){
         const existing = sentOrders.find(x => String(x.id) === editingOrderId);
         if(!existing || existing.status !== 'pending' || (pd.receivedOrderIds || []).includes(editingOrderId)){
-          alert('عذراً! تم استلام هذه العينة للتو في معمل مسار ولا يمكن تعديلها.');
+          alert('عذراً! تم استلام هذه العينة للتو في AAHL LAB ولا يمكن تعديلها.');
           clearOrderForm();
           switchTab('sent');
           return;
@@ -1029,7 +1078,7 @@
       const target = sentOrders.find(x => String(x.id) === String(orderId));
       if(!target) return;
       if(target.status !== 'pending' || (pd.receivedOrderIds || []).includes(String(orderId))){
-        alert('عذراً! تم استلام العينة بالفعل في معمل مسار ولا يمكن إلغاؤها الآن.');
+        alert('عذراً! تم استلام العينة بالفعل في AAHL LAB ولا يمكن إلغاؤها الآن.');
         renderSentOrders();
         return;
       }
@@ -1078,7 +1127,7 @@
       return `<div class="ord-card">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px">
           <div>
-            <div style="font-size:15px;font-weight:900;color:#0f2342">👤 ${esc(o.patientName)} ${badgeHtml}</div>
+            <div style="font-size:15px;font-weight:900;color:#f8fafc">👤 ${esc(o.patientName)} ${badgeHtml}</div>
             <div style="font-size:12px;color:#64748b;margin-top:4px">
               طلب: <b>${esc(o.id)}</b>${o.visitId ? ' · زيارة: <b>' + esc(o.visitId) + '</b>' : ''} · ${esc(o.age || '')} ${esc(o.ageUnit || '')} · ${o.sex === 'Female' ? 'أنثى' : 'ذكر'}
               ${o.createdAt ? ' · ' + new Date(o.createdAt).toLocaleString('ar-EG') : ''}
@@ -1146,6 +1195,24 @@
       btn.addEventListener('click', () => switchTab(btn.dataset.rhTab));
     });
     document.getElementById('ordTestSearch')?.addEventListener('input', renderSearchDropdown);
+    document.getElementById('ordTestSearch')?.addEventListener('focus', () => {
+      const inp = document.getElementById('ordTestSearch');
+      if(inp && !inp.value.trim()){
+        const box = document.getElementById('ordSearchResults');
+        const pd = getPortalData();
+        const top = (pd.priceList || []).slice(0, 25);
+        if(box && top.length){
+          box.style.display = 'block';
+          box.innerHTML = top.map(t => {
+            const added = selectedCodes.includes(t.code);
+            return `<div class="ts-row" data-pick-code="${esc(t.code)}">
+              <div><strong style="font-size:13px">${esc(t.name)}</strong><div style="font-size:11px">${esc(t.code)} · ${esc(t.dept || '')}</div></div>
+              <div style="display:flex;align-items:center;gap:8px"><span class="ts-price">${Number(t.price||0)} ج.م</span><span style="font-size:12px;font-weight:800;color:${added ? '#34d399' : '#38bdf8'}">${added ? '✓ مضاف' : '+ إضافة'}</span></div>
+            </div>`;
+          }).join('');
+        }
+      }
+    });
     document.getElementById('ordSearchResults')?.addEventListener('click', (e) => {
       const row = e.target.closest('[data-pick-code]');
       if(!row) return;

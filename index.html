@@ -13129,6 +13129,8 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
       }
     }
 
+    window.rhPushToFirebase = rhPushToFirebase;
+    window.rhRenderVisits = rhRenderVisits;
     function rhScheduleAutoSync(){
       clearTimeout(rhAutoSyncTimer);
       rhAutoSyncTimer = setTimeout(() => {
