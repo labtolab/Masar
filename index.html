@@ -60,7 +60,7 @@
         <div class="sb-brand-info sb-text">
           <div class="sb-brand-row">
             <h1 id="hdrLabName">AAHL Lab</h1>
-            <span class="badge-lis">LIS v3.4</span>
+            <span class="badge-lis">LIS v3.5</span>
           </div>
           <div class="sb-brand-sub">Command Dark · Full Control</div>
         </div>
@@ -2276,6 +2276,7 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
     reagents: [],
     auditLog: []
   };
+  window.state = state;
 
   let ui = {
     view: 'visits',
@@ -12857,7 +12858,7 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
       const mo = (document.getElementById('rhMonth')?.value || '').trim();
       const st = (document.getElementById('rhStatus')?.value || 'all');
       const map = getCatalogMap();
-      return (state && Array.isArray(state.visits) ? state.visits : [])
+      return ((typeof state !== 'undefined' ? state : window.state)?.visits || [])
         .filter(isElrahmaVisit)
         .filter(v => {
           if(mo && !(v.date || v.createdAt || '').slice(0, 7).startsWith(mo)) return false;
@@ -12977,7 +12978,7 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
 
     function buildElrahmaPortalPayload(){
       const map = getCatalogMap();
-      const rhVisits = (state && Array.isArray(state.visits) ? state.visits : [])
+      const rhVisits = ((typeof state !== 'undefined' ? state : window.state)?.visits || [])
         .filter(v => isElrahmaVisit(v) && v.status === 'approved')
         .sort((a, b) => String(b.createdAt || b.date || '').localeCompare(String(a.createdAt || a.date || '')));
 
@@ -13080,7 +13081,7 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
         codes: Array.isArray(b.codes) ? b.codes : [],
         price: (typeof getEffectiveBundlePrice === 'function') ? Number(getEffectiveBundlePrice(b, 'AL_RAHMA') || 0) : Number(b.price || 0)
       })) : [];
-      const receivedOrderIds = (state && Array.isArray(state.visits) ? state.visits : [])
+      const receivedOrderIds = ((typeof state !== 'undefined' ? state : window.state)?.visits || [])
         .filter(v => isElrahmaVisit(v) && v.elrahmaOrderId)
         .map(v => String(v.elrahmaOrderId));
 
@@ -13933,7 +13934,7 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
       }
       // Cross-check with already-received visits in state.visits
       const receivedIds = new Set(
-        (state && Array.isArray(state.visits) ? state.visits : [])
+        ((typeof state !== 'undefined' ? state : window.state)?.visits || [])
           .filter(v => v && v.elrahmaOrderId)
           .map(v => String(v.elrahmaOrderId))
       );
@@ -14442,7 +14443,7 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
     });
 
     function getPartnerVisitsAll(pid){
-      return (state && Array.isArray(state.visits) ? state.visits : [])
+      return ((typeof state !== 'undefined' ? state : window.state)?.visits || [])
         .filter(v => isVisitForPartner(v, pid))
         .sort((a, b) => String(b.createdAt || b.date || '').localeCompare(String(a.createdAt || a.date || '')));
     }
