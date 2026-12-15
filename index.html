@@ -4846,8 +4846,6 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
     {code:'CANNABIS', name:'Cannabis (THC / Hashish) in Urine', dept:'Clinical Pathology', subGroup:'TOXICOLOGY', method:'Immunochromatographic Assay (50 ng/mL)', type:'qual', unit:'', price:90, options:['Negative','Positive'], normal:'Negative'},
     {code:'TRAMADOL', name:'Tramadol in Urine', dept:'Clinical Pathology', subGroup:'TOXICOLOGY', method:'Immunochromatographic Assay', type:'qual', unit:'', price:90, options:['Negative','Positive'], normal:'Negative'},
 
-
-  ,
     // DEEP CATALOG EXPANSION (SEROLOGY, AUTOIMMUNE, HORMONES, HEMATOLOGY, 24H URINE, TDM, BODY FLUIDS)
     {"code": "VDRL", "name": "VDRL (Syphilis Screening)", "dept": "Immunology & Hormones", "subGroup": "INFECTIOUS SEROLOGY", "method": "Flocculation / Rapid Slide", "type": "qual", "unit": "", "price": 120, "options": ["Non-Reactive", "Weakly Reactive", "Reactive"], "normal": "Non-Reactive"},
     {"code": "RPR", "name": "RPR (Rapid Plasma Reagin — Syphilis)", "dept": "Immunology & Hormones", "subGroup": "INFECTIOUS SEROLOGY", "method": "Carbon Antigen Flocculation", "type": "qual", "unit": "", "price": 130, "options": ["Non-Reactive", "Weakly Reactive", "Reactive"], "normal": "Non-Reactive"},
@@ -5453,6 +5451,7 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
 
     // Sync newly added DEFAULT_CATALOG items (Cultures, Stains, PCR, UPCR) & ACR formula metadata into saved catalog
     if(state && Array.isArray(state.catalog)){
+      state.catalog = state.catalog.filter(t => t && t.code);
       const byC = new Map(state.catalog.map(t => [t.code, t]));
       DEFAULT_CATALOG.forEach(dt => {
         if(!byC.has(dt.code)){
