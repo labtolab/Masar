@@ -3464,15 +3464,37 @@ body.dark-mode .struct-eye-btn.is-hidden{background:#450a0a;border-color:#dc2626
                   <div id="bcClBatchPicker" style="display:flex;flex-wrap:wrap;gap:8px"></div>
                 </div>
 
-                <div style="border-top:1px solid var(--border,#e2e8f0);padding-top:10px;margin-bottom:12px">
-                  <div style="font-size:12px;font-weight:700;color:var(--muted,#64748b);margin-bottom:6px">تسعير التحاليل (جنيه مصري — قابل للتعديل):</div>
+                <div id="bcClEditBanner" style="display:none;background:#fef3c7;color:#92400e;border:1px solid #f59e0b;border-radius:10px;padding:8px 12px;margin-bottom:10px;font-size:12.5px;font-weight:700;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+                  <span id="bcClEditBannerText">✏️ جاري تعديل أسعار مطالبة محفوظة</span>
+                  <button type="button" class="bc-btn sec mini" id="bcClCancelEditBtn">✖ إلغاء التعديل</button>
+                </div>
+
+                <div style="border-top:1px solid var(--border,#e2e8f0);padding-top:12px;margin-bottom:12px">
+                  <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                      <span style="font-size:12.5px;font-weight:800">💲 نظام تسعير هذه المطالبة:</span>
+                      <button type="button" class="bc-chip-btn active" id="bcClModeDefault">📋 الأسعار المتفق عليها</button>
+                      <button type="button" class="bc-chip-btn" id="bcClModeManual">✏️ تسعير يدوي مخصص</button>
+                    </div>
+                    <button type="button" class="bc-btn sec mini" id="bcClSaveDefaultPrices" title="حفظ الأسعار المكتوبة حالياً كسعر افتراضي للدفعات القادمة">💾 حفظ كسعر افتراضي</button>
+                  </div>
+
+                  <!-- Quick Uniform Price for ALL Tests / Viral Tests -->
+                  <div style="background:rgba(14,159,142,.07);border:1px dashed #0E9F8E;border-radius:10px;padding:9px 11px;margin-bottom:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                    <span style="font-size:12.5px;font-weight:800;color:#0f2942">⚡ سعر موحّد للتيست (للحالات كلها):</span>
+                    <input type="number" id="bcClUniformPrice" min="0" step="10" placeholder="مثلاً 150" style="width:110px;padding:6px 10px;border-radius:8px;border:1.5px solid #0E9F8E;font-weight:700;font-size:13px">
+                    <button type="button" class="bc-btn teal mini" id="bcClApplyAllTests">تطبيق على كل التحاليل</button>
+                    <button type="button" class="bc-btn sec mini" id="bcClApplyViralOnly">تطبيق على الفيروسات (HBs/HCV/HIV/VDRL)</button>
+                  </div>
+
+                  <div style="font-size:12px;font-weight:700;color:var(--muted,#64748b);margin-bottom:6px">أو عدّل سعر كل تحليل يدوياً (جنيه مصري لكل حالة):</div>
                   <div class="bc-row">
-                    <label class="bc-field">West Nile IgM (WNV)<input type="number" id="bcPriceWNV" value="800" style="width:110px"></label>
-                    <label class="bc-field">HBs Ag<input type="number" id="bcPriceHBs" value="0" style="width:90px"></label>
-                    <label class="bc-field">HCV Ab<input type="number" id="bcPriceHCV" value="0" style="width:90px"></label>
-                    <label class="bc-field">HIV 1&amp;2<input type="number" id="bcPriceHIV" value="0" style="width:90px"></label>
-                    <label class="bc-field">VDRL<input type="number" id="bcPriceVDRL" value="0" style="width:90px"></label>
-                    <label class="bc-field">HCV PCR<input type="number" id="bcPriceHCVPCR" value="200" style="width:95px"></label>
+                    <label class="bc-field">West Nile IgM (WNV)<input type="number" id="bcPriceWNV" min="0" value="800" style="width:110px"></label>
+                    <label class="bc-field">HBs Ag<input type="number" id="bcPriceHBs" min="0" value="0" style="width:90px"></label>
+                    <label class="bc-field">HCV Ab<input type="number" id="bcPriceHCV" min="0" value="0" style="width:90px"></label>
+                    <label class="bc-field">HIV 1&amp;2<input type="number" id="bcPriceHIV" min="0" value="0" style="width:90px"></label>
+                    <label class="bc-field">VDRL<input type="number" id="bcPriceVDRL" min="0" value="0" style="width:90px"></label>
+                    <label class="bc-field">HCV PCR<input type="number" id="bcPriceHCVPCR" min="0" value="200" style="width:95px"></label>
                   </div>
                 </div>
 
@@ -13424,6 +13446,7 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
     function bcCalcClaimStats(cases, prices){
       const p = Object.assign({ WNV:800, HBs:0, HCV:0, HIV:0, VDRL:0, HCVPCR:200 }, prices || bcStore.prices || {});
       let totalTests = 0, wnvCount = 0, pcrCount = 0, compCount = 0, grandTotal = 0;
+      const testCounts = { WNV:0, HCVPCR:0, HBs:0, HCV:0, HIV:0, VDRL:0 };
       const compCaseNums = [];
       const rowData = (cases || []).map((c, idx) => {
         const ordered = ['WNV','HCVPCR','HBs','HCV','HIV','VDRL'];
@@ -13441,6 +13464,7 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
           if(!c.sel || !c.sel[k]) return;
           const unit = Number(p[k]) || 0;
           rowCnt++; totalTests++; rowTot += unit; grandTotal += unit;
+          if(testCounts[k] != null) testCounts[k]++;
           if(k === 'WNV'){
             wnvCount++;
             partsHtml.push(`<b class="wnv">${labels[k]} (${unit})</b>`);
@@ -13462,13 +13486,13 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
           tot: rowTot
         };
       });
-      return { casesCount: rowData.length, totalTests, wnvCount, pcrCount, compCount, compCaseNums, grandTotal, rowData, prices: p };
+      return { casesCount: rowData.length, totalTests, wnvCount, pcrCount, compCount, compCaseNums, grandTotal, rowData, prices: p, testCounts };
     }
 
     function bcBuildClaimPagesHTML(claimObj){
       const st = bcCalcClaimStats(claimObj.cases, claimObj.prices);
-      const wnvP = Number(st.prices.WNV) || 0;
-      const pcrP = Number(st.prices.HCVPCR) || 200;
+      const wnvP = st.prices.WNV != null ? (Number(st.prices.WNV) || 0) : 800;
+      const pcrP = st.prices.HCVPCR != null ? (Number(st.prices.HCVPCR) || 0) : 200;
       const virPrices = [st.prices.HBs, st.prices.HCV, st.prices.HIV, st.prices.VDRL].map(x => Number(x) || 0);
       const virUniform = virPrices.every(v => v === virPrices[0]);
       const virLabel = virUniform ? `HBsAg / HCV / HIV / VDRL = ${virPrices[0]}` :
@@ -13517,7 +13541,19 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
           `<tbody>` +
             `<tr><td>تحليل West Nile Virus igM (WNV)</td><td>${st.wnvCount}</td><td>${fmtNum(wnvP)}</td><td>${fmtNum(st.wnvCount * wnvP)}</td></tr>` +
             (st.pcrCount ? `<tr><td>تحليل HCV PCR (HCV RNA RT-PCR)</td><td>${st.pcrCount}</td><td>${fmtNum(pcrP)}</td><td>${fmtNum(st.pcrCount * pcrP)}</td></tr>` : '') +
-            `<tr><td>تحاليل الفيروسات القياسية (HBs Ag. / HCV AB / HIV 1&amp;2 Combo و VDRL)${compRangeNote}</td><td>${st.compCount}</td><td>${virUniform ? fmtNum(virPrices[0]) : 'متنوع'}</td><td>${fmtNum(st.grandTotal - st.wnvCount * wnvP - st.pcrCount * pcrP)}</td></tr>` +
+            (virUniform
+              ? `<tr><td>تحاليل الفيروسات القياسية (HBs Ag. / HCV AB / HIV 1&amp;2 Combo و VDRL)${compRangeNote}</td><td>${st.compCount}</td><td>${fmtNum(virPrices[0])}</td><td>${fmtNum(st.grandTotal - st.wnvCount * wnvP - st.pcrCount * pcrP)}</td></tr>`
+              : [
+                  ['HBs', 'تحليل HBs Ag.'],
+                  ['HCV', 'تحليل HCV AB'],
+                  ['HIV', 'تحليل HIV 1&amp;2 Ag/Ab Combo'],
+                  ['VDRL', 'تحليل VDRL']
+                ].filter(([k]) => (st.testCounts && st.testCounts[k] > 0)).map(([k, lbl]) => {
+                  const cnt = st.testCounts[k] || 0;
+                  const up = Number(st.prices[k]) || 0;
+                  return `<tr><td>${lbl}</td><td>${cnt}</td><td>${fmtNum(up)}</td><td>${fmtNum(cnt * up)}</td></tr>`;
+                }).join('')
+            ) +
             `<tr class="cl-net-bar"><td colspan="3" style="text-align:right">صافي إجمالي المطالبة المالية المستحقة — فقط وقدره: ${bcEsc(arabicMoneyWords(st.grandTotal))}</td><td>${fmtNum(st.grandTotal)}</td></tr>` +
           `</tbody>` +
         `</table>` +
@@ -13597,6 +13633,22 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
       pagesEl.scrollTop = 0;
     }
 
+    let bcClaimManualMode = false;
+    let bcClaimCustomPrices = null;
+    let bcEditingSavedClaimId = null;
+
+    function bcGetActiveClaimPrices(){
+      const base = Object.assign({ WNV:800, HBs:0, HCV:0, HIV:0, VDRL:0, HCVPCR:200 }, bcStore.prices || {});
+      return (bcClaimManualMode && bcClaimCustomPrices) ? Object.assign({}, base, bcClaimCustomPrices) : base;
+    }
+
+    function bcSyncPricingModeUI(){
+      document.getElementById('bcClModeDefault')?.classList.toggle('active', !bcClaimManualMode);
+      document.getElementById('bcClModeManual')?.classList.toggle('active', bcClaimManualMode);
+      const editBanner = document.getElementById('bcClEditBanner');
+      if(editBanner) editBanner.style.display = bcEditingSavedClaimId ? 'flex' : 'none';
+    }
+
     function bcRenderClaimsStub(){
       const def = bcTodayArabicAndEn();
       const refIn = document.getElementById('bcClRef');
@@ -13606,10 +13658,11 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
       if(arIn  && !arIn.value)  arIn.value  = def.ar;
       if(enIn  && !enIn.value)  enIn.value  = def.en;
 
-      const p = bcStore.prices || { WNV:800, HBs:0, HCV:0, HIV:0, VDRL:0 };
+      bcSyncPricingModeUI();
+      const p = bcGetActiveClaimPrices();
       ['WNV','HBs','HCV','HIV','VDRL','HCVPCR'].forEach(k => {
         const inp = document.getElementById('bcPrice' + k);
-        if(inp) inp.value = p[k] != null ? p[k] : 0;
+        if(inp && document.activeElement !== inp) inp.value = p[k] != null ? p[k] : 0;
       });
 
       // Default select latest archived batch if none selected yet
@@ -13632,8 +13685,9 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
         }
       }
 
-      const cases = bcGetClaimCases();
-      const st = bcCalcClaimStats(cases, bcStore.prices);
+      const editingCl = bcEditingSavedClaimId ? (bcStore.claims || []).find(x => x.id === bcEditingSavedClaimId) : null;
+      const cases = editingCl ? (editingCl.cases || []) : bcGetClaimCases();
+      const st = bcCalcClaimStats(cases, bcGetActiveClaimPrices());
       const el = document.getElementById('bcClaimsPreviewCounts');
       if(el){
         el.innerHTML =
@@ -13676,6 +13730,7 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
               `</div>` +
               `<div style="display:flex;gap:6px;flex-wrap:wrap">` +
                 `<button type="button" class="bc-btn ${isPaid ? 'sec' : 'paid-btn'} mini" data-cl-toggle-paid="${cl.id}">${isPaid ? '↩️ إلغاء السداد' : '✅ تم السداد'}</button>` +
+                `<button type="button" class="bc-btn sec mini" data-cl-edit-prices="${cl.id}">✏️ تعديل الأسعار</button>` +
                 `<button type="button" class="bc-btn teal mini" data-cl-print="${cl.id}">🖨️ طباعة PDF</button>` +
                 `<button type="button" class="bc-btn danger mini" data-cl-del="${cl.id}">🗑️ حذف</button>` +
               `</div>` +
@@ -13696,31 +13751,97 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
     });
     ['WNV','HBs','HCV','HIV','VDRL','HCVPCR'].forEach(k => {
       document.getElementById('bcPrice' + k)?.addEventListener('input', e => {
-        bcStore.prices[k] = Number(e.target.value) || 0;
-        bcSave();
+        const val = Math.max(0, Number(e.target.value) || 0);
+        // Automatically switch into Manual Custom Pricing for this claim without overwriting agreed defaults!
+        if(!bcClaimManualMode){
+          bcClaimManualMode = true;
+          bcClaimCustomPrices = Object.assign({ WNV:800, HBs:0, HCV:0, HIV:0, VDRL:0, HCVPCR:200 }, bcStore.prices || {});
+        }
+        bcClaimCustomPrices[k] = val;
         bcRenderClaimsStub();
       });
     });
+    document.getElementById('bcClModeDefault')?.addEventListener('click', () => {
+      bcClaimManualMode = false;
+      bcClaimCustomPrices = null;
+      bcRenderClaimsStub();
+      if(typeof toast === 'function') toast('📋 تم التحويل للأسعار المتفق عليها الافتراضية', 'info');
+    });
+    document.getElementById('bcClModeManual')?.addEventListener('click', () => {
+      bcClaimManualMode = true;
+      if(!bcClaimCustomPrices){
+        bcClaimCustomPrices = Object.assign({ WNV:800, HBs:0, HCV:0, HIV:0, VDRL:0, HCVPCR:200 }, bcStore.prices || {});
+      }
+      bcRenderClaimsStub();
+      document.getElementById('bcClUniformPrice')?.focus();
+    });
+    document.getElementById('bcClApplyAllTests')?.addEventListener('click', () => {
+      const raw = document.getElementById('bcClUniformPrice')?.value;
+      if(raw === '' || raw == null || isNaN(Number(raw))){
+        if(typeof toast === 'function') toast('⚠️ اكتب السعر الموحد أولاً', 'warn');
+        return;
+      }
+      const val = Math.max(0, Number(raw));
+      bcClaimManualMode = true;
+      bcClaimCustomPrices = { WNV:val, HBs:val, HCV:val, HIV:val, VDRL:val, HCVPCR:val };
+      bcRenderClaimsStub();
+      if(typeof toast === 'function') toast(`⚡ تم تطبيق سعر ${val.toLocaleString('en-US')} ج.م على كل التحاليل لجميع الحالات في هذه المطالبة`, 'ok');
+    });
+    document.getElementById('bcClApplyViralOnly')?.addEventListener('click', () => {
+      const raw = document.getElementById('bcClUniformPrice')?.value;
+      if(raw === '' || raw == null || isNaN(Number(raw))){
+        if(typeof toast === 'function') toast('⚠️ اكتب السعر الموحد أولاً', 'warn');
+        return;
+      }
+      const val = Math.max(0, Number(raw));
+      bcClaimManualMode = true;
+      bcClaimCustomPrices = Object.assign({}, bcGetActiveClaimPrices(), { HBs:val, HCV:val, HIV:val, VDRL:val });
+      bcRenderClaimsStub();
+      if(typeof toast === 'function') toast(`⚡ تم تطبيق سعر ${val.toLocaleString('en-US')} ج.م على الفيروسات (HBs / HCV / HIV / VDRL)`, 'ok');
+    });
+    document.getElementById('bcClSaveDefaultPrices')?.addEventListener('click', () => {
+      bcStore.prices = Object.assign({}, bcGetActiveClaimPrices());
+      bcClaimManualMode = false;
+      bcClaimCustomPrices = null;
+      bcSave();
+      bcRenderClaimsStub();
+      bcUpdateProgressAndHero();
+      if(typeof toast === 'function') toast('💾 تم حفظ الأسعار الحالية كسعر افتراضي جديد لكل الدفعات القادمة', 'ok');
+    });
     document.getElementById('bcClResetPrices')?.addEventListener('click', () => {
       bcStore.prices = { WNV:800, HBs:0, HCV:0, HIV:0, VDRL:0, HCVPCR:200 };
-      bcSave(); bcRenderClaimsStub();
+      bcClaimManualMode = false;
+      bcClaimCustomPrices = null;
+      const uIn = document.getElementById('bcClUniformPrice');
+      if(uIn) uIn.value = '';
+      bcSave(); bcRenderClaimsStub(); bcUpdateProgressAndHero();
+      if(typeof toast === 'function') toast('↺ تم استعادة التسعير الافتراضي المتفق عليه', 'ok');
+    });
+    document.getElementById('bcClCancelEditBtn')?.addEventListener('click', () => {
+      bcEditingSavedClaimId = null;
+      bcClaimManualMode = false;
+      bcClaimCustomPrices = null;
+      bcRenderClaimsStub();
     });
     function bcBuildCurrentClaimObj(){
-      const cases = bcGetClaimCases();
+      const editingCl = bcEditingSavedClaimId ? (bcStore.claims || []).find(x => x.id === bcEditingSavedClaimId) : null;
+      const cases = editingCl ? (editingCl.cases || []) : bcGetClaimCases();
       if(!cases.length){
         if(typeof toast === 'function') toast('⚠️ لا توجد حالات مختارة لإصدار المطالبة', 'warn');
         else toast('لا توجد حالات مختارة لإصدار المطالبة', 'err');
         return null;
       }
       const def = bcTodayArabicAndEn();
-      const st = bcCalcClaimStats(cases, bcStore.prices);
+      const activePrices = bcGetActiveClaimPrices();
+      const st = bcCalcClaimStats(cases, activePrices);
       return {
-        id: 'CLM-' + Date.now(),
-        createdAt: new Date().toISOString(),
+        id: editingCl ? editingCl.id : ('CLM-' + Date.now()),
+        dateKey: editingCl ? (editingCl.dateKey || '') : '',
+        createdAt: editingCl ? (editingCl.createdAt || new Date().toISOString()) : new Date().toISOString(),
         ref: (document.getElementById('bcClRef')?.value || def.ref).trim(),
         dateAr: (document.getElementById('bcClDateAr')?.value || def.ar).trim(),
         dateEn: (document.getElementById('bcClDateEn')?.value || def.en).trim(),
-        prices: Object.assign({}, bcStore.prices),
+        prices: Object.assign({}, activePrices),
         cases: JSON.parse(JSON.stringify(cases)),
         grandTotal: st.grandTotal
       };
@@ -13733,6 +13854,7 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
       const obj = bcBuildCurrentClaimObj();
       if(!obj) return;
       const saved = bcUpsertClaim(obj);
+      bcEditingSavedClaimId = null;
       bcSave();
       bcRenderClaimsStub();
       bcUpdateProgressAndHero();
@@ -13740,6 +13862,27 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
       if(typeof toast === 'function') toast(`✅ تم حفظ/تحديث المطالبة ${saved.ref} (${Number(saved.grandTotal||0).toLocaleString('en-US')} ج.م) بنجاح`, 'ok');
     });
     document.getElementById('bcClSavedList')?.addEventListener('click', e => {
+      const ep = e.target.closest('[data-cl-edit-prices]');
+      if(ep){
+        const cl = bcStore.claims.find(x => x.id === ep.dataset.clEditPrices);
+        if(cl){
+          bcEditingSavedClaimId = cl.id;
+          bcClaimManualMode = true;
+          bcClaimCustomPrices = Object.assign({ WNV:800, HBs:0, HCV:0, HIV:0, VDRL:0, HCVPCR:200 }, cl.prices || bcStore.prices || {});
+          const refIn = document.getElementById('bcClRef');
+          const arIn  = document.getElementById('bcClDateAr');
+          const enIn  = document.getElementById('bcClDateEn');
+          if(refIn) refIn.value = cl.ref || '';
+          if(arIn)  arIn.value  = cl.dateAr || '';
+          if(enIn)  enIn.value  = cl.dateEn || '';
+          const bTxt = document.getElementById('bcClEditBannerText');
+          if(bTxt) bTxt.textContent = `✏️ جاري تعديل أسعار المطالبة ${cl.ref} (${(cl.cases||[]).length} حالة) — عدّل الأسعار ثم اضغط «حفظ المطالبة»`;
+          bcRenderClaimsStub();
+          document.getElementById('bcTabClaims')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          if(typeof toast === 'function') toast(`✏️ تم فتح أسعار المطالبة ${cl.ref} للتعديل اليدوي`, 'info');
+        }
+        return;
+      }
       const pr = e.target.closest('[data-cl-print]');
       if(pr){
         const cl = bcStore.claims.find(x => x.id === pr.dataset.clPrint);
