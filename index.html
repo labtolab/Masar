@@ -9,6 +9,11 @@
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
 <link rel="stylesheet" href="styles.css">
 <script src="catalog.js"></script>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="apple-touch-icon" href="icon-192.png">
 </head>
 <body class="aahl-locked">
 
@@ -60,7 +65,7 @@
         <div class="sb-brand-info sb-text">
           <div class="sb-brand-row">
             <h1 id="hdrLabName">AAHL Lab</h1>
-            <span class="badge-lis">LIS v3.6</span>
+            <span class="badge-lis">LIS v3.7</span>
           </div>
           <div class="sb-brand-sub">Command Dark · Full Control</div>
         </div>
@@ -78,6 +83,10 @@
         <button type="button" class="sb-cmd-qbtn q-primary" data-cmd-nav="register" title="تسجيل زيارة جديدة">➕ زيارة</button>
         <button type="button" class="sb-cmd-qbtn" data-cmd-nav="bench" title="إدخال النتائج">⚡ نتائج</button>
         <button type="button" class="sb-cmd-qbtn" data-cmd-nav="settings" title="مركز التحكم والإعدادات">⚙️ تحكم</button>
+      </div>
+      <div id="pwaSbBar" style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding-top:2px">
+        <span id="pwaNetPill" style="font-size:10.5px;font-weight:800;color:#5eead4;background:rgba(20,184,166,.12);border:1px solid rgba(20,184,166,.3);padding:3px 8px;border-radius:7px;flex:1;text-align:center">⚡ IndexedDB + Offline</span>
+        <button type="button" id="btnPwaInstall" class="sb-cmd-qbtn q-primary" style="display:none;padding:3px 8px;font-size:10.5px" title="تثبيت AAHL Lab كتطبيق مستقل على الجهاز">📲 تثبيت</button>
       </div>
     </div>
 
@@ -1583,6 +1592,36 @@
             </div>
           </div>
 
+          <!-- PWA & IndexedDB Local Massive Storage Engine -->
+          <div class="card" style="margin-top:14px;border:1.5px solid rgba(20,184,166,0.35)">
+            <div class="card-hdr">
+              <div class="card-title">⚡ محرك التخزين الضخم (IndexedDB) وتطبيق سطح المكتب بدون إنترنت (PWA)</div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button type="button" class="btn-primary btn-sm" id="btnPwaInstallSettings">📲 تثبيت التطبيق على الجهاز</button>
+                <button type="button" class="btn-outline btn-sm" id="btnPwaForceUpdate">🔄 تحديث نسخة التطبيق (Clear Cache)</button>
+              </div>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-bottom:10px">
+              <div style="background:rgba(15,23,42,0.06);border:1px solid var(--border);border-radius:10px;padding:10px 12px">
+                <div class="muted" style="font-size:11.5px">حالة محرك IndexedDB</div>
+                <strong id="idbStatusLbl" style="font-size:14px;color:#0d9488">⏳ جاري التهيئة...</strong>
+              </div>
+              <div style="background:rgba(15,23,42,0.06);border:1px solid var(--border);border-radius:10px;padding:10px 12px">
+                <div class="muted" style="font-size:11.5px">حجم البيانات في IndexedDB</div>
+                <strong id="idbSizeLbl" style="font-size:14px">—</strong>
+              </div>
+              <div style="background:rgba(15,23,42,0.06);border:1px solid var(--border);border-radius:10px;padding:10px 12px">
+                <div class="muted" style="font-size:11.5px">حالة العمل بدون إنترنت (SW)</div>
+                <strong id="swStatusLbl" style="font-size:14px">⏳ جاري الفحص...</strong>
+              </div>
+              <div style="background:rgba(15,23,42,0.06);border:1px solid var(--border);border-radius:10px;padding:10px 12px">
+                <div class="muted" style="font-size:11.5px">حالة الاتصال الحالية</div>
+                <strong id="netOnlineLbl" style="font-size:14px">—</strong>
+              </div>
+            </div>
+            <div id="pwaHintMsg" class="muted" style="font-size:12px">البيانات تُحفظ تلقائياً في IndexedDB بسعة ضخمة (تستحمل عشرات الآلاف من الزيارات) وتعمل 100% بدون إنترنت، وتُزامَن تلقائياً مع السحابة فور عودة الاتصال.</div>
+          </div>
+
           <!-- Monthly Cloud Archiving -->
           <div class="card" style="margin-top:14px">
             <div class="card-hdr">
@@ -2688,7 +2727,11 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
   let mainCloudPullDone = false;
 
   function saveState(skipCloudPush){
-    lsSet(STORAGE_KEY, JSON.stringify(state));
+    const _serialized = JSON.stringify(state);
+    try{ lsSet(STORAGE_KEY, _serialized); }catch(_lsErr){}
+    if(typeof window.aahlIdbPutState === 'function'){
+      window.aahlIdbPutState(_serialized);
+    }
     if(typeof updateL2LBadges === 'function') try{ updateL2LBadges(); }catch(e){}
     if(typeof rhScheduleAutoSync === 'function') try{ rhScheduleAutoSync(); }catch(e){}
     if(!skipCloudPush && mainCloudPullDone){
@@ -14333,6 +14376,201 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
   }
 })();
 /* ==================== END ELRAHMA TWO-WAY PORTAL INBOX ==================== */
+
+
+/* ==================== PWA & INDEXEDDB MASSIVE STORAGE ENGINE ==================== */
+(function(){
+  const IDB_NAME = 'AAHL_LAB_DB_v1';
+  const IDB_STORE = 'kv_store';
+  const IDB_KEY = 'lis_main_state';
+  let idbConn = null;
+  let deferredInstallPrompt = null;
+
+  function openIdb(){
+    if(idbConn) return Promise.resolve(idbConn);
+    return new Promise((resolve, reject) => {
+      if(typeof indexedDB === 'undefined'){ reject(new Error('IndexedDB unsupported')); return; }
+      const req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = (e) => {
+        const db = e.target.result;
+        if(!db.objectStoreNames.contains(IDB_STORE)){
+          db.createObjectStore(IDB_STORE);
+        }
+      };
+      req.onsuccess = (e) => { idbConn = e.target.result; resolve(idbConn); };
+      req.onerror = (e) => reject(e.target.error || new Error('IDB open failed'));
+    });
+  }
+
+  window.aahlIdbPutState = function(serializedJson){
+    openIdb().then(db => {
+      const tx = db.transaction(IDB_STORE, 'readwrite');
+      tx.objectStore(IDB_STORE).put({
+        json: serializedJson,
+        updatedAt: Date.now(),
+        bytes: serializedJson.length
+      }, IDB_KEY);
+      tx.oncomplete = () => updateIdbStatusUi(serializedJson.length);
+    }).catch(() => {});
+  };
+
+  window.aahlIdbGetState = function(){
+    return openIdb().then(db => new Promise((resolve) => {
+      const tx = db.transaction(IDB_STORE, 'readonly');
+      const req = tx.objectStore(IDB_STORE).get(IDB_KEY);
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => resolve(null);
+    })).catch(() => null);
+  };
+
+  function updateIdbStatusUi(bytes){
+    const stEl = document.getElementById('idbStatusLbl');
+    const szEl = document.getElementById('idbSizeLbl');
+    if(stEl) stEl.textContent = '✅ نشط ومستقر (سعة ضخمة)';
+    if(szEl && bytes != null){
+      const kb = (bytes / 1024).toFixed(1);
+      const mb = (bytes / (1024 * 1024)).toFixed(2);
+      szEl.textContent = bytes > 1024 * 1024 ? `${mb} MB` : `${kb} KB`;
+    }
+  }
+
+  function updateOnlineUi(){
+    const on = navigator.onLine !== false;
+    const pill = document.getElementById('pwaNetPill');
+    const lbl = document.getElementById('netOnlineLbl');
+    if(pill){
+      pill.textContent = on ? '⚡ Online · Offline Ready' : '📴 وضع بدون إنترنت (شغال)';
+      pill.style.color = on ? '#5eead4' : '#fde68a';
+      pill.style.borderColor = on ? 'rgba(20,184,166,.35)' : 'rgba(245,158,11,.5)';
+      pill.style.background = on ? 'rgba(20,184,166,.12)' : 'rgba(245,158,11,.18)';
+    }
+    if(lbl){
+      lbl.textContent = on ? '🟢 متصل بالإنترنت' : '🟡 Offline (الحفظ المحلي شغال)';
+    }
+    // Auto-sync queued changes when connection returns!
+    if(on && typeof syncWithFirebase === 'function'){
+      setTimeout(() => { try{ syncWithFirebase(true, false); }catch(_){} }, 1500);
+    }
+  }
+
+  async function initIdbRecoveryAndMirror(){
+    try{
+      const saved = await window.aahlIdbGetState();
+      const curVisits = (state && Array.isArray(state.visits)) ? state.visits.filter(v => !v.demo).length : 0;
+      if(saved && saved.json){
+        const parsed = JSON.parse(saved.json);
+        const idbVisits = (parsed && Array.isArray(parsed.visits)) ? parsed.visits.filter(v => !v.demo).length : 0;
+        // If IndexedDB has MORE real visits than localStorage (e.g. localStorage was full/cleared), restore from IndexedDB!
+        if(idbVisits > curVisits){
+          if(Array.isArray(parsed.visits)) state.visits = parsed.visits;
+          if(Array.isArray(parsed.patients)) state.patients = parsed.patients;
+          if(Array.isArray(parsed.catalog) && parsed.catalog.length) state.catalog = parsed.catalog;
+          if(parsed.catalogOverrides) state.catalogOverrides = parsed.catalogOverrides;
+          if(parsed.customFormulas) state.customFormulas = parsed.customFormulas;
+          if(parsed.settings) state.settings = Object.assign({}, state.settings, parsed.settings);
+          if(typeof window.scApplyCatalogOverrides === 'function') window.scApplyCatalogOverrides();
+          if(typeof renderAll === 'function') renderAll();
+          if(typeof toast === 'function') toast(`⚡ تم استرجاع ${idbVisits} زيارة من محرك IndexedDB بنجاح`);
+        } else {
+          // Mirror current state into IndexedDB right away
+          window.aahlIdbPutState(JSON.stringify(state));
+        }
+        updateIdbStatusUi(saved.bytes || saved.json.length);
+      } else {
+        const s = JSON.stringify(state);
+        window.aahlIdbPutState(s);
+        updateIdbStatusUi(s.length);
+      }
+    }catch(_e){
+      const stEl = document.getElementById('idbStatusLbl');
+      if(stEl) stEl.textContent = '⚠️ غير مدعوم في هذا الوضع';
+    }
+  }
+
+  function registerPwaServiceWorker(){
+    const swLbl = document.getElementById('swStatusLbl');
+    if('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')){
+      navigator.serviceWorker.register('./sw.js').then(reg => {
+        if(swLbl) swLbl.textContent = '✅ جاهز للعمل Offline (v3.7)';
+        reg.addEventListener('updatefound', () => {
+          const nw = reg.installing;
+          if(nw) nw.addEventListener('statechange', () => {
+            if(nw.state === 'installed' && navigator.serviceWorker.controller){
+              nw.postMessage({ type: 'SKIP_WAITING' });
+            }
+          });
+        });
+      }).catch(() => {
+        if(swLbl) swLbl.textContent = '⚠️ يعمل محلياً';
+      });
+    } else {
+      if(swLbl) swLbl.textContent = 'ℹ️ يُفعّل تلقائياً على HTTPS / GitHub';
+    }
+  }
+
+  function triggerInstallPrompt(){
+    if(deferredInstallPrompt){
+      deferredInstallPrompt.prompt();
+      deferredInstallPrompt.userChoice.then(choice => {
+        if(choice.outcome === 'accepted'){
+          if(typeof toast === 'function') toast('🎉 تم تثبيت AAHL Lab كتطبيق مستقل على جهازك!');
+        }
+        deferredInstallPrompt = null;
+        const b1 = document.getElementById('btnPwaInstall');
+        if(b1) b1.style.display = 'none';
+      });
+    } else {
+      const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
+      if(isStandalone){
+        alert('✅ التطبيق مثبت بالفعل ويعمل في وضع التطبيق المستقل!');
+      } else {
+        alert('📲 لتثبيت التطبيق على جهازك:\n• في Chrome/Edge على الكمبيوتر: اضغط أيقونة التثبيت (⊕) في شريط العنوان بالأعلى.\n• على الموبايل: افتح القائمة (⋮) ثم اختر «إضافة إلى الشاشة الرئيسية / Install App».');
+      }
+    }
+  }
+
+  async function forceUpdatePwaCache(){
+    try{
+      if('caches' in window){
+        const keys = await caches.keys();
+        await Promise.all(keys.map(k => caches.delete(k)));
+      }
+      if('serviceWorker' in navigator){
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map(r => r.unregister()));
+      }
+      if(typeof toast === 'function') toast('🔄 تم مسح الكاش القديم — جاري تحميل أحدث نسخة...');
+      setTimeout(() => location.reload(true), 600);
+    }catch(_e){
+      location.reload();
+    }
+  }
+
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    const b1 = document.getElementById('btnPwaInstall');
+    if(b1) b1.style.display = '';
+  });
+
+  window.addEventListener('online', updateOnlineUi);
+  window.addEventListener('offline', updateOnlineUi);
+
+  function bootPwaEngine(){
+    document.getElementById('btnPwaInstall')?.addEventListener('click', triggerInstallPrompt);
+    document.getElementById('btnPwaInstallSettings')?.addEventListener('click', triggerInstallPrompt);
+    document.getElementById('btnPwaForceUpdate')?.addEventListener('click', forceUpdatePwaCache);
+    updateOnlineUi();
+    registerPwaServiceWorker();
+    setTimeout(initIdbRecoveryAndMirror, 350);
+  }
+
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootPwaEngine);
+  else bootPwaEngine();
+})();
+/* ==================== END PWA & INDEXEDDB ENGINE ==================== */
+
+
 
     function rhScheduleAutoSync(){
       clearTimeout(rhAutoSyncTimer);

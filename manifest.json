@@ -1,0 +1,27 @@
+{
+  "name": "AAHL Lab — Clinical Laboratory System",
+  "short_name": "AAHL Lab",
+  "description": "Full Clinical Laboratory Information System (LIS), ISO 15189 QC & Lab-to-Lab Portals — Powered by Dr. Ahmed Saleh",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b1120",
+  "theme_color": "#0f172a",
+  "lang": "ar",
+  "dir": "rtl",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
