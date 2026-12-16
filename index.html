@@ -65,7 +65,7 @@
         <div class="sb-brand-info sb-text">
           <div class="sb-brand-row">
             <h1 id="hdrLabName">AAHL Lab</h1>
-            <span class="badge-lis">LIS v3.7</span>
+            <span class="badge-lis">LIS v3.9</span>
           </div>
           <div class="sb-brand-sub">Command Dark · Full Control</div>
         </div>
@@ -86,7 +86,7 @@
       </div>
       <div id="pwaSbBar" style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding-top:2px">
         <span id="pwaNetPill" style="font-size:10.5px;font-weight:800;color:#5eead4;background:rgba(20,184,166,.12);border:1px solid rgba(20,184,166,.3);padding:3px 8px;border-radius:7px;flex:1;text-align:center">⚡ IndexedDB + Offline</span>
-        <button type="button" id="btnPwaInstall" class="sb-cmd-qbtn q-primary" style="display:none;padding:3px 8px;font-size:10.5px" title="تثبيت AAHL Lab كتطبيق مستقل على الجهاز">📲 تثبيت</button>
+        <button type="button" id="btnPwaInstall" class="sb-cmd-qbtn q-primary" style="padding:3px 9px;font-size:10.5px;gap:4px" title="تثبيت AAHL Lab كتطبيق مستقل على الموبايل أو الكمبيوتر"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>تثبيت</button>
       </div>
     </div>
 
@@ -1622,6 +1622,42 @@
             <div id="pwaHintMsg" class="muted" style="font-size:12px">البيانات تُحفظ تلقائياً في IndexedDB بسعة ضخمة (تستحمل عشرات الآلاف من الزيارات) وتعمل 100% بدون إنترنت، وتُزامَن تلقائياً مع السحابة فور عودة الاتصال.</div>
           </div>
 
+          <!-- Live Hard-Disk Auto-Backup (File System Access API) -->
+          <div class="card" style="margin-top:14px;border:1.5px solid rgba(251,191,36,0.45)">
+            <div class="card-hdr">
+              <div class="card-title">💽 الحفظ التلقائي المباشر على هارد الكمبيوتر (Live Hard-Disk Auto-Backup)</div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button type="button" class="btn-primary btn-sm" id="btnHddPickDir">📂 اختيار مجلد على الهارد</button>
+                <button type="button" class="btn-outline btn-sm" id="btnHddBackupNow">💾 حفظ نسخة الآن</button>
+                <button type="button" class="btn-outline btn-sm" id="btnHddExportCsv">📊 حفظ كشف اليوم (Excel CSV)</button>
+              </div>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-bottom:10px">
+              <div style="background:rgba(15,23,42,0.06);border:1px solid var(--border);border-radius:10px;padding:10px 12px">
+                <div class="muted" style="font-size:11.5px">المجلد المرتبط على الهارد</div>
+                <strong id="hddFolderNameLbl" style="font-size:13.5px;color:#0d9488">غير محدد بعد</strong>
+              </div>
+              <div style="background:rgba(15,23,42,0.06);border:1px solid var(--border);border-radius:10px;padding:10px 12px">
+                <div class="muted" style="font-size:11.5px">آخر نسخة محفوظة على الهارد</div>
+                <strong id="hddLastBackupLbl" style="font-size:13.5px">—</strong>
+              </div>
+              <div style="background:rgba(15,23,42,0.06);border:1px solid var(--border);border-radius:10px;padding:10px 12px">
+                <div class="muted" style="font-size:11.5px">معدل الحفظ التلقائي</div>
+                <select id="hddAutoIntervalSel" style="margin-top:4px;padding:4px 8px;font-size:12px;width:100%">
+                  <option value="10">كل 10 دقائق</option>
+                  <option value="15" selected>كل 15 دقيقة (موصى به)</option>
+                  <option value="30">كل 30 دقيقة</option>
+                  <option value="60">كل ساعة</option>
+                  <option value="0">يدوي فقط</option>
+                </select>
+              </div>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+              <span id="hddStatusMsg" class="muted" style="font-size:12px">اختر مجلداً على اللابتوب (مثل D:\AAHL_Backups أو مجلد Google Drive) ليحفظ البرنامج تلقائياً ملف أحدث نسخة + أرشيف يومي مؤرّخ بصمت.</span>
+              <button type="button" class="btn-danger-soft btn-sm" id="btnHddUnlink" style="display:none">✕ فك ربط المجلد</button>
+            </div>
+          </div>
+
           <!-- Monthly Cloud Archiving -->
           <div class="card" style="margin-top:14px">
             <div class="card-hdr">
@@ -2300,7 +2336,7 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
 
   /* ==================== STATE ==================== */
   const DEFAULT_PARTNERS = [
-    {"id": "AL_RAHMA", "name": "الرحمة", "priceListName": "PRICE 2026", "phone": "", "prices": {"HB": 0, "RBC": 0, "HCT": 0, "MCV": 0, "MCH": 0, "MCHC": 0, "RDW": 0, "PLT": 0, "MPV": 0, "WBC": 0, "NEUT": 0, "LYMPH": 0, "MONO": 0, "EOS": 0, "BASO": 0, "NRBC": 0, "ESR1": 30, "ABO": 35, "ALT": 20, "AST": 20, "ALP": 20, "TBIL": 20, "DBIL": 20, "IBIL": 0, "TP": 25, "ALB": 20, "AGR": 0, "UREA": 20, "CREAT": 20, "URIC": 20, "FBS": 20, "PPBS": 20, "HBA1C": 40, "CHOL": 20, "TG": 20, "HDL": 35, "LDL": 35, "VLDL": 20, "ASOT": 50, "CRP": 55, "TSH": 40, "FT3": 40, "FT4": 40, "FSH": 50, "LH": 50, "E2": 80, "VITD": 240, "HBSAG": 70, "HCV": 70, "URINE": 20, "STOOL": 25, "PT": 35, "PTCON": 0, "INR": 0, "PTT": 35, "FE": 30, "TIBC": 80, "TSAT": 0, "FERR": 65, "NA": 25, "K": 25, "CA": 20, "CAION": 35, "MG": 30, "TROP": 240, "CKMB": 70, "SEMEN": 60, "GGT": 20, "LDH": 20, "AMY": 45, "LIP": 45, "GLOB": 0, "DERITIS": 0, "BUN": 0, "BUNCR": 0, "EGFR": 70, "MALB": 70, "UCREAT": 20, "ACR": 80, "CACORR": 0, "PHOS": 20, "NONHDL": 0, "CHOLHDL": 0, "INS": 110, "HOMAIR": 130, "DDIM": 130, "ESR2": 30, "RETIC": 50, "PRL": 50, "TEST": 75, "PROG": 50, "BHCG": 120, "AMH": 330, "CORT": 110, "PSA": 100, "FPSA": 100, "FPSAR": 0, "RF": 50, "B12": 200, "ANA": 170, "HPYL": 100, "HIV": 120, "MENTZ": 0, "FIBR": 110, "CL": 35, "HCO3": 100, "AGAP": 270, "OSMOL": 90, "LDLHDL": 0, "TGHDL": 0, "AFP": 100, "CEA": 90, "CA125": 115, "CA153": 115, "CA199": 115, "ATPO": 260, "ATG": 280, "PTH": 350, "DHEAS": 220, "SHBG": 590, "FAI": 270, "FOL": 350, "ZN": 110, "PCT": 600, "ACCP": 240, "CKTOT": 40, "CU": 90, "FTEST": 90, "GH": 120, "OHP17": 250, "CPEP": 120, "C3": 80, "C4": 80, "TOXO_G": 80, "TOXO_M": 80, "RUB_G": 95, "RUB_M": 95, "CMV_G": 90, "CMV_M": 90, "BRUC_G": 220, "BRUC_M": 220, "WIDAL": 60, "G6PD": 120, "MALARIA": 70, "LUPUS": 150, "PROTC": 350, "PROTS": 350, "ATIII": 250, "OCCULT": 50, "UCULT": 100, "BCULT": 220, "SCULT": 120, "PCULT": 130, "MCULT": 105, "SPCULT": 110, "TCULT": 100, "HVSCULT": 110, "SEMCULT": 110, "CSFCULT": 140, "EARCULT": 105, "FUNGCULT": 130, "ZNSTAIN": 60, "GRAMST": 50, "KOHMNT": 50, "INDINK": 60, "UPROT": 25, "UPCR": 70, "PCR_HCV": 200, "PCR_HBV": 250, "PCR_HIV": 300, "PCR_CMV": 300, "PCR_EBV": 300, "PCR_TB": 300, "PCR_HPV": 350, "PCR_COVID": 250, "PCR_HPYL": 200, "PCR_CHLAM": 280, "PCR_MTB": 320, "PCR_JAK2": 450, "PCR_BCR": 500, "VDRL": 50, "RPR": 55, "TPHA": 95, "HBEAG": 110, "HBEAB": 110, "HBC_M": 120, "HBC_T": 110, "HBSAB": 110, "HAV_M": 120, "HAV_G": 115, "HEV_M": 160, "HSV1_G": 95, "HSV1_M": 95, "HSV2_G": 95, "HSV2_M": 95, "EBV_M": 125, "EBV_G": 125, "WNV_M": 800, "HPYL_AB": 60, "TYPH_M": 65, "TYPH_G": 65, "CHLAM_G": 110, "CHLAM_M": 110, "BILH_AB": 80, "AMOEBA_AB": 80, "FASCIOLA": 100, "HYDATID": 110, "MONOSPOT": 70, "IGE_TOT": 110, "IGG_TOT": 110, "IGM_TOT": 110, "IGA_TOT": 110, "ADS_DNA": 160, "ACLA_G": 130, "ACLA_M": 130, "B2GP_G": 145, "B2GP_M": 145, "CANCA": 170, "PANCA": 170, "AMA": 145, "ASMA": 145, "LKM1": 160, "TTG_A": 155, "TTG_G": 155, "ENA": 290, "ROSE_W": 55, "TT3": 40, "TT4": 40, "CORT_PM": 100, "ACTH": 170, "IGF1": 210, "CALCIT": 180, "ALDO": 210, "RENIN": 210, "PREG_U": 25, "PREG_S": 45, "INS_PP": 105, "CA724": 210, "HE4": 240, "TG_TM": 175, "BNP": 290, "TROP_T": 240, "BT": 25, "CT": 25, "COOMBS_D": 75, "COOMBS_I": 80, "HB_ELEC": 180, "SICKLE": 50, "OSM_FR": 80, "BLOOD_F": 70, "LE_CELL": 60, "FDP": 130, "FAC8": 290, "FAC9": 290, "HOMOCYS": 210, "RBS": 20, "OGTT_1H": 25, "OGTT_2H": 25, "FRUCT": 90, "AMMONIA": 120, "LACTATE": 120, "URINE_P24": 50, "URINE_CR24": 45, "CR_CLEAR": 65, "URINE_CA24": 55, "URINE_UA24": 55, "URINE_OX24": 120, "URINE_VMA": 170, "PROT_ELEC": 180, "CERULO": 130, "TRANSF": 100, "ADA": 150, "DIGOX": 150, "VALPRO": 150, "CARBAM": 150, "PHENYT": 150, "LITHIUM": 120, "DRUG_SCR": 100, "CANNABIS": 45, "TRAMADOL": 45, "CALPROT": 290, "ROTAVIR": 80, "ADENOV": 80, "RED_SUB": 40, "STONE": 130, "CSF_EX": 120, "ASCITIC": 120, "PLEURAL": 120, "SYNOV": 120}, "bundlePrices": {"CBC": 35, "LFT": 140, "KFT": 60, "LIPID": 120, "DIAB": 80, "THY": 120, "FERT": 180, "URINE": 20, "STOOL": 25, "COAG": 70, "IRON": 175, "ELEC": 135, "CARD": 350, "SEMEN": 60, "RENAL_ADV": 130, "PANCR": 90, "IR": 130, "PSA_P": 200, "TORCH": 450, "ACR_P": 80, "UPCR_P": 70, "PREMARITAL": 310, "HEP_B_P": 550, "ANTIPHOS": 650, "CELIAC_P": 390, "TORCH_FULL": 790, "VIRAL_4": 230}}
+    {"id": "AL_RAHMA", "name": "الرحمة", "priceListName": "PRICE 2026", "phone": "", "prices": {"HB": 0, "RBC": 0, "HCT": 0, "MCV": 0, "MCH": 0, "MCHC": 0, "RDW": 0, "PLT": 0, "MPV": 0, "WBC": 0, "NEUT": 0, "LYMPH": 0, "MONO": 0, "EOS": 0, "BASO": 0, "NRBC": 0, "ESR1": 30, "ABO": 35, "ALT": 20, "AST": 20, "ALP": 20, "TBIL": 20, "DBIL": 20, "IBIL": 0, "TP": 25, "ALB": 20, "AGR": 0, "UREA": 20, "CREAT": 20, "URIC": 20, "FBS": 20, "PPBS": 20, "HBA1C": 40, "CHOL": 20, "TG": 20, "HDL": 35, "LDL": 35, "VLDL": 20, "ASOT": 50, "CRP": 55, "TSH": 40, "FT3": 40, "FT4": 40, "FSH": 50, "LH": 50, "E2": 80, "VITD": 240, "HBSAG": 70, "HCV": 70, "URINE": 20, "STOOL": 25, "PT": 35, "PTCON": 0, "INR": 0, "PTT": 35, "FE": 30, "TIBC": 80, "TSAT": 0, "FERR": 65, "NA": 25, "K": 25, "CA": 20, "CAION": 35, "MG": 30, "TROP": 240, "CKMB": 70, "SEMEN": 60, "GGT": 20, "LDH": 20, "AMY": 45, "LIP": 45, "GLOB": 0, "DERITIS": 0, "BUN": 0, "BUNCR": 0, "EGFR": 70, "MALB": 70, "UCREAT": 20, "ACR": 80, "CACORR": 0, "PHOS": 20, "NONHDL": 0, "CHOLHDL": 0, "INS": 110, "HOMAIR": 130, "DDIM": 130, "ESR2": 30, "RETIC": 50, "PRL": 50, "TEST": 75, "PROG": 50, "BHCG": 120, "AMH": 330, "CORT": 110, "PSA": 100, "FPSA": 100, "FPSAR": 0, "RF": 50, "B12": 200, "ANA": 170, "HPYL": 100, "HIV": 120, "MENTZ": 0, "FIBR": 110, "CL": 35, "HCO3": 100, "AGAP": 270, "OSMOL": 90, "LDLHDL": 0, "TGHDL": 0, "AFP": 100, "CEA": 90, "CA125": 115, "CA153": 115, "CA199": 115, "ATPO": 260, "ATG": 280, "PTH": 135, "DHEAS": 220, "SHBG": 590, "FAI": 270, "FOL": 350, "ZN": 110, "PCT": 600, "ACCP": 240, "CKTOT": 40, "CU": 90, "FTEST": 90, "GH": 120, "OHP17": 250, "CPEP": 120, "C3": 80, "C4": 80, "TOXO_G": 80, "TOXO_M": 80, "RUB_G": 95, "RUB_M": 95, "CMV_G": 90, "CMV_M": 90, "BRUC_G": 220, "BRUC_M": 220, "WIDAL": 60, "G6PD": 120, "MALARIA": 70, "LUPUS": 150, "PROTC": 350, "PROTS": 350, "ATIII": 250, "OCCULT": 50, "UCULT": 100, "BCULT": 220, "SCULT": 120, "PCULT": 130, "MCULT": 105, "SPCULT": 130, "TCULT": 120, "HVSCULT": 120, "SEMCULT": 120, "CSFCULT": 130, "EARCULT": 120, "FUNGCULT": 160, "ZNSTAIN": 40, "GRAMST": 70, "KOHMNT": 80, "INDINK": 60, "UPROT": 55, "UPCR": 70, "PCR_HCV": 250, "PCR_HBV": 250, "PCR_HIV": 650, "PCR_CMV": 800, "PCR_EBV": 600, "PCR_TB": 1800, "PCR_HPV": 2000, "PCR_COVID": 250, "PCR_HPYL": 200, "PCR_CHLAM": 280, "PCR_MTB": 1800, "PCR_JAK2": 650, "PCR_BCR": 4255, "VDRL": 90, "RPR": 70, "TPHA": 175, "HBEAG": 90, "HBEAB": 90, "HBC_M": 90, "HBC_T": 90, "HBSAB": 90, "HAV_M": 85, "HAV_G": 85, "HEV_M": 630, "HSV1_G": 100, "HSV1_M": 100, "HSV2_G": 100, "HSV2_M": 100, "EBV_M": 165, "EBV_G": 165, "WNV_M": 800, "HPYL_AB": 100, "TYPH_M": 390, "TYPH_G": 390, "CHLAM_G": 450, "CHLAM_M": 450, "BILH_AB": 120, "AMOEBA_AB": 250, "FASCIOLA": 275, "HYDATID": 150, "MONOSPOT": 80, "IGE_TOT": 130, "IGG_TOT": 100, "IGM_TOT": 120, "IGA_TOT": 90, "ADS_DNA": 170, "ACLA_G": 190, "ACLA_M": 190, "B2GP_G": 350, "B2GP_M": 350, "CANCA": 300, "PANCA": 300, "AMA": 260, "ASMA": 280, "LKM1": 350, "TTG_A": 300, "TTG_G": 390, "ENA": 2100, "ROSE_W": 60, "TT3": 40, "TT4": 40, "CORT_PM": 110, "ACTH": 150, "IGF1": 550, "CALCIT": 600, "ALDO": 350, "RENIN": 800, "PREG_U": 25, "PREG_S": 45, "INS_PP": 110, "CA724": 575, "HE4": 400, "TG_TM": 220, "BNP": 600, "TROP_T": 250, "BT": 20, "CT": 17, "COOMBS_D": 40, "COOMBS_I": 50, "HB_ELEC": 250, "SICKLE": 90, "OSM_FR": 90, "BLOOD_F": 70, "LE_CELL": 120, "FDP": 200, "FAC8": 500, "FAC9": 500, "HOMOCYS": 350, "RBS": 20, "OGTT_1H": 20, "OGTT_2H": 20, "FRUCT": 90, "AMMONIA": 150, "LACTATE": 110, "URINE_P24": 17, "URINE_CR24": 20, "CR_CLEAR": 40, "URINE_CA24": 20, "URINE_UA24": 30, "URINE_OX24": 630, "URINE_VMA": 380, "PROT_ELEC": 350, "CERULO": 100, "TRANSF": 130, "ADA": 250, "DIGOX": 250, "VALPRO": 150, "CARBAM": 95, "PHENYT": 200, "LITHIUM": 70, "DRUG_SCR": 350, "CANNABIS": 70, "TRAMADOL": 60, "CALPROT": 650, "ROTAVIR": 170, "ADENOV": 80, "RED_SUB": 110, "STONE": 50, "CSF_EX": 120, "ASCITIC": 120, "PLEURAL": 140, "SYNOV": 140, "CRP_HS": 55, "HSV_G": 100, "HSV_M": 100, "PCR_HSV": 1000, "TYPHIDOT": 390}, "bundlePrices": {"CBC": 35, "LFT": 140, "KFT": 60, "LIPID": 120, "DIAB": 80, "FERT": 180, "URINE": 20, "STOOL": 25, "COAG": 70, "IRON": 175, "ELEC": 135, "CARD": 350, "SEMEN": 60, "RENAL_ADV": 130, "PANCR": 90, "IR": 130, "PSA_P": 200, "TORCH": 650, "ACR_P": 80, "UPCR_P": 70, "PREMARITAL": 350, "HEP_B_P": 520, "ANTIPHOS": 1230, "CELIAC_P": 780, "TORCH_FULL": 930, "VIRAL_4": 350}, "priceListVersion": "PRICE_2026_AUDIT_V2", "disabledBundles": ["THY"]}
   ];
 
   let state = {
@@ -2476,6 +2512,10 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
     if(p && p.prices && p.prices[test.code] !== undefined) return Number(p.prices[test.code])||0;
     return Number(test.price)||0;
   }
+  function isBundleDisabledForPartner(bundleId, partnerId){
+    const p = getActivePartner(partnerId);
+    return !!(p && Array.isArray(p.disabledBundles) && p.disabledBundles.includes(bundleId));
+  }
   function getEffectiveBundlePrice(bundle, partnerId){
     if(!bundle) return 0;
     const p = getActivePartner(partnerId);
@@ -2488,7 +2528,7 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
     const covered = new Set();
     let total = 0;
     // Match multi-test bundles largest-first so panels like CBC/LFT/LIPID use bundle pricing
-    const sortedBundles = [...BUNDLES].sort((a,b)=>b.codes.length - a.codes.length);
+    const sortedBundles = BUNDLES.filter(b => !isBundleDisabledForPartner(b.id, partnerId)).sort((a,b)=>b.codes.length - a.codes.length);
     sortedBundles.forEach(b=>{
       if(b.codes.length > 0 && b.codes.every(c=>codeSet.has(c) && !covered.has(c))){
         total += getEffectiveBundlePrice(b, partnerId);
@@ -2709,9 +2749,18 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
         state.partners.unshift(JSON.parse(JSON.stringify(defRh)));
       }else if(curRh && defRh){
         curRh.name = 'الرحمة';
-        if(!curRh.priceListName) curRh.priceListName = 'PRICE 2026';
-        curRh.prices = Object.assign({}, defRh.prices || {}, curRh.prices || {});
-        curRh.bundlePrices = Object.assign({}, defRh.bundlePrices || {}, curRh.bundlePrices || {});
+        curRh.priceListName = 'PRICE 2026';
+        if(curRh.priceListVersion !== 'PRICE_2026_AUDIT_V2'){
+          curRh.prices = Object.assign({}, curRh.prices || {}, defRh.prices || {});
+          curRh.bundlePrices = Object.assign({}, curRh.bundlePrices || {}, defRh.bundlePrices || {});
+          delete curRh.bundlePrices.THY;
+          curRh.disabledBundles = ['THY'];
+          curRh.priceListVersion = 'PRICE_2026_AUDIT_V2';
+        }else{
+          curRh.prices = Object.assign({}, defRh.prices || {}, curRh.prices || {});
+          curRh.bundlePrices = Object.assign({}, defRh.bundlePrices || {}, curRh.bundlePrices || {});
+          if(!Array.isArray(curRh.disabledBundles)) curRh.disabledBundles = ['THY'];
+        }
       }
     }
     if(state && Array.isArray(state.visits)){
@@ -3695,7 +3744,7 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
   function renderBundlesAndCatalogPicker(){
     syncPartnerPickerUI();
     const bGrid = document.getElementById('bundleGrid');
-    bGrid.innerHTML = BUNDLES.map(b=>{
+    bGrid.innerHTML = BUNDLES.filter(b => !isBundleDisabledForPartner(b.id)).map(b=>{
       const allOn = b.codes.every(c=>ui.selectedCodes.has(c));
       const effBPrice = getEffectiveBundlePrice(b);
       return `
@@ -13128,7 +13177,7 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
         panel: t.panel || '',
         price: (typeof getEffectiveTestPrice === 'function') ? Number(getEffectiveTestPrice(t, 'AL_RAHMA') || 0) : Number(t.price || 0)
       }));
-      const bundles = (typeof BUNDLES !== 'undefined' && Array.isArray(BUNDLES)) ? BUNDLES.map(b => ({
+      const bundles = (typeof BUNDLES !== 'undefined' && Array.isArray(BUNDLES)) ? BUNDLES.filter(b => !(typeof isBundleDisabledForPartner === 'function' && isBundleDisabledForPartner(b.id, 'AL_RAHMA'))).map(b => ({
         id: b.id,
         name: b.name,
         codes: Array.isArray(b.codes) ? b.codes : [],
@@ -13934,7 +13983,7 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
     let total = 0;
 
     if(typeof BUNDLES !== 'undefined' && Array.isArray(BUNDLES)){
-      const sortedBundles = [...BUNDLES].sort((a,b) => (b.codes||[]).length - (a.codes||[]).length);
+      const sortedBundles = BUNDLES.filter(b => !(typeof isBundleDisabledForPartner === 'function' && isBundleDisabledForPartner(b.id, 'AL_RAHMA'))).sort((a,b) => (b.codes||[]).length - (a.codes||[]).length);
       sortedBundles.forEach(b => {
         if(b.codes && b.codes.length > 0 && b.codes.every(c => codeSet.has(c) && !covered.has(c))){
           const p = (typeof getEffectiveBundlePrice === 'function') ? Number(getEffectiveBundlePrice(b, 'AL_RAHMA') || 0) : Number(b.price || 0);
@@ -14491,7 +14540,7 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
     const swLbl = document.getElementById('swStatusLbl');
     if('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')){
       navigator.serviceWorker.register('./sw.js').then(reg => {
-        if(swLbl) swLbl.textContent = '✅ جاهز للعمل Offline (v3.7)';
+        if(swLbl) swLbl.textContent = '✅ جاهز للعمل Offline (v3.9)';
         reg.addEventListener('updatefound', () => {
           const nw = reg.installing;
           if(nw) nw.addEventListener('statechange', () => {
@@ -14560,6 +14609,11 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
     document.getElementById('btnPwaInstall')?.addEventListener('click', triggerInstallPrompt);
     document.getElementById('btnPwaInstallSettings')?.addEventListener('click', triggerInstallPrompt);
     document.getElementById('btnPwaForceUpdate')?.addEventListener('click', forceUpdatePwaCache);
+    const _isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
+    if(_isStandalone){
+      const _bi = document.getElementById('btnPwaInstall');
+      if(_bi) _bi.style.display = 'none';
+    }
     updateOnlineUi();
     registerPwaServiceWorker();
     setTimeout(initIdbRecoveryAndMirror, 350);
@@ -14569,6 +14623,621 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
   else bootPwaEngine();
 })();
 /* ==================== END PWA & INDEXEDDB ENGINE ==================== */
+
+
+/* ==================== AAHL CDSS & ANALYTICAL ERROR GUARD ENGINE ==================== */
+(function(){
+  function getNum(r, code){
+    if(!r || r[code] === undefined || r[code] === null || r[code] === '') return null;
+    const x = parseFloat(String(r[code]).replace(/,/g, ''));
+    return isNaN(x) ? null : x;
+  }
+
+  function findPreviousVisitForPatient(visit){
+    if(!visit || !visit.patientId || !Array.isArray(state.visits)) return null;
+    const curTime = String(visit.createdAt || visit.date || '');
+    const prevs = state.visits.filter(v =>
+      v && v.id !== visit.id && v.patientId === visit.patientId &&
+      v.results && Object.keys(v.results).length > 0 &&
+      String(v.createdAt || v.date || '') <= curTime
+    ).sort((a, b) => String(b.createdAt || b.date || '').localeCompare(String(a.createdAt || a.date || '')));
+    return prevs[0] || null;
+  }
+
+  window.aahlEvaluateCdss = function(visit){
+    const findings = []; // { level: 'err'|'warn'|'info', code, title, detail, reflexCode?, reflexLabel? }
+    if(!visit || !visit.results) return { findings, summaryText: '' };
+
+    const r = visit.results;
+    const tests = Array.isArray(visit.tests) ? visit.tests : [];
+    const pat = (typeof getPatient === 'function' && visit.patientId) ? getPatient(visit.patientId) : null;
+    const isFemale = pat && pat.sex === 'Female';
+    const n = (c) => getNum(r, c);
+
+    // ==================== 1. ANALYTICAL / PRE-ANALYTICAL ERROR CHECKS ====================
+    // 1.1 Direct Bilirubin > Total Bilirubin
+    if(n('DBIL') !== null && n('TBIL') !== null && n('DBIL') > n('TBIL') + 0.05){
+      findings.push({
+        level: 'err', code: 'BIL_INV',
+        title: 'تعارض معملي في البيليروبين (DBIL > TBIL)',
+        detail: `البيليروبين المباشر (${n('DBIL')}) أكبر من الكلي (${n('TBIL')}) — مستحيل علمياً، يُرجى مراجعة التخفيف أو إعادة القياس.`
+      });
+    }
+
+    // 1.2 Rule of Three: HGB * 3 ≈ HCT (±4.5)
+    if(n('HB') !== null && n('HCT') !== null && n('HB') > 0 && n('HCT') > 0){
+      const expectedHct = n('HB') * 3;
+      const diff = Math.abs(n('HCT') - expectedHct);
+      if(diff > 4.5){
+        findings.push({
+          level: 'err', code: 'CBC_RULE3',
+          title: 'عدم تطابق قاعدة الثلاثة (HGB × 3 ≠ HCT)',
+          detail: `الهيموجلوبين (${n('HB')}) يتوقع HCT ≈ ${expectedHct.toFixed(1)}% بينما المسجّل ${n('HCT')}% — راجع العلامة العشرية أو Lipemia / Hemolysis.`
+        });
+      }
+    }
+
+    // 1.3 MCHC > 37.5 g/dL (Hemolysis / Lipemia / Cold Agglutinins)
+    if(n('MCHC') !== null && n('MCHC') > 37.5){
+      findings.push({
+        level: 'err', code: 'MCHC_HIGH',
+        title: 'ارتفاع غير طبيعي في MCHC (> 37.5 g/dL)',
+        detail: `قيمة MCHC (${n('MCHC')}) تشير بقوة إلى Hemolysis أو Lipemia أو Cold Agglutinins — يُنصح بتدفئة العينة 37°C وفحص البلازما.`
+      });
+    }
+
+    // 1.4 WBC Differential Sum ≠ 100%
+    const diffCodes = ['NEUT', 'LYMPH', 'MONO', 'EOS', 'BASO'];
+    const diffVals = diffCodes.map(c => n(c)).filter(v => v !== null);
+    if(diffVals.length >= 4){
+      const sum = diffVals.reduce((a, b) => a + b, 0);
+      if(sum < 95 || sum > 105){
+        findings.push({
+          level: 'err', code: 'DIFF_SUM',
+          title: `مجموع الـ Differential لا يساوي 100% (المجموع = ${sum.toFixed(1)}%)`,
+          detail: 'تأكد من نسب Neutrophils / Lymphocytes / Monocytes / Eosinophils / Basophils قبل الاعتماد.'
+        });
+      }
+    }
+
+    // 1.5 Albumin > Total Protein
+    if(n('ALB') !== null && n('TP') !== null && n('ALB') > n('TP') + 0.1){
+      findings.push({
+        level: 'err', code: 'PROT_INV',
+        title: 'تعارض معملي (Albumin > Total Protein)',
+        detail: `الألبومين (${n('ALB')}) أكبر من البروتين الكلي (${n('TP')}) — يُرجى مراجعة النتيجتين قبل الطباعة.`
+      });
+    }
+
+    // 1.6 HDL + LDL > Total Cholesterol + 15
+    if(n('CHOL') !== null && n('HDL') !== null && n('LDL') !== null && (n('HDL') + n('LDL')) > (n('CHOL') + 15)){
+      findings.push({
+        level: 'err', code: 'LIPID_INV',
+        title: 'تعارض حسابي في دهون الدم (HDL + LDL > Total Chol)',
+        detail: `مجموع HDL (${n('HDL')}) + LDL (${n('LDL')}) يتجاوز الكوليسترول الكلي (${n('CHOL')}) — راجع النتائج.`
+      });
+    }
+
+    // 1.7 Free PSA > Total PSA
+    if(n('FPSA') !== null && n('PSA') !== null && n('FPSA') > n('PSA') + 0.05){
+      findings.push({
+        level: 'err', code: 'PSA_INV',
+        title: 'تعارض معملي (Free PSA > Total PSA)',
+        detail: `الـ Free PSA (${n('FPSA')}) أكبر من Total PSA (${n('PSA')}) — راجع القيمتين.`
+      });
+    }
+
+    // 1.8 Friedewald LDL invalid when TG >= 400
+    if(n('TG') !== null && n('TG') >= 400 && tests.includes('LDL')){
+      findings.push({
+        level: 'warn', code: 'TG_FRIEDEWALD',
+        title: 'الدهون الثلاثية ≥ 400 mg/dL (Friedewald غير دقيق)',
+        detail: `عند TG = ${n('TG')} mg/dL تصبح معادلة Friedewald غير دقيقة؛ يُنصح بقياس Direct LDL.`
+      });
+    }
+
+    // 1.9 Pseudohyperkalemia / Hemolysis Check (High K+ with normal Creatinine)
+    if(n('K') !== null && n('K') >= 6.0 && (n('CREAT') === null || n('CREAT') <= 1.3)){
+      findings.push({
+        level: 'warn', code: 'K_HEMOLYSIS',
+        title: 'ارتفاع حرج في البوتاسيوم (اشتباه Hemolysis)',
+        detail: `البوتاسيوم (${n('K')} mmol/L) مرتفع جداً مع كرياتينين طبيعي — تأكد من عدم تحلل العينة أو تأخر فصل السيرم قبل التبليغ.`
+      });
+    }
+
+    // 1.10 HbA1c vs FBS Discordance
+    if(n('HBA1C') !== null && n('FBS') !== null){
+      if((n('HBA1C') >= 9.0 && n('FBS') < 75) || (n('HBA1C') <= 5.0 && n('FBS') >= 220)){
+        findings.push({
+          level: 'warn', code: 'GLYC_DISC',
+          title: 'تباين ملحوظ بين HbA1c وسكر الصائم (FBS)',
+          detail: `HbA1c = ${n('HBA1C')}% مقابل FBS = ${n('FBS')} mg/dL — راجع تاريخ الصيام أو احتمالية أنيميا/اعتلال هيموجلوبين.`
+        });
+      }
+    }
+
+    // ==================== 2. CLINICAL PATTERN RECOGNITION & REFLEX TESTING ====================
+    // 2.1 Anemia Classification + Mentzer Index
+    const hbLow = n('HB') !== null && n('HB') < (isFemale ? 11.8 : 13.0);
+    if(hbLow && n('MCV') !== null){
+      if(n('MCV') < 80){
+        const mentzer = (n('RBC') && n('RBC') > 0) ? (n('MCV') / n('RBC')) : null;
+        if(mentzer !== null && mentzer < 13){
+          findings.push({
+            level: 'info', code: 'ANEMIA_THAL',
+            title: `نمط أنيميا ميكروسيتيك — Mentzer Index = ${mentzer.toFixed(1)} (< 13)`,
+            detail: 'يشير لاحتمالية سمة الثلاسيميا (Thalassemia Trait)؛ يُنصح بمقارنته مع Ferritin أو عمل Hb Electrophoresis.',
+            reflexCode: !tests.includes('FERR') ? 'FERR' : null,
+            reflexLabel: '+ إضافة Ferritin'
+          });
+        } else {
+          findings.push({
+            level: 'info', code: 'ANEMIA_IDA',
+            title: `نمط أنيميا ميكروسيتيك (MCV = ${n('MCV')}) — اشتباه نقص حديد`,
+            detail: mentzer ? `Mentzer Index = ${mentzer.toFixed(1)} (≥ 13) متوافق مع أنيميا نقص الحديد (IDA).` : 'يُنصح بتقييم مخزون الحديد (Serum Ferritin / Iron / TIBC).',
+            reflexCode: !tests.includes('FERR') ? 'FERR' : null,
+            reflexLabel: '+ إضافة Ferritin'
+          });
+        }
+      } else if(n('MCV') > 100){
+        findings.push({
+          level: 'info', code: 'ANEMIA_MACRO',
+          title: `نمط أنيميا ماكروسيتيك (MCV = ${n('MCV')} fL)`,
+          detail: 'يُنصح بتقييم Vitamin B12 و Folic Acid ووظائف الغدة الدرقية.',
+          reflexCode: !tests.includes('VITB12') ? 'VITB12' : null,
+          reflexLabel: '+ إضافة Vitamin B12'
+        });
+      }
+    }
+
+    // 2.2 Pancytopenia Alert
+    if(n('HB') !== null && n('HB') < 10 && n('WBC') !== null && n('WBC') < 3.5 && n('PLT') !== null && n('PLT') < 100){
+      findings.push({
+        level: 'warn', code: 'PANCYTOPENIA',
+        title: 'تنبيه سريري: نمط Pancytopenia (انخفاض الثلاث خطوط)',
+        detail: `HB=${n('HB')}, WBC=${n('WBC')}, PLT=${n('PLT')} — يُنصح بفحص فيلم دم طرفي (Blood Film) ومراجعة الطبيب.`
+      });
+    }
+
+    // 2.3 Liver Pattern (De Ritis > 2 or Cholestatic)
+    if(n('AST') !== null && n('ALT') !== null && n('AST') > 45 && n('ALT') > 0 && (n('AST') / n('ALT')) >= 2.0){
+      findings.push({
+        level: 'info', code: 'LIVER_DERITIS',
+        title: `ارتفاع إنزيمات الكبد مع De Ritis Ratio = ${(n('AST')/n('ALT')).toFixed(2)}`,
+        detail: 'نسبة AST/ALT ≥ 2 تستدعي الربط الإكلينيكي لتقييم الكبد والـ GGT.'
+      });
+    }
+    if(n('ALP') !== null && n('ALP') > 150 && ((n('GGT') !== null && n('GGT') > 65) || (n('DBIL') !== null && n('DBIL') > 0.5))){
+      findings.push({
+        level: 'info', code: 'LIVER_CHOLESTATIC',
+        title: 'نمط ركود صفراوي (Cholestatic Pattern)',
+        detail: `ارتفاع متزامن في ALP (${n('ALP')}) مع ${n('GGT') ? 'GGT (' + n('GGT') + ')' : 'DBIL (' + n('DBIL') + ')'}.`
+      });
+    }
+
+    // 2.4 Thyroid Reflex (Abnormal TSH without Free T4)
+    if(n('TSH') !== null && (n('TSH') > 4.5 || n('TSH') < 0.35) && !tests.includes('FT4')){
+      findings.push({
+        level: 'info', code: 'REFLEX_FT4',
+        title: `TSH خارج المدى الطبيعي (${n('TSH')} µIU/mL) — اقتراح Reflex Test`,
+        detail: 'يُنصح بإضافة Free T4 لتحديد حالة الغدة الدرقية بدقة (Subclinical vs Overt).',
+        reflexCode: 'FT4',
+        reflexLabel: '+ إضافة Free T4 للزيارة'
+      });
+    }
+
+    // 2.5 Prostate Reflex (PSA > 4 without Free PSA)
+    if(n('PSA') !== null && n('PSA') > 4.0 && !tests.includes('FPSA')){
+      findings.push({
+        level: 'info', code: 'REFLEX_FPSA',
+        title: `PSA مرتفع (${n('PSA')} ng/mL) — اقتراح Reflex Test`,
+        detail: 'يُنصح بإضافة Free PSA لحساب نسبة Free/Total PSA.',
+        reflexCode: 'FPSA',
+        reflexLabel: '+ إضافة Free PSA'
+      });
+    }
+
+    // 2.6 Metabolic Syndrome Pattern
+    const highTg = n('TG') !== null && n('TG') >= 150;
+    const lowHdl = n('HDL') !== null && n('HDL') < (isFemale ? 50 : 40);
+    const highGlyc = (n('FBS') !== null && n('FBS') >= 100) || (n('HBA1C') !== null && n('HBA1C') >= 5.7);
+    if(highTg && lowHdl && highGlyc){
+      findings.push({
+        level: 'info', code: 'METABOLIC',
+        title: 'نمط متلازمة التمثيل الغذائي (Metabolic Syndrome Pattern)',
+        detail: 'اجتماع ارتفاع الدهون الثلاثية مع انخفاض HDL وارتفاع مؤشرات السكر — يُنصح بالمتابعة الطبية.'
+      });
+    }
+
+    // 2.7 Acute Bacterial Inflammatory Pattern
+    if(n('WBC') !== null && n('WBC') > 13.5 && n('NEUT') !== null && n('NEUT') >= 75){
+      findings.push({
+        level: 'info', code: 'BACT_INFLAM',
+        title: 'نمط التهاب/عدوى بكتيرية حادة (Neutrophilic Leukocytosis)',
+        detail: `WBC = ${n('WBC')} مع Neutrophils = ${n('NEUT')}%${n('CRP') !== null ? ' و CRP = ' + n('CRP') : ''}.`
+      });
+    }
+
+    // 2.8 Smart Delta Check against Patient's Previous Visit
+    const prevV = findPreviousVisitForPatient(visit);
+    if(prevV && prevV.results){
+      const deltaTargets = [
+        { code: 'HB',    label: 'Haemoglobin', pct: 25 },
+        { code: 'CREAT', label: 'Creatinine',  pct: 40 },
+        { code: 'K',     label: 'Potassium',   pct: 25 },
+        { code: 'PLT',   label: 'Platelets',   pct: 45 }
+      ];
+      deltaTargets.forEach(dt => {
+        const cur = n(dt.code);
+        const old = getNum(prevV.results, dt.code);
+        if(cur !== null && old !== null && old > 0){
+          const pctChg = Math.abs((cur - old) / old) * 100;
+          if(pctChg >= dt.pct){
+            findings.push({
+              level: 'warn', code: 'DELTA_' + dt.code,
+              title: `تنبيه دلتا (Delta Check): تغيّر حاد في ${dt.label} (${pctChg.toFixed(0)}%)`,
+              detail: `النتيجة السابقة (${String(prevV.date || prevV.createdAt || '').slice(0,10)}): ${old} ← الحالية: ${cur} — تأكد من هوية العينة.`
+            });
+          }
+        }
+      });
+    }
+
+    const summaryText = findings
+      .filter(f => f.level === 'info')
+      .map(f => '• ' + f.title + ': ' + f.detail)
+      .join('\n');
+
+    return { findings, summaryText };
+  };
+
+  window.aahlRenderBenchCdss = function(){
+    const ws = document.getElementById('benchWorkspace');
+    if(!ws || !ui || !ui.benchVisitId) return;
+    const visit = (state && Array.isArray(state.visits)) ? state.visits.find(v => v.id === ui.benchVisitId) : null;
+    if(!visit) return;
+
+    let box = document.getElementById('aahlCdssLiveBox');
+    if(!box){
+      box = document.createElement('div');
+      box.id = 'aahlCdssLiveBox';
+      ws.insertBefore(box, ws.firstChild);
+    }
+
+    const res = window.aahlEvaluateCdss(visit);
+    const errs = res.findings.filter(f => f.level === 'err');
+    const warns = res.findings.filter(f => f.level === 'warn');
+    const infos = res.findings.filter(f => f.level === 'info');
+
+    const badgesHtml = (!res.findings.length)
+      ? '<span class="cdss-pill ok">✅ التناسق المعملي والسريري سليم 100%</span>'
+      : [
+          errs.length  ? `<span class="cdss-pill err">🚨 ${errs.length} خطأ معملي</span>` : '',
+          warns.length ? `<span class="cdss-pill warn">⚠️ ${warns.length} تنبيه دلتا/جودة</span>` : '',
+          infos.length ? `<span class="cdss-pill info">🧠 ${infos.length} ربط سريري</span>` : ''
+        ].join('');
+
+    const itemsHtml = res.findings.map(f => {
+      const ico = f.level === 'err' ? '🚨' : (f.level === 'warn' ? '⚠️' : '💡');
+      const reflexBtn = (f.reflexCode && f.reflexLabel)
+        ? `<button type="button" class="cdss-reflex-btn" data-cdss-reflex="${esc(f.reflexCode)}">${esc(f.reflexLabel)}</button>`
+        : '';
+      return `<div class="cdss-item ${f.level}">
+        <div><strong>${ico} ${esc(f.title)}</strong><div style="opacity:.88;font-size:11.5px;margin-top:2px">${esc(f.detail)}</div></div>
+        ${reflexBtn}
+      </div>`;
+    }).join('');
+
+    box.className = 'cdss-card' + (errs.length ? ' has-errors' : '');
+    box.innerHTML = `
+      <div class="cdss-hdr">
+        <div class="cdss-title">🧠 المراجع السريري وكاشف الأخطاء الذكي (AAHL CDSS)</div>
+        <div class="cdss-badges">
+          ${badgesHtml}
+          ${infos.length ? '<button type="button" class="cdss-reflex-btn" id="btnCdssCopyNote" style="background:rgba(20,184,166,.22);border:1px solid rgba(94,234,212,.45);color:#ccfbf1">📋 إدراج في ملاحظات الزيارة</button>' : ''}
+        </div>
+      </div>
+      ${res.findings.length ? `<div class="cdss-list">${itemsHtml}</div>` : ''}`;
+
+    box.querySelectorAll('[data-cdss-reflex]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const code = btn.dataset.cdssReflex;
+        if(!visit.tests.includes(code)){
+          visit.tests.push(code);
+          const map = getCatalogMap();
+          if(map[code]){
+            const addP = (typeof getEffectiveTestPrice === 'function') ? Number(getEffectiveTestPrice(map[code], visit.partnerId) || 0) : Number(map[code].price || 0);
+            visit.subtotal = Number(visit.subtotal || visit.total || 0) + addP;
+            visit.total = Math.max(0, visit.subtotal - Number(visit.discount || 0));
+          }
+          saveState();
+          if(typeof renderBench === 'function') renderBench();
+          if(typeof toast === 'function') toast(`✅ تم إضافة التحليل الانعكاسي (${code}) للزيارة بنجاح`);
+        }
+      });
+    });
+
+    const cpBtn = document.getElementById('btnCdssCopyNote');
+    if(cpBtn){
+      cpBtn.addEventListener('click', () => {
+        if(!res.summaryText) return;
+        visit.notes = visit.notes ? (visit.notes + '\n' + res.summaryText) : res.summaryText;
+        saveState();
+        if(typeof toast === 'function') toast('📋 تم إدراج الملخص السريري في ملاحظات الزيارة!');
+      });
+    }
+  };
+
+  function bootCdssObserver(){
+    const ws = document.getElementById('benchWorkspace');
+    if(!ws) return;
+    // Live re-evaluate on every keystroke/change inside Bench!
+    ws.addEventListener('input', () => setTimeout(window.aahlRenderBenchCdss, 60));
+    ws.addEventListener('change', () => setTimeout(window.aahlRenderBenchCdss, 60));
+    // Re-attach whenever renderBench redraws #benchWorkspace
+    const obs = new MutationObserver(() => {
+      if(!document.getElementById('aahlCdssLiveBox') && ws.children.length > 0){
+        setTimeout(window.aahlRenderBenchCdss, 30);
+      }
+    });
+    obs.observe(ws, { childList: true });
+    setTimeout(window.aahlRenderBenchCdss, 400);
+  }
+
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootCdssObserver);
+  else bootCdssObserver();
+})();
+/* ==================== END AAHL CDSS ENGINE ==================== */
+
+
+/* ==================== LIVE HARD-DISK AUTO-BACKUP ENGINE (FILE SYSTEM ACCESS API) ==================== */
+(function(){
+  const IDB_NAME = 'AAHL_LAB_DB_v1';
+  const IDB_STORE = 'kv_store';
+  const HDD_HANDLE_KEY = 'hdd_backup_dir_handle';
+  let hddDirHandle = null;
+  let hddTimer = null;
+  let hddBackupCount = 0;
+
+  function openHddIdb(){
+    return new Promise((resolve, reject) => {
+      if(typeof indexedDB === 'undefined'){ reject(new Error('No IDB')); return; }
+      const req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = (e) => {
+        const db = e.target.result;
+        if(!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
+      };
+      req.onsuccess = (e) => resolve(e.target.result);
+      req.onerror = (e) => reject(e.target.error);
+    });
+  }
+
+  async function saveDirHandle(handle){
+    try{
+      const db = await openHddIdb();
+      const tx = db.transaction(IDB_STORE, 'readwrite');
+      tx.objectStore(IDB_STORE).put(handle, HDD_HANDLE_KEY);
+    }catch(_e){}
+  }
+
+  async function loadDirHandle(){
+    try{
+      const db = await openHddIdb();
+      return await new Promise((resolve) => {
+        const tx = db.transaction(IDB_STORE, 'readonly');
+        const req = tx.objectStore(IDB_STORE).get(HDD_HANDLE_KEY);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => resolve(null);
+      });
+    }catch(_e){ return null; }
+  }
+
+  async function clearDirHandle(){
+    hddDirHandle = null;
+    try{
+      const db = await openHddIdb();
+      const tx = db.transaction(IDB_STORE, 'readwrite');
+      tx.objectStore(IDB_STORE).delete(HDD_HANDLE_KEY);
+    }catch(_e){}
+  }
+
+  async function ensurePermission(handle, askUser){
+    if(!handle) return false;
+    const opts = { mode: 'readwrite' };
+    try{
+      if((await handle.queryPermission(opts)) === 'granted') return true;
+      if(askUser && (await handle.requestPermission(opts)) === 'granted') return true;
+    }catch(_e){}
+    return false;
+  }
+
+  async function writeFileToDir(dirHandle, filename, content){
+    const fileHandle = await dirHandle.getFileHandle(filename, { create: true });
+    const writable = await fileHandle.createWritable();
+    await writable.write(content);
+    await writable.close();
+  }
+
+  function updateHddUi(statusText){
+    const nameEl = document.getElementById('hddFolderNameLbl');
+    const unlinkBtn = document.getElementById('btnHddUnlink');
+    const stEl = document.getElementById('hddStatusMsg');
+    if(nameEl){
+      nameEl.textContent = hddDirHandle ? ('📁 ' + hddDirHandle.name) : 'غير محدد بعد';
+      nameEl.style.color = hddDirHandle ? '#0d9488' : '#64748b';
+    }
+    if(unlinkBtn) unlinkBtn.style.display = hddDirHandle ? '' : 'none';
+    if(statusText && stEl) stEl.textContent = statusText;
+  }
+
+  function downloadFallbackFile(filename, content, mime){
+    const blob = new Blob([content], { type: mime || 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1500);
+  }
+
+  function buildBackupPayloadString(){
+    const st = (typeof state !== 'undefined' ? state : window.state) || {};
+    const safeSettings = Object.assign({}, st.settings || {}, { geminiKey: '', geminiApiKey: '' });
+    return JSON.stringify({
+      exportedAt: new Date().toISOString(),
+      app: 'AAHL Lab LIS v3.9',
+      visits: st.visits || [],
+      patients: st.patients || [],
+      partners: st.partners || [],
+      catalogOverrides: st.catalogOverrides || {},
+      customFormulas: st.customFormulas || {},
+      qcControls: st.qcControls || [],
+      qcLogs: st.qcLogs || [],
+      expenses: st.expenses || [],
+      reagents: st.reagents || [],
+      settings: safeSettings
+    }, null, 2);
+  }
+
+  window.aahlRunHddBackup = async function(silent, askPermission){
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const payload = buildBackupPayloadString();
+    const kb = (payload.length / 1024).toFixed(1);
+
+    if(!hddDirHandle){
+      if(!silent){
+        // Graceful fallback download if browser doesn't support File System Access API or no folder picked yet
+        downloadFallbackFile(`AAHL_Lab_Backup_${todayStr}.json`, payload, 'application/json');
+        const lastEl = document.getElementById('hddLastBackupLbl');
+        if(lastEl) lastEl.textContent = `${new Date().toLocaleTimeString('ar-EG')} (${kb} KB - تنزيل)`;
+        if(typeof toast === 'function') toast(`💾 تم تنزيل النسخة الاحتياطية (${kb} KB)`);
+      }
+      return false;
+    }
+
+    const ok = await ensurePermission(hddDirHandle, !!askPermission);
+    if(!ok){
+      if(!silent){
+        updateHddUi('⚠️ يرجى الضغط على «📂 اختيار مجلد على الهارد» أو «💾 حفظ نسخة الآن» لتجديد إذن الكتابة في المجلد.');
+        if(typeof toast === 'function') toast('يرجى السماح بالكتابة في مجلد النسخ الاحتياطي');
+      }
+      return false;
+    }
+
+    try{
+      await writeFileToDir(hddDirHandle, 'AAHL_Lab_Latest_Backup.json', payload);
+      await writeFileToDir(hddDirHandle, `AAHL_Lab_Backup_${todayStr}.json`, payload);
+      hddBackupCount++;
+      const timeStr = new Date().toLocaleTimeString('ar-EG');
+      const lastEl = document.getElementById('hddLastBackupLbl');
+      if(lastEl) lastEl.textContent = `✅ ${timeStr} (${kb} KB)`;
+      updateHddUi(`✅ تم الحفظ التلقائي بنجاح في مجلد «${hddDirHandle.name}» (أحدث نسخة + أرشيف ${todayStr} · ${kb} KB).`);
+      if(!silent && typeof toast === 'function'){
+        toast(`💽 تم حفظ النسخة الاحتياطية مباشرة على الهارد في «${hddDirHandle.name}» (${kb} KB)`);
+      }
+      return true;
+    }catch(err){
+      if(!silent){
+        updateHddUi('⚠️ تعذر الكتابة في المجلد: ' + (err.message || err));
+        if(typeof toast === 'function') toast('تعذر الحفظ على الهارد: ' + (err.message || err));
+      }
+      return false;
+    }
+  };
+
+  async function exportDailyCsvToHdd(){
+    const st = (typeof state !== 'undefined' ? state : window.state) || {};
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const visits = (st.visits || []).filter(v => String(v.date || v.createdAt || '').slice(0, 10) === todayStr);
+    const rows = [['Visit ID', 'Date', 'Patient Name', 'Partner', 'Tests Count', 'Total (EGP)', 'Paid (EGP)', 'Status']];
+    visits.forEach(v => {
+      const p = (typeof getPatient === 'function') ? (getPatient(v.patientId) || {}) : {};
+      rows.push([
+        v.id || '', todayStr, p.name || '', v.partnerName || 'Walk-in',
+        (v.tests || []).length, Number(v.total || 0), Number(v.paid || 0), v.status || ''
+      ]);
+    });
+    const csv = '\uFEFF' + rows.map(r => r.map(x => `"${String(x).replace(/"/g, '""')}"`).join(',')).join('\n');
+    const fname = `AAHL_Daily_Visits_${todayStr}.csv`;
+
+    if(hddDirHandle && await ensurePermission(hddDirHandle, true)){
+      await writeFileToDir(hddDirHandle, fname, csv);
+      if(typeof toast === 'function') toast(`📊 تم حفظ ${fname} مباشرة داخل «${hddDirHandle.name}»!`);
+    } else {
+      downloadFallbackFile(fname, csv, 'text/csv;charset=utf-8');
+      if(typeof toast === 'function') toast(`📊 تم تنزيل ${fname} (${visits.length} زيارة اليوم)`);
+    }
+  }
+
+  function scheduleHddTimer(){
+    if(hddTimer) clearInterval(hddTimer);
+    const mins = Number(document.getElementById('hddAutoIntervalSel')?.value ?? (state.settings && state.settings.hddBackupMins) ?? 15);
+    if(mins > 0){
+      hddTimer = setInterval(() => {
+        if(hddDirHandle) window.aahlRunHddBackup(true, false);
+      }, mins * 60 * 1000);
+    }
+  }
+
+  async function pickHddFolder(){
+    if(typeof window.showDirectoryPicker !== 'function'){
+      alert('متصفح هذا الجهاز لا يدعم الربط المباشر بالمجلدات (الميزة مدعومة في Chrome / Edge على الكمبيوتر). سيتم تنزيل النسخة الاحتياطية مباشرة الآن.');
+      window.aahlRunHddBackup(false, false);
+      return;
+    }
+    try{
+      const handle = await window.showDirectoryPicker({ id: 'aahl-lab-backups', mode: 'readwrite' });
+      hddDirHandle = handle;
+      await saveDirHandle(handle);
+      updateHddUi(`✅ تم ربط مجلد «${handle.name}» بنجاح — جاري حفظ أول نسخة احتياطية...`);
+      await window.aahlRunHddBackup(false, true);
+      scheduleHddTimer();
+    }catch(err){
+      if(err && err.name !== 'AbortError'){
+        updateHddUi('⚠️ لم يتم اختيار مجلد: ' + (err.message || err));
+      }
+    }
+  }
+
+  async function bootHddBackupEngine(){
+    document.getElementById('btnHddPickDir')?.addEventListener('click', pickHddFolder);
+    document.getElementById('btnHddBackupNow')?.addEventListener('click', () => window.aahlRunHddBackup(false, true));
+    document.getElementById('btnHddExportCsv')?.addEventListener('click', exportDailyCsvToHdd);
+    document.getElementById('btnHddUnlink')?.addEventListener('click', async () => {
+      await clearDirHandle();
+      updateHddUi('تم فك ربط مجلد الهارد.');
+      if(typeof toast === 'function') toast('تم فك ربط مجلد النسخ الاحتياطي');
+    });
+    const sel = document.getElementById('hddAutoIntervalSel');
+    if(sel){
+      if(state.settings && state.settings.hddBackupMins !== undefined) sel.value = String(state.settings.hddBackupMins);
+      sel.addEventListener('change', () => {
+        if(state.settings) state.settings.hddBackupMins = Number(sel.value);
+        if(typeof saveState === 'function') saveState();
+        scheduleHddTimer();
+      });
+    }
+
+    const savedHandle = await loadDirHandle();
+    if(savedHandle){
+      hddDirHandle = savedHandle;
+      const hasPerm = await ensurePermission(savedHandle, false);
+      updateHddUi(hasPerm
+        ? `✅ مجلد «${savedHandle.name}» جاهز للحفظ التلقائي المباشر.`
+        : `📁 المجلد «${savedHandle.name}» محفوظ — اضغط «💾 حفظ نسخة الآن» لتفعيل إذن الكتابة لهذه الجلسة.`);
+      scheduleHddTimer();
+    }
+  }
+
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(bootHddBackupEngine, 500));
+  else setTimeout(bootHddBackupEngine, 500);
+})();
+/* ==================== END LIVE HARD-DISK AUTO-BACKUP ENGINE ==================== */
+
+
+
+
 
 
 
@@ -14639,6 +15308,7 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
 
       if(typeof BUNDLES !== 'undefined' && Array.isArray(BUNDLES)){
         BUNDLES.forEach(b => {
+          if(partner && Array.isArray(partner.disabledBundles) && partner.disabledBundles.includes(b.id)) return;
           const text = `${b.name} ${b.id}`.toLowerCase();
           if(q && !text.includes(q)) return;
           const cur = (p.bundlePrices[b.id] !== undefined) ? p.bundlePrices[b.id] : (b.price || 0);

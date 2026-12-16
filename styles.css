@@ -3138,3 +3138,82 @@ body.sb-cmd-collapsed .main {
   }
 }
 
+/* ==================== CDSS & ANALYTICAL ERROR GUARD ENGINE ==================== */
+.cdss-card {
+  background: linear-gradient(135deg, #0b1120 0%, #0f172a 100%);
+  color: #f8fafc;
+  border: 1.5px solid rgba(20, 184, 166, 0.35);
+  border-radius: 14px;
+  padding: 13px 15px;
+  margin-bottom: 14px;
+  box-shadow: 0 6px 20px rgba(2, 6, 23, 0.18);
+}
+.cdss-card.has-errors {
+  border-color: rgba(239, 68, 68, 0.7);
+  box-shadow: 0 6px 22px rgba(239, 68, 68, 0.16);
+}
+.cdss-hdr {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cdss-title {
+  font-size: 13.5px;
+  font-weight: 900;
+  color: #5eead4;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.cdss-badges {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.cdss-pill {
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+}
+.cdss-pill.ok { background: rgba(16,185,129,.18); color: #6ee7b7; border: 1px solid rgba(16,185,129,.4); }
+.cdss-pill.err { background: rgba(239,68,68,.22); color: #fca5a5; border: 1px solid rgba(239,68,68,.55); }
+.cdss-pill.warn { background: rgba(245,158,11,.2); color: #fde68a; border: 1px solid rgba(245,158,11,.45); }
+.cdss-pill.info { background: rgba(56,189,248,.18); color: #7dd3fc; border: 1px solid rgba(56,189,248,.4); }
+.cdss-list {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.cdss-item {
+  border-radius: 10px;
+  padding: 8px 11px;
+  font-size: 12px;
+  line-height: 1.45;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cdss-item.err { background: rgba(239,68,68,.14); border: 1px solid rgba(239,68,68,.4); color: #fee2e2; }
+.cdss-item.warn { background: rgba(245,158,11,.13); border: 1px solid rgba(245,158,11,.38); color: #fef3c7; }
+.cdss-item.info { background: rgba(14,165,233,.13); border: 1px solid rgba(56,189,248,.35); color: #e0f2fe; }
+.cdss-reflex-btn {
+  background: linear-gradient(135deg, #0d9488, #0284c7);
+  color: #fff;
+  border: none;
+  border-radius: 7px;
+  padding: 4px 10px;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.cdss-reflex-btn:hover { filter: brightness(1.1); }
+
