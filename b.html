@@ -756,11 +756,26 @@
       const m = String(obj.dateKey).match(/^(\d{4})-(\d{2})-(\d{2})$/);
       if(m) return `${m[3]}-${m[2]}-${m[1]}`;
     }
+    if(obj && obj.date){
+      const s = String(obj.date).trim();
+      let m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+      if(m) return `${m[1].padStart(2,'0')}-${m[2].padStart(2,'0')}-${m[3]}`;
+      m = s.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})$/);
+      if(m) return `${m[3].padStart(2,'0')}-${m[2].padStart(2,'0')}-${m[1]}`;
+      const parsed = new Date(s);
+      if(!isNaN(parsed.getTime())){
+        return `${String(parsed.getDate()).padStart(2,'0')}-${String(parsed.getMonth()+1).padStart(2,'0')}-${parsed.getFullYear()}`;
+      }
+    }
     if(obj && obj.ref){
       const m = String(obj.ref).match(/(\d{4})-(\d{2})(\d{2})$/);
       if(m) return `${m[3]}-${m[2]}-${m[1]}`;
     }
-    if(obj && obj.dateAr) return String(obj.dateAr).replace(/[\\/:*?"<>|]/g, '-').trim();
+    if(obj && obj.dateAr){
+      const arMonths = {'يناير':'01','فبراير':'02','مارس':'03','أبريل':'04','ابريل':'04','مايو':'05','يونيو':'06','يوليو':'07','أغسطس':'08','اغسطس':'08','سبتمبر':'09','أكتوبر':'10','اكتوبر':'10','نوفمبر':'11','ديسمبر':'12'};
+      const m = String(obj.dateAr).match(/(\d{1,2})\s+([\u0600-\u06FF]+)\s+(\d{4})/);
+      if(m && arMonths[m[2]]) return `${m[1].padStart(2,'0')}-${arMonths[m[2]]}-${m[3]}`;
+    }
     const d = new Date();
     return `${String(d.getDate()).padStart(2,'0')}-${String(d.getMonth()+1).padStart(2,'0')}-${d.getFullYear()}`;
   }
@@ -884,7 +899,7 @@
     a.download = fileName;
     document.body.appendChild(a);
     a.click();
-    setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 1500);
+    setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 60000);
   }
 
   async function sendClaimToWhatsApp(cl, btnEl){
@@ -948,10 +963,10 @@
   function buildResultsPdfFileName(b, singleCase){
     const dt = formatFileDate(b);
     if(singleCase && singleCase.code){
-      const safeCode = String(singleCase.code).replace(/[\\/:*?"<>|]/g, '-').trim();
-      return 'نتائج تحاليل - ' + safeCode + ' - ' + dt + '.pdf';
+      const safeCode = String(singleCase.code).replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'Case';
+      return 'Results_' + safeCode + '_' + dt + '.pdf';
     }
-    return 'نتائج تحاليل - ' + dt + '.pdf';
+    return 'Results_' + dt + '.pdf';
   }
 
   function buildBatchResultsPagesHTML(b, singleIdx){
@@ -1050,13 +1065,14 @@
       showPortalToast('⏳ جاري توليد ملف نتائج التحاليل PDF...');
       const res = await generateResultsPdfFile(b, singleIdx);
       const waText = [
-        '🧪 ' + res.fileName.replace(/\.pdf$/i, ''),
+        '🧪 نتائج تحاليل بلوكتشين — ' + formatFileDate(b),
         'تاريخ الدفعة: ' + (b.dateAr || formatFileDate(b)),
         res.singleCase ? ('كود الحالة: ' + res.singleCase.code) : ('عدد التقارير: ' + res.pageCount + ' تقرير'),
-        'Blockchain Medical Laboratory'
+        'اسم الملف: ' + res.fileName
       ].join('\n');
 
-      const canShareFile = !!(navigator.share && navigator.canShare && navigator.canShare({ files: [res.file] }));
+      const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+      const canShareFile = isMobile && !!(navigator.share && navigator.canShare && navigator.canShare({ files: [res.file] }));
       if(canShareFile){
         try{
           await navigator.share({
