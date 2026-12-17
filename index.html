@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>AAHL Lab — Clinical Laboratory Information System (LIS v2.2)</title>
+<title>AAHL Lab — Clinical Laboratory Information System (LIS v4.8)</title>
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
@@ -13,6 +13,7 @@
   <meta name="theme-color" content="#0f172a">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="icon" type="image/png" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
 </head>
 <body class="aahl-locked">
@@ -230,16 +231,11 @@
   <aside class="sidebar" id="sidebar">
     <div class="sb-brand">
       <div class="sb-brand-left">
-        <div class="brand-logo" aria-hidden="true">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M9 3h6"/><path d="M10 3v5.4a2 2 0 0 1-.5 1.3L4.4 16a2 2 0 0 0 1.5 3.3h12.2a2 2 0 0 0 1.5-3.3l-5.1-6.3a2 2 0 0 1-.5-1.3V3"/>
-            <path d="M7.5 14.5h9"/>
-          </svg>
-        </div>
+        <div class="brand-logo" aria-hidden="true"><img src="icon-192.png" alt="AAHL LAB" class="brand-logo-img"></div>
         <div class="sb-brand-info sb-text">
           <div class="sb-brand-row">
             <h1 id="hdrLabName">AAHL Lab</h1>
-            <span class="badge-lis">LIS v4.5</span>
+            <span class="badge-lis">LIS v4.8</span>
           </div>
           <div class="sb-brand-sub">Command Pro · Live Sync</div>
         </div>
@@ -2497,7 +2493,7 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
     {id:'CBC', name:'CBC 5-Part Diff', sub:'16 parameters + Abs.', price:150, codes:['HB','RBC','HCT','MCV','MCH','MCHC','RDW','PLT','MPV','WBC','NEUT','LYMPH','MONO','EOS','BASO','NRBC']},
     {id:'LFT', name:'Liver Function (LFT)', sub:'ALT, AST, ALP, Bil, Alb, Glob, Ratios', price:360, codes:['ALT','AST','DERITIS','ALP','TBIL','DBIL','IBIL','TP','ALB','GLOB','AGR']},
     {id:'KFT', name:'Kidney Function (KFT)', sub:'Urea, Creat, Uric', price:190, codes:['UREA','CREAT','URIC']},
-    {id:'LIPID', name:'Lipid Profile', sub:'Chol, TG, HDL, LDL, VLDL, Non-HDL', price:240, codes:['CHOL','TG','HDL','LDL','VLDL','NONHDL','CHOLHDL']},
+    {id:'LIPID', name:'Lipid Profile', sub:'Chol, TG, HDL, LDL, VLDL, Non-HDL & Ratios', price:240, codes:['CHOL','TG','HDL','LDL','VLDL','NONHDL','CHOLHDL','LDLHDL','TGHDL']},
     {id:'DIAB', name:'Diabetes Panel', sub:'FBS, PPBS, HbA1c', price:310, codes:['FBS','PPBS','HBA1C']},
     {id:'THY', name:'Thyroid Profile', sub:'TSH, Free T3, Free T4', price:520, codes:['TSH','FT3','FT4']},
     {id:'FERT', name:'Fertility Hormones', sub:'FSH, LH, Estradiol E2', price:600, codes:['FSH','LH','E2']},
@@ -2863,7 +2859,7 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
       tests:['HB','RBC','HCT','MCV','MCH','MCHC','RDW','PLT','MPV','WBC','NEUT','LYMPH','MONO','EOS','BASO','NRBC','FSH','LH','E2'],
       results:{
         HB:'12.70', RBC:'4.27', HCT:'36.50', MCV:'85.48', MCH:'29.74', MCHC:'34.79', RDW:'13.1',
-        PLT:'164', MPV:'12.5', WBC:'2.80', NEUT:'55.0', LYMPH:'39.0', MONO:'5.0', EOS:'1.0', BASO:'0.0', NRBC:'0.0',
+        PLT:'164', MPV:'12.5', WBC: 'tlc wbc total leucocytic كرات دم بيضاء ' +'2.80', NEUT:'55.0', LYMPH:'39.0', MONO:'5.0', EOS:'1.0', BASO:'0.0', NRBC:'0.0',
         FSH:'13.60', LH:'15.40', E2:'88.0'
       },
       deptNotes:{
@@ -4031,31 +4027,47 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
 
     const q = (document.getElementById('catPickSearch').value||'').trim().toLowerCase();
     const dept = document.getElementById('catPickDept').value;
-    const cbcBundle = BUNDLES.find(b=>b.id==='CBC');
-    const cbcCodesSet = new Set(cbcBundle ? cbcBundle.codes.concat(['MENTZ']) : []);
-    const showUnifiedCbc = cbcBundle && (dept==='ALL' || dept==='Hematology') && (!q || 'cbc complete blood count hematology صورة دم'.includes(q) || q.includes('cbc'));
-    const cbcPicked = cbcBundle ? cbcBundle.codes.every(c=>ui.selectedCodes.has(c)) : false;
-    const cbcPrice = cbcBundle ? getEffectiveBundlePrice(cbcBundle) : 150;
-    const cbcUnifiedRow = showUnifiedCbc ? `
-      <div class="cat-pick-row ${cbcPicked?'picked':''}" data-bundle="CBC" style="background:${cbcPicked?'var(--teal-soft)':'#f8fafc'};border-left:3px solid var(--teal)">
+    // Consolidate CBC: ONLY CBC (full panel), HB, PLT, and WBC/TLC are selectable in Reception.
+    const CBC_HIDDEN_SUBS = new Set(['RBC','HCT','MCV','MCH','MCHC','RDW','MPV','NEUT','LYMPH','MONO','EOS','BASO','NRBC','MENTZ']);
+    const activeBundles = BUNDLES.filter(b => !isBundleDisabledForPartner(b.id));
+    const matchingBundles = activeBundles.filter(b => {
+      if(!q){
+        // Always show unified CBC panel at top of All / Hematology
+        return b.id === 'CBC' && (dept === 'ALL' || dept === 'Hematology');
+      }
+      const alias = (typeof SMART_TEST_ALIASES !== 'undefined' && SMART_TEST_ALIASES[b.id] ? SMART_TEST_ALIASES[b.id] : '').toLowerCase();
+      const hay = `${b.id} ${b.name} ${b.sub || ''} ${alias}`.toLowerCase();
+      return hay.includes(q);
+    });
+    const bundlesRowsHtml = matchingBundles.map(b => {
+      const picked = b.codes.every(c => ui.selectedCodes.has(c));
+      const bPrice = getEffectiveBundlePrice(b);
+      const isCbc = b.id === 'CBC';
+      return `
+      <div class="cat-pick-row ${picked?'picked':''}" data-bundle="${b.id}" style="background:${picked?'var(--teal-soft)':'rgba(14,159,142,.06)'};border-left:3px solid var(--teal)">
         <div class="cat-pick-left">
-          <input type="checkbox" ${cbcPicked?'checked':''} tabindex="-1">
+          <input type="checkbox" ${picked?'checked':''} tabindex="-1">
           <div>
-            <div style="font-weight:800;font-size:13.5px;color:var(--navy)">🩸 Complete Blood Count (CBC — All 16 Parameters)</div>
-            <div style="font-size:11.5px;color:var(--muted)">Hematology &bull; Unified Panel (HB, RBC, HCT, MCV, MCH, MCHC, RDW, PLT, WBC, 5-Part Diff)</div>
+            <div style="font-weight:800;font-size:13.5px;color:var(--navy)">${isCbc ? '🩸 Complete Blood Count (CBC — 16 Parameters)' : '⚡ ' + esc(b.name)} <span style="font-size:10.5px;background:rgba(14,159,142,.15);color:var(--teal-dark);padding:1px 6px;border-radius:999px;font-weight:800">Profile · ${b.codes.length} تحاليل</span></div>
+            <div style="font-size:11.5px;color:var(--muted)">${esc(b.sub || '')}</div>
           </div>
         </div>
-        <strong style="color:var(--teal-dark)">${cbcPrice} EGP</strong>
-      </div>` : '';
+        <strong style="color:var(--teal-dark)">${bPrice} EGP</strong>
+      </div>`;
+    }).join('');
 
     const rows = state.catalog.filter(t=>{
       if(dept!=='ALL' && t.dept!==dept) return false;
-      // Hide scattered CBC sub-parameters unless user explicitly searches for a specific sub-parameter
-      if(!q && cbcCodesSet.has(t.code)) return false;
-      if(q && !(`${t.name} ${t.code} ${t.dept}`.toLowerCase().includes(q))) return false;
+      // Never show scattered CBC sub-parameters in Reception (only CBC panel, HB, PLT, WBC/TLC)
+      if(CBC_HIDDEN_SUBS.has(t.code)) return false;
+      if(q){
+        const tlcAlias = (t.code === 'WBC') ? ' tlc total leucocytic count' : '';
+        const alias = (typeof SMART_TEST_ALIASES !== 'undefined' && SMART_TEST_ALIASES[t.code] ? ' ' + SMART_TEST_ALIASES[t.code] : '');
+        if(!(`${t.name} ${t.code} ${t.dept}${tlcAlias}${alias}`.toLowerCase().includes(q))) return false;
+      }
       return true;
     });
-    document.getElementById('catPickList').innerHTML = cbcUnifiedRow + rows.map(t=>{
+    document.getElementById('catPickList').innerHTML = bundlesRowsHtml + rows.map(t=>{
       const picked = ui.selectedCodes.has(t.code);
       return `
         <div class="cat-pick-row ${picked?'picked':''}" data-pick-code="${t.code}">
@@ -4717,7 +4729,7 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
   function renderBrandPreviews(){
     const lp = document.getElementById('setLogoPreview');
     const sp = document.getElementById('setStampPreview');
-    if(lp) lp.innerHTML = state.settings.logoDataUrl ? `<img src="${state.settings.logoDataUrl}" alt="Lab Logo">` : 'No logo uploaded';
+    if(lp) lp.innerHTML = (state.settings.logoDataUrl || window.AAHL_OFFICIAL_LOGO_URL) ? `<img src="${state.settings.logoDataUrl || window.AAHL_OFFICIAL_LOGO_URL}" alt="AAHL LAB Logo" style="border-radius:50%">` : 'No logo uploaded';
     if(sp) sp.innerHTML = state.settings.stampDataUrl ? `<img src="${state.settings.stampDataUrl}" alt="Stamp">` : 'No stamp / signature uploaded';
   }
 
@@ -5395,7 +5407,7 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
         <div class="a4-page">
           <div class="a4-banner">
             <div class="a4-brand-row">
-              ${state.settings.logoDataUrl ? `<img src="${state.settings.logoDataUrl}" class="a4-logo-img" alt="Lab Logo">` : ''}
+              ${(state.settings.logoDataUrl || window.AAHL_OFFICIAL_LOGO_URL) ? `<img src="${state.settings.logoDataUrl || window.AAHL_OFFICIAL_LOGO_URL}" class="a4-logo-img" alt="AAHL LAB Logo">` : ''}
               <div class="a4-b-left">
                 <h2>${esc((state.settings.labName||'AAHL LAB').toUpperCase())} &mdash; CLINICAL DIAGNOSTIC LABORATORY</h2>
                 <div class="a4-b-dept">${esc(meta.deptTitle)}</div>
@@ -7792,8 +7804,8 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
     const dept = document.getElementById('catPickDept')?.value || 'ALL';
     const scored = [];
 
-    // 1. Score Bundles (including CBC)
-    (BUNDLES || []).forEach(b => {
+    // 1. Score Bundles / Profiles (including CBC, Lipid Profile, LFT, KFT, etc.)
+    (BUNDLES || []).filter(b => !isBundleDisabledForPartner(b.id)).forEach(b => {
       const alias = (SMART_TEST_ALIASES[b.id] || '').toLowerCase();
       const idL = b.id.toLowerCase();
       const nameL = (b.name || '').toLowerCase();
@@ -7817,12 +7829,14 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
       }
     });
 
-    // 2. Score Individual Catalog Tests
+    // 2. Score Individual Catalog Tests (Hide scattered CBC sub-parameters; keep only CBC panel, HB, PLT, WBC/TLC)
+    const CBC_HIDDEN_SUBS = new Set(['RBC','HCT','MCV','MCH','MCHC','RDW','MPV','NEUT','LYMPH','MONO','EOS','BASO','NRBC','MENTZ']);
     const cbcB = BUNDLES.find(b => b.id === 'CBC');
     const cbcSet = new Set(cbcB ? cbcB.codes : []);
     (state.catalog || []).forEach(t => {
       if(dept !== 'ALL' && t.dept !== dept) return;
-      const alias = (SMART_TEST_ALIASES[t.code] || '').toLowerCase();
+      if(CBC_HIDDEN_SUBS.has(t.code)) return;
+      const alias = ((SMART_TEST_ALIASES[t.code] || '') + (t.code === 'WBC' ? ' tlc total leucocytic count' : '')).toLowerCase();
       const codeL = (t.code || '').toLowerCase();
       const nameL = (t.name || '').toLowerCase();
       const deptL = (t.dept || '').toLowerCase();

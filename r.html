@@ -323,12 +323,13 @@
 
 </style>
   <script src="catalog.js"></script>
+  <link rel="icon" type="image/png" href="icon-192.png">
 </head>
 <body>
 
 <div id="loginScreen">
   <div class="login-card">
-    <div class="login-logo" style="font-size:18px;letter-spacing:-0.5px">AAHL</div>
+    <div class="login-logo" style="background:#fff;padding:3px;border-radius:50%;overflow:hidden;box-shadow:0 8px 22px rgba(15,118,110,.28);"><img src="icon-192.png" alt="AAHL LAB" style="width:100%;height:100%;object-fit:contain;border-radius:50%;display:block;"></div>
     <h1>بوابة نتائج معمل الرحمة</h1>
     <p>AAHL LAB — Elrahma Partner Portal</p>
     <input type="password" id="pinInput" placeholder="أدخل كود الدخول (PIN)" autocomplete="off">
@@ -346,7 +347,7 @@
   <div class="hero">
     <div class="hero-top">
       <div class="brand-box">
-        <div class="brand-ic" style="font-size:12px;letter-spacing:-0.5px">AAHL</div>
+        <div class="brand-ic" style="background:#fff;padding:2px;border-radius:50%;overflow:hidden;"><img src="icon-192.png" alt="AAHL LAB" style="width:100%;height:100%;object-fit:contain;border-radius:50%;display:block;"></div>
         <div>
           <h2>بوابة معمل الرحمة — AAHL LAB</h2>
           <small><span class="pulse-dot"></span><span id="lastSyncLbl">جاري الاتصال بالسحابة...</span></small>
@@ -825,7 +826,7 @@
   let editingOrderId = '';
 
   const FALLBACK_RH_PRICES = {"HB": 0, "RBC": 0, "HCT": 0, "MCV": 0, "MCH": 0, "MCHC": 0, "RDW": 0, "PLT": 0, "MPV": 0, "WBC": 0, "NEUT": 0, "LYMPH": 0, "MONO": 0, "EOS": 0, "BASO": 0, "NRBC": 0, "ESR1": 30, "ABO": 35, "ALT": 20, "AST": 20, "ALP": 20, "TBIL": 20, "DBIL": 20, "IBIL": 0, "TP": 25, "ALB": 20, "AGR": 0, "UREA": 20, "CREAT": 20, "URIC": 20, "FBS": 20, "PPBS": 20, "HBA1C": 40, "CHOL": 20, "TG": 20, "HDL": 35, "LDL": 35, "VLDL": 20, "ASOT": 50, "CRP": 55, "TSH": 40, "FT3": 40, "FT4": 40, "FSH": 50, "LH": 50, "E2": 80, "VITD": 240, "HBSAG": 70, "HCV": 70, "URINE": 20, "STOOL": 25, "PT": 35, "PTCON": 0, "INR": 0, "PTT": 35, "FE": 30, "TIBC": 80, "TSAT": 0, "FERR": 65, "NA": 25, "K": 25, "CA": 20, "CAION": 35, "MG": 30, "TROP": 240, "CKMB": 70, "SEMEN": 60, "GGT": 20, "LDH": 20, "AMY": 45, "LIP": 45, "GLOB": 0, "DERITIS": 0, "BUN": 0, "BUNCR": 0, "EGFR": 70, "MALB": 70, "UCREAT": 20, "ACR": 80, "CACORR": 0, "PHOS": 20, "NONHDL": 0, "CHOLHDL": 0, "INS": 110, "HOMAIR": 130, "DDIM": 130, "ESR2": 30, "RETIC": 50, "PRL": 50, "TEST": 75, "PROG": 50, "BHCG": 120, "AMH": 330, "CORT": 110, "PSA": 100, "FPSA": 100, "FPSAR": 0, "RF": 50, "B12": 200, "ANA": 170, "HPYL": 100, "HIV": 120, "MENTZ": 0, "FIBR": 110, "CL": 35, "HCO3": 100, "AGAP": 270, "OSMOL": 90, "LDLHDL": 0, "TGHDL": 0, "AFP": 100, "CEA": 90, "CA125": 115, "CA153": 115, "CA199": 115, "ATPO": 260, "ATG": 280, "PTH": 135, "DHEAS": 220, "SHBG": 590, "FAI": 270, "FOL": 350, "ZN": 110, "PCT": 600, "ACCP": 240, "CKTOT": 40, "CU": 90, "FTEST": 90, "GH": 120, "OHP17": 250, "CPEP": 120, "C3": 80, "C4": 80, "TOXO_G": 80, "TOXO_M": 80, "RUB_G": 95, "RUB_M": 95, "CMV_G": 90, "CMV_M": 90, "BRUC_G": 220, "BRUC_M": 220, "WIDAL": 60, "G6PD": 120, "MALARIA": 70, "LUPUS": 150, "PROTC": 350, "PROTS": 350, "ATIII": 250, "OCCULT": 50, "UCULT": 100, "BCULT": 220, "SCULT": 120, "PCULT": 130, "MCULT": 105, "SPCULT": 130, "TCULT": 120, "HVSCULT": 120, "SEMCULT": 120, "CSFCULT": 130, "EARCULT": 120, "FUNGCULT": 160, "ZNSTAIN": 40, "GRAMST": 70, "KOHMNT": 80, "INDINK": 60, "UPROT": 55, "UPCR": 70, "PCR_HCV": 250, "PCR_HBV": 250, "PCR_HIV": 650, "PCR_CMV": 800, "PCR_EBV": 600, "PCR_TB": 1800, "PCR_HPV": 2000, "PCR_COVID": 250, "PCR_HPYL": 200, "PCR_CHLAM": 280, "PCR_MTB": 1800, "PCR_JAK2": 650, "PCR_BCR": 4255, "VDRL": 90, "RPR": 70, "TPHA": 175, "HBEAG": 90, "HBEAB": 90, "HBC_M": 90, "HBC_T": 90, "HBSAB": 90, "HAV_M": 85, "HAV_G": 85, "HEV_M": 630, "HSV1_G": 100, "HSV1_M": 100, "HSV2_G": 100, "HSV2_M": 100, "EBV_M": 165, "EBV_G": 165, "WNV_M": 800, "HPYL_AB": 100, "TYPH_M": 390, "TYPH_G": 390, "CHLAM_G": 450, "CHLAM_M": 450, "BILH_AB": 120, "AMOEBA_AB": 250, "FASCIOLA": 275, "HYDATID": 150, "MONOSPOT": 80, "IGE_TOT": 130, "IGG_TOT": 100, "IGM_TOT": 120, "IGA_TOT": 90, "ADS_DNA": 170, "ACLA_G": 190, "ACLA_M": 190, "B2GP_G": 350, "B2GP_M": 350, "CANCA": 300, "PANCA": 300, "AMA": 260, "ASMA": 280, "LKM1": 350, "TTG_A": 300, "TTG_G": 390, "ENA": 2100, "ROSE_W": 60, "TT3": 40, "TT4": 40, "CORT_PM": 110, "ACTH": 150, "IGF1": 550, "CALCIT": 600, "ALDO": 350, "RENIN": 800, "PREG_U": 25, "PREG_S": 45, "INS_PP": 110, "CA724": 575, "HE4": 400, "TG_TM": 220, "BNP": 600, "TROP_T": 250, "BT": 20, "CT": 17, "COOMBS_D": 40, "COOMBS_I": 50, "HB_ELEC": 250, "SICKLE": 90, "OSM_FR": 90, "BLOOD_F": 70, "LE_CELL": 120, "FDP": 200, "FAC8": 500, "FAC9": 500, "HOMOCYS": 350, "RBS": 20, "OGTT_1H": 20, "OGTT_2H": 20, "FRUCT": 90, "AMMONIA": 150, "LACTATE": 110, "URINE_P24": 17, "URINE_CR24": 20, "CR_CLEAR": 40, "URINE_CA24": 20, "URINE_UA24": 30, "URINE_OX24": 630, "URINE_VMA": 380, "PROT_ELEC": 350, "CERULO": 100, "TRANSF": 130, "ADA": 250, "DIGOX": 250, "VALPRO": 150, "CARBAM": 95, "PHENYT": 200, "LITHIUM": 70, "DRUG_SCR": 350, "CANNABIS": 70, "TRAMADOL": 60, "CALPROT": 650, "ROTAVIR": 170, "ADENOV": 80, "RED_SUB": 110, "STONE": 50, "CSF_EX": 120, "ASCITIC": 120, "PLEURAL": 140, "SYNOV": 140, "CRP_HS": 55, "HSV_G": 100, "HSV_M": 100, "PCR_HSV": 1000, "TYPHIDOT": 390};
-  const FALLBACK_RH_BUNDLES = [{"id": "CBC", "name": "CBC 5-Part Diff", "codes": ["HB", "RBC", "HCT", "MCV", "MCH", "MCHC", "RDW", "PLT", "MPV", "WBC", "NEUT", "LYMPH", "MONO", "EOS", "BASO", "NRBC"], "price": 35}, {"id": "LFT", "name": "Liver Function (LFT)", "codes": ["ALT", "AST", "DERITIS", "ALP", "TBIL", "DBIL", "IBIL", "TP", "ALB", "GLOB", "AGR"], "price": 140}, {"id": "KFT", "name": "Kidney Function (KFT)", "codes": ["UREA", "CREAT", "URIC"], "price": 60}, {"id": "LIPID", "name": "Lipid Profile", "codes": ["CHOL", "TG", "HDL", "LDL", "VLDL", "NONHDL", "CHOLHDL"], "price": 120}, {"id": "DIAB", "name": "Diabetes Panel", "codes": ["FBS", "PPBS", "HBA1C"], "price": 80}, {"id": "FERT", "name": "Fertility Hormones", "codes": ["FSH", "LH", "E2"], "price": 180}, {"id": "URINE", "name": "Urine Analysis", "codes": ["URINE"], "price": 20}, {"id": "STOOL", "name": "Stool Analysis", "codes": ["STOOL"], "price": 25}, {"id": "COAG", "name": "Coagulation (PT/INR)", "codes": ["PT", "PTCON", "INR", "PTT"], "price": 70}, {"id": "IRON", "name": "Iron Profile", "codes": ["FE", "TIBC", "TSAT", "FERR"], "price": 175}, {"id": "ELEC", "name": "Electrolytes", "codes": ["NA", "K", "CA", "CAION", "MG"], "price": 135}, {"id": "CARD", "name": "Cardiac Markers", "codes": ["TROP", "CKMB", "CKTOT"], "price": 350}, {"id": "SEMEN", "name": "Semen Analysis", "codes": ["SEMEN"], "price": 60}, {"id": "RENAL_ADV", "name": "Renal + eGFR", "codes": ["UREA", "BUN", "CREAT", "BUNCR", "EGFR", "URIC"], "price": 130}, {"id": "PANCR", "name": "Pancreatic Enzymes", "codes": ["AMY", "LIP"], "price": 90}, {"id": "IR", "name": "Insulin Resistance", "codes": ["FBS", "INS", "HOMAIR"], "price": 130}, {"id": "PSA_P", "name": "Prostate Profile (PSA)", "codes": ["PSA", "FPSA", "FPSAR"], "price": 200}, {"id": "TORCH", "name": "TORCH IgG + IgM", "codes": ["TOXO_G", "TOXO_M", "RUB_G", "RUB_M", "CMV_G", "CMV_M"], "price": 650}, {"id": "ACR_P", "name": "Albumin / Creatinine Ratio (ACR)", "codes": ["MALB", "UCREAT", "ACR"], "price": 80}, {"id": "UPCR_P", "name": "Protein / Creatinine Ratio (UPCR)", "codes": ["UPROT", "UCREAT", "UPCR"], "price": 70}, {"id": "PREMARITAL", "name": "Pre-Marital & Viral Screen", "codes": ["HB", "RBC", "HCT", "MCV", "MCH", "MCHC", "RDW", "PLT", "MPV", "WBC", "NEUT", "LYMPH", "MONO", "EOS", "BASO", "NRBC", "ABO", "HBSAG", "HCV", "HIV", "VDRL", "RBS"], "price": 350}, {"id": "HEP_B_P", "name": "Hepatitis B Complete Profile", "codes": ["HBSAG", "HBEAG", "HBEAB", "HBC_M", "HBC_T", "HBSAB"], "price": 520}, {"id": "ANTIPHOS", "name": "Antiphospholipid Profile", "codes": ["LUPUS", "ACLA_G", "ACLA_M", "B2GP_G", "B2GP_M"], "price": 1230}, {"id": "CELIAC_P", "name": "Celiac Disease Profile", "codes": ["TTG_A", "TTG_G", "IGA_TOT"], "price": 780}, {"id": "TORCH_FULL", "name": "TORCH Full (+ HSV 1 & 2)", "codes": ["TOXO_G", "TOXO_M", "RUB_G", "RUB_M", "CMV_G", "CMV_M", "HSV1_G", "HSV1_M", "HSV2_G", "HSV2_M"], "price": 930}, {"id": "VIRAL_4", "name": "Viral & Syphilis 4-Panel", "codes": ["HBSAG", "HCV", "HIV", "VDRL"], "price": 350}];
+  const FALLBACK_RH_BUNDLES = [{"id": "CBC", "name": "CBC 5-Part Diff", "codes": ["HB", "RBC", "HCT", "MCV", "MCH", "MCHC", "RDW", "PLT", "MPV", "WBC", "NEUT", "LYMPH", "MONO", "EOS", "BASO", "NRBC"], "price": 35}, {"id": "LFT", "name": "Liver Function (LFT)", "codes": ["ALT", "AST", "DERITIS", "ALP", "TBIL", "DBIL", "IBIL", "TP", "ALB", "GLOB", "AGR"], "price": 140}, {"id": "KFT", "name": "Kidney Function (KFT)", "codes": ["UREA", "CREAT", "URIC"], "price": 60}, {"id": "LIPID", "name": "Lipid Profile", "codes": ["CHOL", "TG", "HDL", "LDL", "VLDL", "NONHDL", "CHOLHDL", "LDLHDL", "TGHDL"], "price": 120}, {"id": "DIAB", "name": "Diabetes Panel", "codes": ["FBS", "PPBS", "HBA1C"], "price": 80}, {"id": "FERT", "name": "Fertility Hormones", "codes": ["FSH", "LH", "E2"], "price": 180}, {"id": "URINE", "name": "Urine Analysis", "codes": ["URINE"], "price": 20}, {"id": "STOOL", "name": "Stool Analysis", "codes": ["STOOL"], "price": 25}, {"id": "COAG", "name": "Coagulation (PT/INR)", "codes": ["PT", "PTCON", "INR", "PTT"], "price": 70}, {"id": "IRON", "name": "Iron Profile", "codes": ["FE", "TIBC", "TSAT", "FERR"], "price": 175}, {"id": "ELEC", "name": "Electrolytes", "codes": ["NA", "K", "CA", "CAION", "MG"], "price": 135}, {"id": "CARD", "name": "Cardiac Markers", "codes": ["TROP", "CKMB", "CKTOT"], "price": 350}, {"id": "SEMEN", "name": "Semen Analysis", "codes": ["SEMEN"], "price": 60}, {"id": "RENAL_ADV", "name": "Renal + eGFR", "codes": ["UREA", "BUN", "CREAT", "BUNCR", "EGFR", "URIC"], "price": 130}, {"id": "PANCR", "name": "Pancreatic Enzymes", "codes": ["AMY", "LIP"], "price": 90}, {"id": "IR", "name": "Insulin Resistance", "codes": ["FBS", "INS", "HOMAIR"], "price": 130}, {"id": "PSA_P", "name": "Prostate Profile (PSA)", "codes": ["PSA", "FPSA", "FPSAR"], "price": 200}, {"id": "TORCH", "name": "TORCH IgG + IgM", "codes": ["TOXO_G", "TOXO_M", "RUB_G", "RUB_M", "CMV_G", "CMV_M"], "price": 650}, {"id": "ACR_P", "name": "Albumin / Creatinine Ratio (ACR)", "codes": ["MALB", "UCREAT", "ACR"], "price": 80}, {"id": "UPCR_P", "name": "Protein / Creatinine Ratio (UPCR)", "codes": ["UPROT", "UCREAT", "UPCR"], "price": 70}, {"id": "PREMARITAL", "name": "Pre-Marital & Viral Screen", "codes": ["HB", "RBC", "HCT", "MCV", "MCH", "MCHC", "RDW", "PLT", "MPV", "WBC", "NEUT", "LYMPH", "MONO", "EOS", "BASO", "NRBC", "ABO", "HBSAG", "HCV", "HIV", "VDRL", "RBS"], "price": 350}, {"id": "HEP_B_P", "name": "Hepatitis B Complete Profile", "codes": ["HBSAG", "HBEAG", "HBEAB", "HBC_M", "HBC_T", "HBSAB"], "price": 520}, {"id": "ANTIPHOS", "name": "Antiphospholipid Profile", "codes": ["LUPUS", "ACLA_G", "ACLA_M", "B2GP_G", "B2GP_M"], "price": 1230}, {"id": "CELIAC_P", "name": "Celiac Disease Profile", "codes": ["TTG_A", "TTG_G", "IGA_TOT"], "price": 780}, {"id": "TORCH_FULL", "name": "TORCH Full (+ HSV 1 & 2)", "codes": ["TOXO_G", "TOXO_M", "RUB_G", "RUB_M", "CMV_G", "CMV_M", "HSV1_G", "HSV1_M", "HSV2_G", "HSV2_M"], "price": 930}, {"id": "VIRAL_4", "name": "Viral & Syphilis 4-Panel", "codes": ["HBSAG", "HCV", "HIV", "VDRL"], "price": 350}];
 
   function buildFallbackPriceList(){
     const cat = Array.isArray(window.AAHL_DEFAULT_CATALOG) ? window.AAHL_DEFAULT_CATALOG : [];
@@ -931,15 +932,75 @@
   let ordSearchMatches = [];
   let ordSearchActiveIdx = 0;
 
+  // Consolidate CBC: ONLY CBC (full panel), HB, PLT, and WBC/TLC are selectable
+  const RH_CBC_HIDDEN_SUBS = new Set(['RBC','HCT','MCV','MCH','MCHC','RDW','MPV','NEUT','LYMPH','MONO','EOS','BASO','NRBC','MENTZ']);
+  const RH_PROFILE_ALIASES = {
+    CBC: 'cbc complete blood count صورة دم كاملة',
+    LIPID: 'lipid profile دهون كوليسترول ثلاثية cholesterol triglycerides hdl ldl',
+    LFT: 'lft liver function profile وظائف كبد alt ast',
+    KFT: 'kft kidney renal function profile وظائف كلى urea creatinine',
+    RENAL_ADV: 'renal egfr kidney وظائف كلى',
+    IRON: 'iron profile حديد فيريتين ferritin tibc',
+    DIAB: 'diabetes panel سكر صائم فاطر تراكمي',
+    FERT: 'fertility hormones هرمونات خصوبة fsh lh e2',
+    COAG: 'coagulation pt inr aptt سيولة دم',
+    ELEC: 'electrolytes أملاح صوديوم بوتاسيوم كالسيوم',
+    CARD: 'cardiac markers قلب تروبونين troponin ckmb',
+    PANCR: 'pancreatic amylase lipase بنكرياس',
+    IR: 'insulin resistance homa مقاومة انسولين',
+    PSA_P: 'psa prostate بروستاتا',
+    TORCH: 'torch toxo rubella cmv',
+    ACR_P: 'acr albumin creatinine ratio زلال بول',
+    UPCR_P: 'upcr protein creatinine ratio بروتين بول'
+  };
+
+  function getSearchCatalogItems(){
+    const pd = getPortalData();
+    const items = [];
+    // 1. All enabled Profiles / Bundles (e.g. CBC, Lipid Profile, LFT, KFT, Iron Profile...)
+    (pd.bundles || []).forEach(b => {
+      if(!b || !b.id || !Array.isArray(b.codes) || !b.codes.length) return;
+      items.push({
+        isBundle: true,
+        bundleId: b.id,
+        code: b.id,
+        codes: b.codes,
+        name: b.name || b.id,
+        dept: 'Profile · ' + b.codes.length + ' تحاليل',
+        price: Number(b.price || 0),
+        alias: (RH_PROFILE_ALIASES[b.id] || '') + ' ' + (b.sub || '')
+      });
+    });
+    // 2. Individual tests (excluding scattered CBC sub-parameters; keeping HB, PLT, WBC/TLC)
+    (pd.priceList || []).forEach(t => {
+      if(!t || !t.code || RH_CBC_HIDDEN_SUBS.has(t.code)) return;
+      const extraAlias = t.code === 'WBC' ? 'tlc wbc total leucocytic count كرات دم بيضاء'
+                       : t.code === 'PLT' ? 'plt platelets صفائح دموية'
+                       : t.code === 'HB'  ? 'hb hgb haemoglobin hemoglobin هيموجلوبين' : '';
+      items.push({
+        isBundle: false,
+        code: t.code,
+        name: t.code === 'WBC' ? 'Total Leucocytic Count (WBC / TLC)' : (t.name || t.code),
+        dept: t.dept || '',
+        price: Number(t.price || 0),
+        alias: extraAlias
+      });
+    });
+    return items;
+  }
+
   function scoreSearchMatch(t, q){
     const code = String(t.code || '').toLowerCase();
     const name = String(t.name || '').toLowerCase();
     const dept = String(t.dept || '').toLowerCase();
+    const alias = String(t.alias || '').toLowerCase();
     if(code === q) return 0;
     if(name === q) return 1;
+    if(alias.split(/\s+/).includes(q)) return 1.5;
     if(code.startsWith(q)) return 2;
     if(name.startsWith(q)) return 3;
     if((' ' + name).includes(' ' + q) || name.includes('(' + q)) return 4;
+    if(alias.includes(q)) return 4.5;
     if(code.includes(q) || name.includes(q)) return 5;
     if(dept.includes(q)) return 6;
     return 99;
@@ -952,15 +1013,20 @@
     if(ordSearchActiveIdx >= ordSearchMatches.length) ordSearchActiveIdx = 0;
     if(ordSearchActiveIdx < 0) ordSearchActiveIdx = 0;
     if(!ordSearchMatches.length){
-      box.innerHTML = '<div style="padding:10px 12px;font-size:12.5px;color:#94a3b8">لا توجد تحاليل مطابقة — جرّب البحث بكود التحليل مثل CBC أو TSH أو ALT</div>';
+      box.innerHTML = '<div style="padding:10px 12px;font-size:12.5px;color:#94a3b8">لا توجد تحاليل مطابقة — جرّب البحث باسم البروفايل مثل Lipid Profile أو CBC أو كود التحليل مثل HB, PLT, TLC</div>';
       return;
     }
     box.innerHTML = ordSearchMatches.map((t, idx) => {
-      const added = selectedCodes.includes(t.code);
+      const added = t.isBundle
+        ? t.codes.every(c => selectedCodes.includes(c))
+        : selectedCodes.includes(t.code);
       const isAct = idx === ordSearchActiveIdx;
-      return `<div class="ts-row ${isAct ? 'active-pick' : ''}" data-pick-code="${esc(t.code)}" data-pick-idx="${idx}">
+      const badge = t.isBundle
+        ? '<span style="font-size:10.5px;background:rgba(245,158,11,.2);color:#fde68a;border:1px solid rgba(245,158,11,.4);padding:1px 6px;border-radius:999px;font-weight:800;margin-right:6px">⚡ Profile</span>'
+        : '';
+      return `<div class="ts-row ${isAct ? 'active-pick' : ''}" data-pick-idx="${idx}" data-pick-code="${esc(t.code)}" data-pick-bundle="${t.isBundle ? esc(t.bundleId) : ''}">
         <div>
-          <strong style="font-size:13px">${esc(t.name)}</strong>
+          <strong style="font-size:13px">${esc(t.name)}</strong>${badge}
           <div style="font-size:11px;opacity:.75">${esc(t.code)} · ${esc(t.dept || '')}</div>
         </div>
         <div style="display:flex;align-items:center;gap:8px">
@@ -972,9 +1038,13 @@
     }).join('');
   }
 
-  function pickTestCodeFromSearch(code){
-    if(!code) return;
-    if(!selectedCodes.includes(code)) selectedCodes.push(code);
+  function pickSearchItem(item){
+    if(!item) return;
+    if(item.isBundle && Array.isArray(item.codes)){
+      item.codes.forEach(c => { if(!selectedCodes.includes(c)) selectedCodes.push(c); });
+    }else if(item.code){
+      if(!selectedCodes.includes(item.code)) selectedCodes.push(item.code);
+    }
     renderOrderBreakdown();
     const inp = document.getElementById('ordTestSearch');
     const box = document.getElementById('ordSearchResults');
@@ -997,13 +1067,13 @@
       box.style.display = 'none';
       return;
     }
-    const pd = getPortalData();
+    const allItems = getSearchCatalogItems();
     const scored = [];
-    (pd.priceList || []).forEach(t => {
+    allItems.forEach(t => {
       const s = scoreSearchMatch(t, q);
       if(s < 99) scored.push({ t, s });
     });
-    scored.sort((a, b) => a.s - b.s || String(a.t.name || '').localeCompare(String(b.t.name || '')));
+    scored.sort((a, b) => a.s - b.s || (a.t.isBundle === b.t.isBundle ? 0 : (a.t.isBundle ? -1 : 1)) || String(a.t.name || '').localeCompare(String(b.t.name || '')));
     const matches = scored.slice(0, 35).map(x => x.t);
     ordSearchActiveIdx = 0;
     box.style.display = 'block';
@@ -1471,8 +1541,8 @@
           renderSearchDropdown();
         }
         const target = ordSearchMatches[ordSearchActiveIdx] || ordSearchMatches[0];
-        if(target && target.code){
-          pickTestCodeFromSearch(target.code);
+        if(target){
+          pickSearchItem(target);
         }
       }
     });
@@ -1480,8 +1550,7 @@
       const inp = document.getElementById('ordTestSearch');
       if(inp && !inp.value.trim()){
         const box = document.getElementById('ordSearchResults');
-        const pd = getPortalData();
-        const top = (pd.priceList || []).slice(0, 25);
+        const top = getSearchCatalogItems().slice(0, 30);
         if(box && top.length){
           ordSearchActiveIdx = 0;
           box.style.display = 'block';
@@ -1490,9 +1559,10 @@
       }
     });
     document.getElementById('ordSearchResults')?.addEventListener('click', (e) => {
-      const row = e.target.closest('[data-pick-code]');
+      const row = e.target.closest('[data-pick-idx]');
       if(!row) return;
-      pickTestCodeFromSearch(row.dataset.pickCode);
+      const idx = parseInt(row.dataset.pickIdx, 10);
+      pickSearchItem(ordSearchMatches[idx]);
     });
     document.getElementById('ordBundlesBar')?.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-add-bundle]');
