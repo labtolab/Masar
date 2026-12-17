@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>AAHL Lab — Clinical Laboratory Information System (LIS v4.11)</title>
+<title>AAHL Lab — Clinical Laboratory Information System (LIS v4.12)</title>
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
@@ -235,7 +235,7 @@
         <div class="sb-brand-info sb-text">
           <div class="sb-brand-row">
             <h1 id="hdrLabName">AAHL Lab</h1>
-            <span class="badge-lis">LIS v4.11</span>
+            <span class="badge-lis">LIS v4.12</span>
           </div>
           <div class="sb-brand-sub">Command Pro · Live Sync</div>
         </div>
@@ -4243,16 +4243,22 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
     if(visit.tests.includes('MCH') && num('HB')!==null && num('RBC')>0) r.MCH = ((num('HB')*10)/num('RBC')).toFixed(1);
     if(visit.tests.includes('MCHC') && num('HB')!==null && num('HCT')>0) r.MCHC = ((num('HB')*100)/num('HCT')).toFixed(1);
     // Lipids
-    // Coagulation: PT (sec) + Control + ISI -> INR & Prothrombin Concentration (%)
+    // Coagulation: PT (sec) + Control + ISI -> Calibrated PT/INR/Conc% Lookup (Bio Genius 582-row curve + ISI fallback)
     if(visit.tests.includes('PT') && num('PT')!==null && num('PT')>0){
       const ctrl = parseFloat(visit.ptControl || state.settings.ptControl || 12.5);
       const isi = parseFloat(visit.ptIsi || state.settings.ptIsi || 1.0);
       if(ctrl > 0 && isi > 0){
-        const inrVal = Math.pow(num('PT') / ctrl, isi);
         if(!visit.tests.includes('INR')) visit.tests.push('INR');
         if(!visit.tests.includes('PTCON')) visit.tests.push('PTCON');
-        r.INR = inrVal.toFixed(2);
-        r.PTCON = Math.min(100, Math.max(5, Math.round(100 / inrVal))).toString();
+        const cal = (typeof window.lookupCalibratedPT === 'function') ? window.lookupCalibratedPT(num('PT'), ctrl, isi) : null;
+        if(cal && Math.abs(isi - 1.097) <= 0.15){
+          r.INR = Number(cal.inr).toFixed(2);
+          r.PTCON = Math.min(100, Math.max(5, Math.round(cal.conc))).toString();
+        }else{
+          const inrVal = Math.pow(num('PT') / ctrl, isi);
+          r.INR = inrVal.toFixed(2);
+          r.PTCON = cal ? Math.min(100, Math.max(5, Math.round(cal.conc))).toString() : Math.min(100, Math.max(5, Math.round(100 / inrVal))).toString();
+        }
       }
     }
     // Glycemic: HbA1c -> eAG (always paired)
@@ -5552,8 +5558,17 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
   function classifyTube(test){
     if(!test) return {id:'serum', name:'Serum Gold Top', cls:'serum'};
     if(['PT','PTCON','INR','PTT','DDIM','FIBR','LUPUS','PROTC','PROTS','ATIII'].includes(test.code) || test.dept==='Coagulation') return {id:'citrate', name:'Citrate Blue Top', cls:'citrate'};
-    if(test.dept==='Hematology' || test.code==='HBA1C') return {id:'edta', name:'EDTA Purple Top', cls:'edta'};
+    if(test.dept==='Hematology' || test.code==='HBA1C' || test.code==='ESR' || test.code==='ACTH' || test.code==='PTH') return {id:'edta', name:'EDTA Purple Top', cls:'edta'};
+    if(['FBS','PPBS','RBS','OGTT','LACT'].includes(test.code)) return {id:'fluoride', name:'Fluoride Gray Top', cls:'edta'};
     if(['URINE','STOOL','SEMEN','MALB','UCREAT','ACR','HPYL','MCULT','UCULT','SCULT','PCULT','OCCULT'].includes(test.code) || test.dept==='Clinical Pathology') return {id:'cup', name:'Sterile Cup', cls:'cup'};
+    const bgTube = window.BIOGENIUS_TUBE_MAP && window.BIOGENIUS_TUBE_MAP[String(test.code||'').toUpperCase()];
+    if(bgTube){
+      const low = bgTube.toLowerCase();
+      if(low.includes('edta')) return {id:'edta', name:'EDTA Purple Top', cls:'edta'};
+      if(low.includes('citrat')) return {id:'citrate', name:'Citrate Blue Top', cls:'citrate'};
+      if(low.includes('fluor')) return {id:'fluoride', name:'Fluoride Gray Top', cls:'edta'};
+      if(low.includes('urine') || low.includes('stool') || low.includes('cup')) return {id:'cup', name:'Sterile Cup', cls:'cup'};
+    }
     return {id:'serum', name:'Serum Gold Top', cls:'serum'};
   }
 
