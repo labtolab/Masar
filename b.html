@@ -7,6 +7,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" defer></script>
 <style>
   *{box-sizing:border-box}
   body{
@@ -298,6 +300,38 @@
   table.cl-sigs .sl{color:#64748b;font-size:8pt}
   .cl-ftr{position:absolute;left:14mm;right:14mm;bottom:6mm;border-top:1.2px solid #0E9F8E;padding-top:4px;display:flex;justify-content:space-between;font-size:7.8pt;color:#64748b}
 
+
+  /* WhatsApp PDF Action Button & Claim Action Group (LIS v4.3) */
+  .claim-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .btn.wa{
+    background:linear-gradient(135deg,#16a34a,#15803d);
+    color:#ffffff;
+    border:1px solid rgba(74,222,128,.35);
+    box-shadow:0 4px 12px rgba(22,163,74,.28);
+    display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  }
+  .btn.wa:hover{
+    background:linear-gradient(135deg,#22c55e,#16a34a);
+    transform:translateY(-1px);
+    box-shadow:0 6px 16px rgba(34,197,94,.36);
+  }
+  .btn.wa:disabled{opacity:.65;cursor:wait;transform:none}
+  .btn.wa svg{flex-shrink:0}
+  @media (max-width:640px){
+    .claim-actions{width:100%}
+    .claim-actions .btn{flex:1 1 auto;justify-content:center}
+  }
+  #bToast{
+    position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(20px);
+    background:#0f172a;color:#f8fafc;border:1px solid rgba(45,212,191,.45);
+    padding:10px 16px;border-radius:12px;font-size:13px;font-weight:700;
+    box-shadow:0 12px 32px rgba(0,0,0,.45);z-index:100000;
+    opacity:0;pointer-events:none;transition:opacity .22s ease,transform .22s ease;
+    max-width:92vw;text-align:center;direction:rtl;
+  }
+  #bToast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  #bToast.err{border-color:rgba(248,113,113,.6);color:#fecaca}
+
   @page{size:A4;margin:0}
   @media print{
     *,*::before,*::after{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !important}
@@ -395,6 +429,7 @@
 <div id="previewOverlay">
   <div id="previewBar">
     <button type="button" class="btn teal" id="btnPrintNow">🖨️ طباعة / تحميل PDF</button>
+    <button type="button" class="btn wa" id="btnWaPrev" style="display:none"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.82 9.82 0 0 0 12.04 2zm5.79 14.01c-.24.68-1.42 1.3-1.97 1.38-.51.08-1.15.11-1.85-.11-.43-.14-.98-.32-1.69-.63-2.97-1.28-4.91-4.29-5.06-4.49-.15-.2-1.21-1.61-1.21-3.07s.77-2.18 1.04-2.48c.27-.3.59-.37.79-.37h.57c.18 0 .43-.07.67.51.25.6.84 2.06.91 2.21.07.15.12.32.02.52-.1.2-.15.32-.3.49-.15.17-.31.38-.44.51-.15.15-.3.31-.13.61.17.3.77 1.27 1.65 2.06 1.14 1.01 2.1 1.33 2.4 1.48.3.15.47.12.64-.07.17-.2.74-.86.94-1.16.2-.3.4-.25.67-.15.27.1 1.73.82 2.03.97.3.15.5.22.57.35.07.12.07.72-.17 1.4z"/></svg><span>إرسال واتساب PDF</span></button>
     <button type="button" class="btn" id="btnClosePrev">↩️ رجوع للبوابة</button>
     <span id="previewMsg"></span>
   </div>
@@ -567,7 +602,10 @@
           `<span style="font-size:12px;color:#94a3b8">(${(cl.cases||[]).length} حالة)</span>` +
           `<span class="badge ${isPaid ? 'paid' : 'unpaid'}">${isPaid ? '✅ تم السداد' + (cl.paidAt ? ' (' + esc(cl.paidAt) + ')' : '') : '⏳ غير مسددة'}</span>` +
         `</div>` +
-        `<button type="button" class="btn teal mini" data-print-claim="${cl.id}">🖨️ تحميل / طباعة المطالبة PDF</button>` +
+        `<div class="claim-actions">` +
+          `<button type="button" class="btn teal mini" data-print-claim="${cl.id}">🖨️ تحميل / طباعة المطالبة PDF</button>` +
+          `<button type="button" class="btn wa mini" data-wa-claim="${cl.id}" title="توليد وإرسال المطالبة المالية بصيغة PDF عبر واتساب"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.82 9.82 0 0 0 12.04 2zm5.79 14.01c-.24.68-1.42 1.3-1.97 1.38-.51.08-1.15.11-1.85-.11-.43-.14-.98-.32-1.69-.63-2.97-1.28-4.91-4.29-5.06-4.49-.15-.2-1.21-1.61-1.21-3.07s.77-2.18 1.04-2.48c.27-.3.59-.37.79-.37h.57c.18 0 .43-.07.67.51.25.6.84 2.06.91 2.21.07.15.12.32.02.52-.1.2-.15.32-.3.49-.15.17-.31.38-.44.51-.15.15-.3.31-.13.61.17.3.77 1.27 1.65 2.06 1.14 1.01 2.1 1.33 2.4 1.48.3.15.47.12.64-.07.17-.2.74-.86.94-1.16.2-.3.4-.25.67-.15.27.1 1.73.82 2.03.97.3.15.5.22.57.35.07.12.07.72-.17 1.4z"/></svg><span>إرسال واتساب PDF</span></button>` +
+        `</div>` +
       `</div>`;
     }).join('');
   }
@@ -722,8 +760,191 @@
     const d = new Date();
     return `${String(d.getDate()).padStart(2,'0')}-${String(d.getMonth()+1).padStart(2,'0')}-${d.getFullYear()}`;
   }
-  function openPreview(pagesHtml, msg, printTitle){
+
+  let currentPreviewClaim = null;
+  let bToastTimer = null;
+  function showPortalToast(msg, isErr){
+    const el = document.getElementById('bToast');
+    if(!el) return;
+    el.textContent = msg;
+    el.classList.toggle('err', !!isErr);
+    el.classList.add('show');
+    clearTimeout(bToastTimer);
+    bToastTimer = setTimeout(() => el.classList.remove('show'), 4200);
+  }
+
+  function buildClaimPdfFileName(cl){
+    return 'مطالبة مالية - ' + formatFileDate(cl) + '.pdf';
+  }
+
+  function loadScriptOnce(src){
+    return new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = src;
+      s.async = true;
+      s.onload = resolve;
+      s.onerror = () => reject(new Error('Failed to load ' + src));
+      document.head.appendChild(s);
+    });
+  }
+
+  async function ensurePdfLibs(){
+    if(typeof window.html2canvas !== 'function'){
+      await loadScriptOnce('https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js');
+    }
+    if(!(window.jspdf && window.jspdf.jsPDF)){
+      await loadScriptOnce('https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js');
+    }
+    if(typeof window.html2canvas !== 'function' || !(window.jspdf && window.jspdf.jsPDF)){
+      throw new Error('مكتبات إنشاء الـ PDF غير متاحة — تأكد من الاتصال بالإنترنت');
+    }
+  }
+
+  function collectPortalCss(){
+    let cssText = '';
+    document.querySelectorAll('style').forEach(st => { cssText += '\n' + (st.textContent || ''); });
+    return cssText;
+  }
+
+  async function generateClaimPdfFile(cl){
+    await ensurePdfLibs();
+    if(document.fonts && document.fonts.ready){
+      try{ await document.fonts.ready; }catch(e){}
+    }
+    const stage = document.createElement('div');
+    stage.id = 'aahlClaimPdfStage';
+    stage.style.cssText = 'position:fixed;left:-100000px;top:0;width:794px;background:#ffffff;color:#1F2933;direction:rtl;z-index:-1;pointer-events:none;';
+    stage.innerHTML = buildClaimPagesHTML(cl);
+    document.body.appendChild(stage);
+
+    try{
+      const pages = Array.from(stage.querySelectorAll('.claim-page'));
+      if(!pages.length) throw new Error('لا توجد صفحات في المطالبة');
+
+      // Enforce exact A4 pixel dimensions (96 DPI: 210mm x 297mm = 794px x 1123px) so mobile never squishes layout
+      pages.forEach(pg => {
+        pg.style.width = '794px';
+        pg.style.minHeight = '1123px';
+        pg.style.height = '1123px';
+        pg.style.margin = '0';
+        pg.style.boxShadow = 'none';
+        pg.style.background = '#ffffff';
+      });
+
+      // Wait 2 frames for layout & Arabic font shaping to settle completely
+      await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+
+      const inlineCss = collectPortalCss();
+      const { jsPDF } = window.jspdf;
+      const pdf = new jsPDF({ orientation: 'p', unit: 'mm', format: 'a4', compress: true });
+
+      for(let i = 0; i < pages.length; i++){
+        const pg = pages[i];
+        const canvas = await window.html2canvas(pg, {
+          scale: 2,
+          useCORS: true,
+          allowTaint: false,
+          backgroundColor: '#ffffff',
+          width: 794,
+          height: 1123,
+          windowWidth: 900,
+          windowHeight: 1200,
+          scrollX: 0,
+          scrollY: 0,
+          onclone: function(clonedDoc){
+            const st = clonedDoc.createElement('style');
+            st.textContent = inlineCss + '\nbody{background:#fff !important;margin:0 !important;padding:0 !important;}';
+            clonedDoc.head.appendChild(st);
+          }
+        });
+        const imgData = canvas.toDataURL('image/jpeg', 0.94);
+        if(i > 0) pdf.addPage('a4', 'p');
+        pdf.addImage(imgData, 'JPEG', 0, 0, 210, 297, undefined, 'FAST');
+      }
+
+      const fileName = buildClaimPdfFileName(cl);
+      const blob = pdf.output('blob');
+      if(!blob || blob.size < 1024) throw new Error('فشل توليد ملف PDF سليم');
+      const file = new File([blob], fileName, { type: 'application/pdf' });
+      return { blob, file, fileName, pageCount: pages.length };
+    }finally{
+      stage.remove();
+    }
+  }
+
+  function triggerBlobDownload(blob, fileName){
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 1500);
+  }
+
+  async function sendClaimToWhatsApp(cl, btnEl){
+    if(!cl) return;
+    const origHtml = btnEl ? btnEl.innerHTML : '';
+    if(btnEl){
+      btnEl.disabled = true;
+      btnEl.innerHTML = '⏳ جاري تجهيز PDF...';
+    }
+    try{
+      showPortalToast('⏳ جاري توليد ملف المطالبة المالية PDF...');
+      const res = await generateClaimPdfFile(cl);
+      const totalStr = Number(cl.grandTotal || 0).toLocaleString('en-US');
+      const casesCnt = (cl.cases || []).length;
+      const statusTxt = cl.paid ? 'تم السداد ✅' : 'غير مسددة ⏳';
+      const waText = [
+        '📄 ' + res.fileName.replace(/\.pdf$/i, ''),
+        'المرجع: ' + (cl.ref || '-'),
+        'التاريخ: ' + (cl.dateAr || formatFileDate(cl)),
+        'عدد الحالات: ' + casesCnt + ' حالة',
+        'صافي المطالبة: ' + totalStr + ' ج.م',
+        'الحالة: ' + statusTxt
+      ].join('\n');
+
+      // 1. Native Mobile Share Sheet (attaches the real PDF file directly into WhatsApp!)
+      const canShareFile = !!(navigator.share && navigator.canShare && navigator.canShare({ files: [res.file] }));
+      if(canShareFile){
+        try{
+          await navigator.share({
+            title: res.fileName.replace(/\.pdf$/i, ''),
+            text: waText,
+            files: [res.file]
+          });
+          showPortalToast('✅ تم تجهيز وإرسال: ' + res.fileName);
+          return;
+        }catch(shareErr){
+          if(shareErr && shareErr.name === 'AbortError'){
+            showPortalToast('تم إلغاء المشاركة — يمكنك المحاولة مرة أخرى');
+            return;
+          }
+          // Fall through to download + WhatsApp web/app link if share threw a non-abort error
+        }
+      }
+
+      // 2. Desktop / Fallback: Download the exact PDF file + open WhatsApp with the summary message
+      triggerBlobDownload(res.blob, res.fileName);
+      showPortalToast('✅ تم تحميل «' + res.fileName + '» — أرفق الملف في محادثة واتساب');
+      const waUrl = 'https://wa.me/?text=' + encodeURIComponent(waText + '\n\n📎 مرفق ملف: ' + res.fileName);
+      setTimeout(() => { window.open(waUrl, '_blank', 'noopener'); }, 450);
+    }catch(err){
+      console.error('Claim WhatsApp PDF Error:', err);
+      showPortalToast('⚠️ تعذّر إنشاء الـ PDF: ' + (err && err.message ? err.message : 'خطأ غير متوقع'), true);
+    }finally{
+      if(btnEl){
+        btnEl.disabled = false;
+        btnEl.innerHTML = origHtml;
+      }
+    }
+  }
+
+  function openPreview(pagesHtml, msg, printTitle, claimObj){
     currentPrintTitle = printTitle || '';
+    currentPreviewClaim = claimObj || null;
+    const waPrev = document.getElementById('btnWaPrev');
+    if(waPrev) waPrev.style.display = currentPreviewClaim ? 'inline-flex' : 'none';
     document.getElementById('previewPages').innerHTML = pagesHtml;
     document.getElementById('previewMsg').textContent = msg;
     document.getElementById('previewOverlay').classList.add('open');
@@ -790,11 +1011,20 @@
   });
 
   document.getElementById('clmList').addEventListener('click', e => {
+    const waBtn = e.target.closest('[data-wa-claim]');
+    if(waBtn){
+      const cl = portalData.claims.find(x => x.id === waBtn.dataset.waClaim);
+      if(cl) sendClaimToWhatsApp(cl, waBtn);
+      return;
+    }
     const pc = e.target.closest('[data-print-claim]');
     if(pc){
       const cl = portalData.claims.find(x => x.id === pc.dataset.printClaim);
-      if(cl) openPreview(buildClaimPagesHTML(cl), `مطالبة مالية ${cl.ref} — ${cl.paid ? '✅ تم السداد' : '⏳ غير مسددة'}`, 'مطالبة مالية - ' + formatFileDate(cl));
+      if(cl) openPreview(buildClaimPagesHTML(cl), `مطالبة مالية ${cl.ref} — ${cl.paid ? '✅ تم السداد' : '⏳ غير مسددة'}`, 'مطالبة مالية - ' + formatFileDate(cl), cl);
     }
+  });
+  document.getElementById('btnWaPrev')?.addEventListener('click', function(){
+    if(currentPreviewClaim) sendClaimToWhatsApp(currentPreviewClaim, this);
   });
 
   document.getElementById('btnClosePrev').addEventListener('click', () => { document.getElementById('previewOverlay').classList.remove('open'); document.title = origDocTitle; });
@@ -815,5 +1045,6 @@
   document.addEventListener('visibilitychange', () => { if(!document.hidden) silentRefreshPortal(); });
 })();
 </script>
+<div id="bToast" role="status" aria-live="polite"></div>
 </body>
 </html>
