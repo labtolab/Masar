@@ -794,7 +794,7 @@
   }
 
   function buildClaimPdfFileName(cl){
-    return 'مطالبة مالية - ' + formatFileDate(cl) + '.pdf';
+    return 'Claim_' + formatFileDate(cl) + '.pdf';
   }
 
   function loadScriptOnce(src){
@@ -947,7 +947,7 @@
       // 2. Desktop / Fallback: Download the exact PDF file + open WhatsApp with the summary message
       triggerBlobDownload(res.blob, res.fileName);
       showPortalToast('✅ تم تحميل «' + res.fileName + '» — أرفق الملف في محادثة واتساب');
-      const waUrl = 'https://wa.me/?text=' + encodeURIComponent(waText + '\n\n📎 مرفق ملف: ' + res.fileName);
+      const waUrl = 'https://wa.me/?text=' + encodeURIComponent(waText + '\n\nمرفق ملف: ' + res.fileName);
       setTimeout(() => { window.open(waUrl, '_blank', 'noopener'); }, 450);
     }catch(err){
       console.error('Claim WhatsApp PDF Error:', err);
@@ -1065,14 +1065,13 @@
       showPortalToast('⏳ جاري توليد ملف نتائج التحاليل PDF...');
       const res = await generateResultsPdfFile(b, singleIdx);
       const waText = [
-        '🧪 نتائج تحاليل بلوكتشين — ' + formatFileDate(b),
+        'نتائج تحاليل بلوكتشين — ' + formatFileDate(b),
         'تاريخ الدفعة: ' + (b.dateAr || formatFileDate(b)),
         res.singleCase ? ('كود الحالة: ' + res.singleCase.code) : ('عدد التقارير: ' + res.pageCount + ' تقرير'),
-        'اسم الملف: ' + res.fileName
+        'Blockchain Medical Laboratory'
       ].join('\n');
 
-      const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
-      const canShareFile = isMobile && !!(navigator.share && navigator.canShare && navigator.canShare({ files: [res.file] }));
+      const canShareFile = !!(navigator.share && navigator.canShare && navigator.canShare({ files: [res.file] }));
       if(canShareFile){
         try{
           await navigator.share({
@@ -1092,7 +1091,7 @@
 
       triggerBlobDownload(res.blob, res.fileName);
       showPortalToast('✅ تم تحميل «' + res.fileName + '» — أرفق الملف في محادثة واتساب');
-      const waUrl = 'https://wa.me/?text=' + encodeURIComponent(waText + '\n\n📎 مرفق ملف: ' + res.fileName);
+      const waUrl = 'https://wa.me/?text=' + encodeURIComponent(waText + '\n\nمرفق ملف: ' + res.fileName);
       setTimeout(() => { window.open(waUrl, '_blank', 'noopener'); }, 450);
     }catch(err){
       console.error('Results WhatsApp PDF Error:', err);
