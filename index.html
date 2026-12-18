@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>AAHL Lab — Clinical Laboratory Information System (LIS v4.12)</title>
+<title>AAHL Lab — Clinical Laboratory Information System (LIS v4.14)</title>
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
@@ -235,7 +235,7 @@
         <div class="sb-brand-info sb-text">
           <div class="sb-brand-row">
             <h1 id="hdrLabName">AAHL Lab</h1>
-            <span class="badge-lis">LIS v4.12</span>
+            <span class="badge-lis">LIS v4.14</span>
           </div>
           <div class="sb-brand-sub">Command Pro · Live Sync</div>
         </div>
@@ -4317,7 +4317,10 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
     // Electrolytes, Iron, Insulin Resistance, Prostate
     if(visit.tests.includes('CACORR') && num('CA')!==null && num('ALB')!==null) r.CACORR = (num('CA') + 0.8 * (4.0 - num('ALB'))).toFixed(2);
     if(visit.tests.includes('TSAT') && num('FE')!==null && num('TIBC')>0) r.TSAT = ((num('FE')/num('TIBC'))*100).toFixed(1);
-    if(visit.tests.includes('HOMAIR') && num('FBS')!==null && num('INS')!==null) r.HOMAIR = ((num('FBS') * num('INS')) / 405).toFixed(2);
+    if(visit.tests.includes('HOMAIR')){
+      if(num('FBS')!==null && num('INS')!==null) r.HOMAIR = ((num('FBS') * num('INS')) / 405).toFixed(2);
+      else if(r.HOMAIR!==undefined && (String(r.FBS??'').trim()==='' || String(r.INS??'').trim()==='')) delete r.HOMAIR;
+    }
     if(visit.tests.includes('FPSAR') && num('FPSA')!==null && num('PSA')>0) r.FPSAR = ((num('FPSA') / num('PSA')) * 100).toFixed(1);
     if(visit.tests.includes('MENTZ') && num('MCV')!==null && num('RBC')>0) r.MENTZ = (num('MCV') / num('RBC')).toFixed(1);
     if(visit.tests.includes('AGAP') && num('NA')!==null && num('CL')!==null && num('HCO3')!==null) r.AGAP = (num('NA') - (num('CL') + num('HCO3'))).toFixed(1);
@@ -4382,6 +4385,11 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
         if(!visit.tests.includes('PTCON')){ visit.tests.push('PTCON'); changed = true; }
         if(!visit.tests.includes('INR')){ visit.tests.push('INR'); changed = true; }
       }
+      if(visit.tests.includes('HOMAIR')){
+        let hIdx = visit.tests.indexOf('HOMAIR');
+        if(!visit.tests.includes('FBS')){ visit.tests.splice(hIdx, 0, 'FBS'); hIdx++; changed = true; }
+        if(!visit.tests.includes('INS')){ visit.tests.splice(hIdx, 0, 'INS'); changed = true; }
+      }
       if(changed){ runAutoFormulas(visit); saveState(); }
     }
     if(!visit){
@@ -4391,12 +4399,22 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
 
     const patient = getPatient(visit.patientId);
     const byDept = {};
+    const hasHomaPanel = visit.tests.includes('HOMAIR');
+    const groupHomaTogether = hasHomaPanel && (deptFilter==='ALL' || deptFilter==='Immunology & Hormones');
     visit.tests.forEach(c=>{
       const t = map[c]; if(!t) return;
+      if(groupHomaTogether && (c==='FBS' || c==='INS' || c==='HOMAIR')) return;
       if(deptFilter!=='ALL' && t.dept!==deptFilter) return;
       if(!byDept[t.dept]) byDept[t.dept] = [];
       byDept[t.dept].push(t);
     });
+    if(groupHomaTogether){
+      const homaDept = 'Immunology & Hormones';
+      if(!byDept[homaDept]) byDept[homaDept] = [];
+      ['FBS', 'INS', 'HOMAIR'].forEach(hc => {
+        if(visit.tests.includes(hc) && map[hc]) byDept[homaDept].push(map[hc]);
+      });
+    }
 
     const deptHTML = Object.keys(byDept).map(dept=>{
       const tests = byDept[dept];
@@ -4881,7 +4899,14 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
         return;
       }
 
-      const panelUnits = pg.units;
+      const pDef = SMART_CLINICAL_PANELS.find(x => x.id === pg.info.id);
+      const panelUnits = pDef
+        ? [...pg.units].sort((a, b) => {
+            const ia = pDef.codes.indexOf(a.codes && a.codes[0]);
+            const ib = pDef.codes.indexOf(b.codes && b.codes[0]);
+            return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib);
+          })
+        : pg.units;
       if(!compactMode){
         // PANEL-PER-PAGE MODE (Default Smart Grouping):
         // Keep EVERY clinical panel cleanly together on its own dedicated A4 page!
@@ -5219,11 +5244,14 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
       let tableRows = '';
       if(stdRegTests.length){
         let lastGrp = null;
+        const pageHasHomair = stdRegTests.some(x => x.code === 'HOMAIR');
         stdRegTests.forEach(t=>{
           const spec = resolveTestSpec(t, patient, visit);
-          const grp = t.subGroup
-            ? (t.subGroup==='RED BLOOD CELL INDICES' ? `${t.subGroup} (${refGrpLabel})` : t.subGroup)
-            : (isMixed ? t.dept.toUpperCase() : null);
+          const grp = (pageHasHomair && (t.code==='FBS' || t.code==='INS' || t.code==='HOMAIR'))
+            ? 'INSULIN RESISTANCE PROFILE (HOMA-IR)'
+            : (t.subGroup
+                ? (t.subGroup==='RED BLOOD CELL INDICES' ? `${t.subGroup} (${refGrpLabel})` : t.subGroup)
+                : (isMixed ? t.dept.toUpperCase() : null));
           if(grp && grp !== lastGrp){
             tableRows += `<tr class="a4-subgrp"><td colspan="5">${esc(grp)}</td></tr>`;
             lastGrp = grp;
@@ -7289,8 +7317,19 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
     const pickRow = e.target.closest('[data-pick-code]');
     if(pickRow){
       const c = pickRow.dataset.pickCode;
-      if(ui.selectedCodes.has(c)) ui.selectedCodes.delete(c); else ui.selectedCodes.add(c);
+      if(ui.selectedCodes.has(c)){
+        ui.selectedCodes.delete(c);
+      }else{
+        const tObj = getCatalogMap()[c];
+        if(tObj && Array.isArray(tObj.requires)){
+          tObj.requires.forEach(reqCode => ui.selectedCodes.add(reqCode));
+        }
+        ui.selectedCodes.add(c);
+        if(c === 'PT'){ ui.selectedCodes.add('PTCON'); ui.selectedCodes.add('INR'); }
+        if(c === 'HBA1C'){ ui.selectedCodes.add('EAG'); }
+      }
       renderBundlesAndCatalogPicker();
+      renderSelectedTestChips();
       return;
     }
 
@@ -7916,11 +7955,11 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
       }
       if(typeof toast === 'function') toast(`تمت إضافة باقة: ${item.id}`);
     }else{
-      ui.selectedCodes.add(item.code);
       const tObj = getCatalogMap()[item.code];
       if(tObj && Array.isArray(tObj.requires)){
         tObj.requires.forEach(reqCode => ui.selectedCodes.add(reqCode));
       }
+      ui.selectedCodes.add(item.code);
       if(item.code === 'PT'){ ui.selectedCodes.add('PTCON'); ui.selectedCodes.add('INR'); }
       if(item.code === 'HBA1C'){ ui.selectedCodes.add('EAG'); }
       if(typeof toast === 'function') toast(`تمت إضافة: ${item.label}`);
