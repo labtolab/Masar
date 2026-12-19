@@ -1,5 +1,5 @@
 // AAHL Lab — Smart Offline-Ready Service Worker (v3.7)
-const CACHE_NAME = 'aahl-lab-pwa-v4.14';
+const CACHE_NAME = 'aahl-lab-pwa-v4.15';
 const CORE_ASSETS = [
   './',
   './index.html',

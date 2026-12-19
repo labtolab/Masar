@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>AAHL Lab — Clinical Laboratory Information System (LIS v4.14)</title>
+<title>AAHL Lab — Clinical Laboratory Information System (LIS v4.15)</title>
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
@@ -235,7 +235,7 @@
         <div class="sb-brand-info sb-text">
           <div class="sb-brand-row">
             <h1 id="hdrLabName">AAHL Lab</h1>
-            <span class="badge-lis">LIS v4.14</span>
+            <span class="badge-lis">LIS v4.15</span>
           </div>
           <div class="sb-brand-sub">Command Pro · Live Sync</div>
         </div>
@@ -2924,6 +2924,7 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
     }
     v.status = 'approved';
     v.approvedAt = new Date().toISOString();
+    v.updatedAt = v.approvedAt;
     v.approvedBy = (state.settings && state.settings.doctor) || curRole || 'Doctor';
     v.reportVersion = (Number(v.reportVersion) || 0) + 1;
     saveState();
@@ -3075,17 +3076,42 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
     return (Array.isArray(arr) ? arr : []).filter(v => v && !v.demo).length;
   }
 
+  function visitResultCount(v){
+    if(!v) return 0;
+    let cnt = 0;
+    if(v.results && typeof v.results === 'object'){
+      Object.keys(v.results).forEach(k => {
+        const val = v.results[k];
+        if(val && typeof val === 'object'){
+          if(Object.values(val).some(x => x !== undefined && x !== null && String(x).trim() !== '')) cnt++;
+        }else if(val !== undefined && val !== null && String(val).trim() !== ''){
+          cnt++;
+        }
+      });
+    }
+    if(v.microReports && typeof v.microReports === 'object') cnt += Object.keys(v.microReports).length;
+    return cnt;
+  }
+
+  function visitEffectiveTs(v){
+    if(!v) return 0;
+    return Math.max(
+      Date.parse(v.updatedAt || '') || 0,
+      Date.parse(v.approvedAt || '') || 0
+    );
+  }
+
   function visitFreshnessScore(v){
     if(!v) return 0;
-    const resCnt = v.results ? Object.keys(v.results).filter(k => v.results[k] !== '' && v.results[k] != null).length : 0;
+    const resCnt = visitResultCount(v);
     const mrCnt = v.microReports ? Object.keys(v.microReports).length : 0;
     const stScore = v.status === 'approved' ? 300 : v.status === 'review' ? 200 : 100;
-    const ts = Date.parse(v.updatedAt || v.approvedAt || v.createdAt || '') || 0;
+    const ts = Math.max(visitEffectiveTs(v), Date.parse(v.createdAt || '') || 0);
     return stScore + resCnt * 10 + mrCnt * 25 + (ts / 1e13);
   }
 
   function mergeCloudSnapshotIntoState(cloudData){
-    if(!cloudData || typeof cloudData !== 'object') return { merged: false, restoredVisits: 0 };
+    if(!cloudData || typeof cloudData !== 'object') return { merged: false, restoredVisits: 0, updatedVisits: 0, totalChanges: 0 };
     const localReal = countRealVisits(state.visits);
     const cloudReal = countRealVisits(cloudData.visits);
 
@@ -3102,24 +3128,28 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
       ? (state.patients || []).filter(p => p && !/^AAHL-100[123]$/.test(p.id))
       : (state.patients || []);
     localPatients.forEach(p => { if(p && p.id) pMap.set(p.id, p); });
+    let updatedPatients = 0;
     (cloudData.patients || []).forEach(p => {
       if(p && p.id){
         const ex = pMap.get(p.id);
         if(!ex){
           pMap.set(p.id, p);
+          updatedPatients++;
         }else{
           const exTs = Date.parse(ex.updatedAt || '') || 0;
           const clTs = Date.parse(p.updatedAt || '') || 0;
           if(clTs > exTs){
             pMap.set(p.id, Object.assign({}, ex, p));
+            updatedPatients++;
           }else if(exTs === 0 && clTs === 0 && ((!ex.phone && p.phone) || (!ex.age && p.age))){
             pMap.set(p.id, Object.assign({}, ex, p));
+            updatedPatients++;
           }
         }
       }
     });
 
-    // Merge Visits (respect tombstones; timestamp-first precedence so test deletions & edits NEVER revert!)
+    // Merge Visits (respect tombstones; newer updatedAt/approvedAt wins; tie-break by freshness; never overwrite filled cloud results with empty local visit!)
     const hasAnyReal = (localReal > 0 || cloudReal > 0);
     const vMap = new Map();
     (state.visits || []).forEach(v => {
@@ -3129,6 +3159,7 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
       vMap.set(v.id, v);
     });
     let restoredVisits = 0;
+    let updatedVisits = 0;
     (cloudData.visits || []).forEach(cv => {
       if(!cv || !cv.id) return;
       if(delSet.has(cv.id)) return;
@@ -3138,12 +3169,32 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
         vMap.set(cv.id, cv);
         restoredVisits++;
       }else{
-        const lvTs = Date.parse(lv.updatedAt || '') || 0;
-        const cvTs = Date.parse(cv.updatedAt || '') || 0;
-        if(cvTs > 0 || lvTs > 0){
-          if(cvTs > lvTs) vMap.set(cv.id, Object.assign({}, lv, cv));
-        }else if(visitFreshnessScore(cv) > visitFreshnessScore(lv)){
+        const lvTs = visitEffectiveTs(lv);
+        const cvTs = visitEffectiveTs(cv);
+        const lvRes = visitResultCount(lv);
+        const cvRes = visitResultCount(cv);
+        const lvScore = visitFreshnessScore(lv);
+        const cvScore = visitFreshnessScore(cv);
+        if(cvTs > lvTs){
           vMap.set(cv.id, Object.assign({}, lv, cv));
+          updatedVisits++;
+        }else if(cvTs === lvTs && cvScore > lvScore){
+          vMap.set(cv.id, Object.assign({}, lv, cv));
+          updatedVisits++;
+        }else if(lvRes === 0 && cvRes > 0){
+          // Rescue finished results from another device even if local had a slightly newer metadata-only timestamp
+          const mergedV = Object.assign({}, lv, {
+            results: Object.assign({}, lv.results || {}, cv.results || {}),
+            microReports: Object.assign({}, lv.microReports || {}, cv.microReports || {}),
+            deptNotes: Object.assign({}, lv.deptNotes || {}, cv.deptNotes || {}),
+            status: (cv.status === 'approved' || (lv.status === 'pending' && cv.status === 'review')) ? cv.status : lv.status,
+            approvedAt: cv.approvedAt || lv.approvedAt || null,
+            approvedBy: cv.approvedBy || lv.approvedBy || null,
+            reportVersion: Math.max(Number(lv.reportVersion || 0), Number(cv.reportVersion || 0)) || undefined,
+            updatedAt: new Date().toISOString()
+          });
+          vMap.set(cv.id, mergedV);
+          updatedVisits++;
         }
       }
     });
@@ -3185,7 +3236,7 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
     if(cloudData.doctorRates && Object.keys(cloudData.doctorRates).length && (!state.doctorRates || !Object.keys(state.doctorRates).length)){
       state.doctorRates = cloudData.doctorRates;
     }
-    return { merged: true, restoredVisits };
+    return { merged: true, restoredVisits, updatedVisits, totalChanges: restoredVisits + updatedVisits + updatedPatients };
   }
 
   // Fallback recovery: if Elrahma visits are missing locally, recover published Elrahma visits from lab_to_lab/elrahma
@@ -3266,6 +3317,8 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
     if(btn) btn.classList.add('syncing');
     if(lbl && !silent) lbl.textContent = 'Loading...';
     let restored = 0;
+    let updated = 0;
+    let totalChanges = 0;
     let cloudReached = false;
     try{
       const res = await fetch(getMainSnapshotUrl() + '?t=' + Date.now(), { cache: 'no-store' });
@@ -3277,24 +3330,33 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
           const cloudData = JSON.parse(raw);
           const m = mergeCloudSnapshotIntoState(cloudData);
           restored += (m.restoredVisits || 0);
+          updated += (m.updatedVisits || 0);
+          totalChanges += (m.totalChanges || 0);
         }
       }
     }catch(_e){}
     // Also recover Elrahma visits from lab_to_lab/elrahma if still missing locally
     const rhRec = await recoverElrahmaFromPortalIfMissing();
     restored += rhRec;
+    totalChanges += rhRec;
     mainCloudPullDone = true;
-    if(restored > 0){
-      lsSet(STORAGE_KEY, JSON.stringify(state));
+    if(totalChanges > 0){
+      const _ser = JSON.stringify(state);
+      try{ lsSet(STORAGE_KEY, _ser); }catch(_){}
+      if(typeof window.aahlIdbPutState === 'function'){ try{ window.aahlIdbPutState(_ser); }catch(_){} }
       if(typeof renderAll === 'function') renderAll();
-      if(typeof toast === 'function') toast(`☁️ تم استرجاع ${restored} حالة من السحابة بنجاح!`, 'ok');
+      if(typeof toast === 'function'){
+        if(restored > 0 && updated > 0) toast(`☁️ تم تحديث ${updated} حالة واسترجاع ${restored} حالة من السحابة!`, 'ok');
+        else if(updated > 0) toast(`☁️ تم تحديث نتائج ${updated} حالة من السحابة بنجاح!`, 'ok');
+        else if(restored > 0) toast(`☁️ تم استرجاع ${restored} حالة من السحابة بنجاح!`, 'ok');
+      }
     }
     if(btn){
       btn.classList.remove('syncing');
       if(cloudReached) btn.classList.remove('offline');
     }
     if(lbl) lbl.textContent = `Cloud: Synced (${countRealVisits(state.visits) || state.visits.length})`;
-    return { cloudReached, restored };
+    return { cloudReached, restored, updated, totalChanges };
   }
 
   let _syncInFlight = false;
@@ -6106,6 +6168,7 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
       }
       visit.status = 'approved';
       visit.approvedAt = new Date().toISOString();
+      visit.updatedAt = visit.approvedAt;
     }else if(visit.status==='pending'){
       visit.status = 'review';
     }
@@ -7390,6 +7453,7 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
         t.fields.forEach(f=>obj[f.k]=f.def);
         visit.results[t.code] = obj;
         if(visit.status==='pending') visit.status='review';
+        visit.updatedAt = new Date().toISOString();
         saveState(); renderBench(); toast(`${t.name} filled with normal defaults`, 'ok');
       }
       return;
@@ -7403,6 +7467,7 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
       if(visit){
         if(!visit.deptNotes) visit.deptNotes = {};
         visit.deptNotes[dept] = generateAutoDeptNote(visit, dept);
+        visit.updatedAt = new Date().toISOString();
         saveState();
         renderBench();
         toast('Clinical note generated for ' + dept, 'ok');
@@ -7419,7 +7484,7 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
     }
     if(e.target.id==='benchSaveDraftBtn'){
       const v = state.visits.find(x=>x.id===ui.benchVisitId);
-      if(v){ v.status='review'; saveState(); renderAll(); toast('Saved as In Doctor Review', 'ok'); }
+      if(v){ v.status='review'; v.updatedAt = new Date().toISOString(); saveState(); renderAll(); toast('Saved as In Doctor Review', 'ok'); }
     }
     if(e.target.id==='benchApproveBtn'){
       const v = state.visits.find(x=>x.id===ui.benchVisitId);
@@ -8042,6 +8107,7 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
       if(visit){
         if(!visit.deptNotes) visit.deptNotes = {};
         visit.deptNotes[noteTa.dataset.deptNote] = noteTa.value;
+        visit.updatedAt = new Date().toISOString();
         saveState();
       }
       return;
@@ -8052,6 +8118,7 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
       if(visit){
         visit.results[numInp.dataset.resNum + '__num'] = numInp.value.trim();
         if(visit.status==='pending' && numInp.value.trim()) visit.status='review';
+        visit.updatedAt = new Date().toISOString();
         saveState();
       }
       return;
@@ -8062,6 +8129,7 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
     if(!visit) return;
     visit.results[inp.dataset.resCode] = inp.value;
     if(visit.status==='pending') visit.status='review';
+    visit.updatedAt = new Date().toISOString();
     runAutoFormulas(visit);
     saveState();
     updateBenchLogicGuard(visit);
@@ -8099,6 +8167,7 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
       if(!visit.results[c] || typeof visit.results[c]!=='object') visit.results[c]={};
       visit.results[c][f] = sel.value;
       if(visit.status==='pending') visit.status='review';
+      visit.updatedAt = new Date().toISOString();
       saveState();
       return;
     }
@@ -8107,6 +8176,7 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
       const visit = state.visits.find(v=>v.id===ui.benchVisitId); if(!visit) return;
       visit.results[qSel.dataset.resCode] = qSel.value;
       if(visit.status==='pending') visit.status='review';
+      visit.updatedAt = new Date().toISOString();
       saveState();
     }
   });
@@ -8601,6 +8671,21 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
   renderAll();
   // Auto-pull & merge Main Lab + Elrahma cases from Firebase on startup (matches Blockchain auto-sync)
   setTimeout(()=>{ pullFromFirebase(true); }, 350);
+  (function setupAutoCloudPull(){
+    let _lastAutoPull = 0;
+    function triggerAutoPull(){
+      if(document.hidden || _syncInFlight || !navigator.onLine) return;
+      const ae = document.activeElement;
+      if(ae && ae.closest && ae.closest('#benchWorkspace') && (ae.tagName==='INPUT' || ae.tagName==='TEXTAREA' || ae.tagName==='SELECT')) return;
+      const now = Date.now();
+      if(now - _lastAutoPull < 10000) return;
+      _lastAutoPull = now;
+      pullFromFirebase(true);
+    }
+    document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) triggerAutoPull(); });
+    window.addEventListener('focus', triggerAutoPull);
+    setInterval(triggerAutoPull, 45000);
+  })();
 
   /* ==================== LIS v3.0: THEME, LANG, BARCODE SCAN, AI, WHATSAPP, QR, TREND, EXPENSES, COMMISSIONS, HOME/OUTLAB, WESTGARD QC, INVENTORY, AUDIT & ROLES ==================== */
 
