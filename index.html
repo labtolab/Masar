@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>AAHL Lab — Clinical Laboratory Information System (LIS v4.15)</title>
+<title>AAHL Lab — Clinical Laboratory Information System (LIS v4.16)</title>
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
@@ -235,7 +235,7 @@
         <div class="sb-brand-info sb-text">
           <div class="sb-brand-row">
             <h1 id="hdrLabName">AAHL Lab</h1>
-            <span class="badge-lis">LIS v4.15</span>
+            <span class="badge-lis">LIS v4.16</span>
           </div>
           <div class="sb-brand-sub">Command Pro · Live Sync</div>
         </div>
@@ -1065,7 +1065,7 @@
               <div class="bc-card">
                 <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px">
                   <h3 style="margin:0">💰 إصدار مطالبة مالية رسمية — معمل مسار ➔ بلوكتشين لاب</h3>
-                  <button type="button" class="bc-btn sec mini" id="bcClResetPrices">استعادة التسعير الافتراضي (WNV=800 / HCV PCR=200 / الباقي=0)</button>
+                  <button type="button" class="bc-btn sec mini" id="bcClResetPrices">استعادة التسعير الافتراضي (WNV=800 / PCR=200 / فيروسات بدون WNV=50 / مع WNV=0)</button>
                 </div>
 
                 <div class="bc-row" style="margin-bottom:12px">
@@ -1123,6 +1123,7 @@
                     <label class="bc-field">HIV 1&amp;2<input type="number" id="bcPriceHIV" min="0" value="0" style="width:90px"></label>
                     <label class="bc-field">VDRL<input type="number" id="bcPriceVDRL" min="0" value="0" style="width:90px"></label>
                     <label class="bc-field">HCV PCR<input type="number" id="bcPriceHCVPCR" min="0" value="200" style="width:95px"></label>
+                    <label class="bc-field">فيروسات بدون WNV<input type="number" id="bcPricevirSolo" min="0" value="50" style="width:115px"></label>
                   </div>
                 </div>
 
@@ -10905,7 +10906,7 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
           cases: [bcNewCase('', '', false)]
         },
         batches: [],
-        prices: { WNV: 800, HBs: 0, HCV: 0, HIV: 0, VDRL: 0, HCVPCR: 200 },
+        prices: { WNV: 800, HBs: 0, HCV: 0, HIV: 0, VDRL: 0, HCVPCR: 200, virSolo: 50 },
         economics: { pkgPrice: 800, caseCost: 400 },
         portalPin: '2026',
         claims: []
@@ -10921,7 +10922,7 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
           if(parsed && parsed.draft && Array.isArray(parsed.batches)){
             bcStore = parsed;
             if(!Array.isArray(bcStore.draft.cases)) bcStore.draft.cases = [];
-            if(!bcStore.prices) bcStore.prices = { WNV: 800, HBs: 0, HCV: 0, HIV: 0, VDRL: 0, HCVPCR: 200 }; if(bcStore.prices.HCVPCR == null) bcStore.prices.HCVPCR = 200;
+            if(!bcStore.prices) bcStore.prices = { WNV: 800, HBs: 0, HCV: 0, HIV: 0, VDRL: 0, HCVPCR: 200, virSolo: 50 }; if(bcStore.prices.HCVPCR == null) bcStore.prices.HCVPCR = 200; if(bcStore.prices.virSolo == null) bcStore.prices.virSolo = 50;
             if(!Array.isArray(bcStore.claims)) bcStore.claims = [];
             if(!bcStore.economics) bcStore.economics = { pkgPrice: 800, caseCost: 400 };
             if(!bcStore.portalPin) bcStore.portalPin = '2026';
@@ -12114,8 +12115,9 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
     }
 
     function bcCalcClaimStats(cases, prices){
-      const p = Object.assign({ WNV:800, HBs:0, HCV:0, HIV:0, VDRL:0, HCVPCR:200 }, prices || bcStore.prices || {});
-      let totalTests = 0, wnvCount = 0, pcrCount = 0, compCount = 0, grandTotal = 0;
+      const p = Object.assign({ WNV:800, HBs:0, HCV:0, HIV:0, VDRL:0, HCVPCR:200, virSolo:50 }, prices || bcStore.prices || {});
+      const virSoloP = p.virSolo != null ? (Number(p.virSolo) || 0) : 50;
+      let totalTests = 0, wnvCount = 0, pcrCount = 0, compCount = 0, compSoloCount = 0, compSoloTotal = 0, compWithWnvCount = 0, compWithWnvTotal = 0, grandTotal = 0;
       const testCounts = { WNV:0, HCVPCR:0, HBs:0, HCV:0, HIV:0, VDRL:0 };
       const compCaseNums = [];
       const rowData = (cases || []).map((c, idx) => {
@@ -12128,11 +12130,19 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
           HIV:    'HIV 1&2 Ag/Ab Combo',
           VDRL:   'VDRL'
         };
+        const hasWNV = !!(c.sel && c.sel.WNV);
         let rowCnt = 0, rowTot = 0, hasComp = false;
         const partsHtml = [];
         ordered.forEach(k => {
           if(!c.sel || !c.sel[k]) return;
-          const unit = Number(p[k]) || 0;
+          let unit = Number(p[k]) || 0;
+          if(k !== 'WNV' && k !== 'HCVPCR'){
+            if(hasWNV){
+              unit = Number(p[k]) || 0;
+            }else{
+              unit = (Number(p[k]) > 0) ? Number(p[k]) : virSoloP;
+            }
+          }
           rowCnt++; totalTests++; rowTot += unit; grandTotal += unit;
           if(testCounts[k] != null) testCounts[k]++;
           if(k === 'WNV'){
@@ -12143,7 +12153,9 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
             partsHtml.push(`<b style="color:#6d28d9">${labels[k]} (${unit})</b>`);
           }else{
             compCount++; hasComp = true;
-            partsHtml.push(`${labels[k]} (${unit})`);
+            if(hasWNV){ compWithWnvCount++; compWithWnvTotal += unit; }
+            else { compSoloCount++; compSoloTotal += unit; }
+            partsHtml.push(hasWNV ? `${labels[k]} (${unit})` : `<b style="color:#0369a1">${labels[k]} (${unit})</b>`);
           }
         });
         if(hasComp) compCaseNums.push(idx + 1);
@@ -12156,7 +12168,7 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
           tot: rowTot
         };
       });
-      return { casesCount: rowData.length, totalTests, wnvCount, pcrCount, compCount, compCaseNums, grandTotal, rowData, prices: p, testCounts };
+      return { casesCount: rowData.length, totalTests, wnvCount, pcrCount, compCount, compSoloCount, compSoloTotal, compWithWnvCount, compWithWnvTotal, virSoloP, compCaseNums, grandTotal, rowData, prices: p, testCounts };
     }
 
     function bcBuildClaimPagesHTML(claimObj){
@@ -12165,8 +12177,10 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
       const pcrP = st.prices.HCVPCR != null ? (Number(st.prices.HCVPCR) || 0) : 200;
       const virPrices = [st.prices.HBs, st.prices.HCV, st.prices.HIV, st.prices.VDRL].map(x => Number(x) || 0);
       const virUniform = virPrices.every(v => v === virPrices[0]);
-      const virLabel = virUniform ? `HBsAg / HCV / HIV / VDRL = ${virPrices[0]}` :
-        `HBs(${virPrices[0]}) / HCV(${virPrices[1]}) / HIV(${virPrices[2]}) / VDRL(${virPrices[3]})`;
+      const virSoloP = st.virSoloP != null ? st.virSoloP : 50;
+      const virLabel = virUniform
+        ? `مع WNV = ${virPrices[0]} | بدون WNV = ${virSoloP} للفحص`
+        : `HBs(${virPrices[0]}) / HCV(${virPrices[1]}) / HIV(${virPrices[2]}) / VDRL(${virPrices[3]}) | بدون WNV(${virSoloP})`;
       const fmtNum = n => Number(n || 0).toLocaleString('en-US');
 
       // Smart height-weighted pagination: fills each A4 page cleanly without wasted blank space
@@ -12209,21 +12223,10 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
         `<table class="cl-sum">` +
           `<thead><tr><th>اسم التحليل / البند</th><th style="width:14%">العدد</th><th style="width:16%">سعر الوحدة</th><th style="width:18%">الإجمالي</th></tr></thead>` +
           `<tbody>` +
-            `<tr><td>تحليل West Nile Virus igM (WNV)</td><td>${st.wnvCount}</td><td>${fmtNum(wnvP)}</td><td>${fmtNum(st.wnvCount * wnvP)}</td></tr>` +
+            (st.wnvCount ? `<tr><td>تحليل West Nile Virus igM (WNV)</td><td>${st.wnvCount}</td><td>${fmtNum(wnvP)}</td><td>${fmtNum(st.wnvCount * wnvP)}</td></tr>` : '') +
             (st.pcrCount ? `<tr><td>تحليل HCV PCR (HCV RNA RT-PCR)</td><td>${st.pcrCount}</td><td>${fmtNum(pcrP)}</td><td>${fmtNum(st.pcrCount * pcrP)}</td></tr>` : '') +
-            (virUniform
-              ? `<tr><td>تحاليل الفيروسات القياسية (HBs Ag. / HCV AB / HIV 1&amp;2 Combo و VDRL)${compRangeNote}</td><td>${st.compCount}</td><td>${fmtNum(virPrices[0])}</td><td>${fmtNum(st.grandTotal - st.wnvCount * wnvP - st.pcrCount * pcrP)}</td></tr>`
-              : [
-                  ['HBs', 'تحليل HBs Ag.'],
-                  ['HCV', 'تحليل HCV AB'],
-                  ['HIV', 'تحليل HIV 1&amp;2 Ag/Ab Combo'],
-                  ['VDRL', 'تحليل VDRL']
-                ].filter(([k]) => (st.testCounts && st.testCounts[k] > 0)).map(([k, lbl]) => {
-                  const cnt = st.testCounts[k] || 0;
-                  const up = Number(st.prices[k]) || 0;
-                  return `<tr><td>${lbl}</td><td>${cnt}</td><td>${fmtNum(up)}</td><td>${fmtNum(cnt * up)}</td></tr>`;
-                }).join('')
-            ) +
+            (st.compSoloCount ? `<tr><td>تحاليل الفيروسات المنفردة بدون WNV (HBs Ag. / HCV AB / HIV 1&amp;2 Combo / VDRL)</td><td>${st.compSoloCount}</td><td>${fmtNum(virSoloP)}</td><td>${fmtNum(st.compSoloTotal)}</td></tr>` : '') +
+            (st.compWithWnvCount ? `<tr><td>تحاليل الفيروسات المصاحبة لـ WNV (HBs Ag. / HCV AB / HIV 1&amp;2 Combo و VDRL)${compRangeNote}</td><td>${st.compWithWnvCount}</td><td>${fmtNum(virPrices[0])}</td><td>${fmtNum(st.compWithWnvTotal)}</td></tr>` : '') +
             `<tr class="cl-net-bar"><td colspan="3" style="text-align:right">صافي إجمالي المطالبة المالية المستحقة — فقط وقدره: ${bcEsc(arabicMoneyWords(st.grandTotal))}</td><td>${fmtNum(st.grandTotal)}</td></tr>` +
           `</tbody>` +
         `</table>` +
@@ -12308,7 +12311,7 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
     let bcEditingSavedClaimId = null;
 
     function bcGetActiveClaimPrices(){
-      const base = Object.assign({ WNV:800, HBs:0, HCV:0, HIV:0, VDRL:0, HCVPCR:200 }, bcStore.prices || {});
+      const base = Object.assign({ WNV:800, HBs:0, HCV:0, HIV:0, VDRL:0, HCVPCR:200, virSolo:50 }, bcStore.prices || {});
       return (bcClaimManualMode && bcClaimCustomPrices) ? Object.assign({}, base, bcClaimCustomPrices) : base;
     }
 
@@ -12330,9 +12333,9 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
 
       bcSyncPricingModeUI();
       const p = bcGetActiveClaimPrices();
-      ['WNV','HBs','HCV','HIV','VDRL','HCVPCR'].forEach(k => {
+      ['WNV','HBs','HCV','HIV','VDRL','HCVPCR','virSolo'].forEach(k => {
         const inp = document.getElementById('bcPrice' + k);
-        if(inp && document.activeElement !== inp) inp.value = p[k] != null ? p[k] : 0;
+        if(inp && document.activeElement !== inp) inp.value = p[k] != null ? p[k] : (k==='virSolo'?50:0);
       });
 
       // Default select latest archived batch if none selected yet
@@ -12364,7 +12367,8 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
           `<div class="bc-kpi"><div class="lbl">عدد الحالات</div><div class="val">${st.casesCount}</div></div>` +
           `<div class="bc-kpi"><div class="lbl">إجمالي الفحوصات</div><div class="val">${st.totalTests}</div></div>` +
           `<div class="bc-kpi"><div class="lbl">فحوصات WNV (${st.prices.WNV})</div><div class="val">${st.wnvCount}</div></div>` +
-          `<div class="bc-kpi"><div class="lbl">الفحوصات المصاحبة</div><div class="val">${st.compCount}</div></div>` +
+          (st.compSoloCount ? `<div class="bc-kpi"><div class="lbl">فيروسات بدون WNV (${st.virSoloP})</div><div class="val">${st.compSoloCount}</div></div>` : '') +
+          `<div class="bc-kpi"><div class="lbl">فيروسات مع WNV</div><div class="val">${st.compWithWnvCount}</div></div>` +
           `<div class="bc-kpi" style="background:#12263F;border-color:#12263F"><div class="lbl" style="color:#cbd5e1">صافي المطالبة المالية</div><div class="val" style="color:#fff">${st.grandTotal.toLocaleString('en-US')} ج.م</div></div>`;
       }
       const wordsEl = document.getElementById('bcClWordsPreview');
@@ -12432,13 +12436,13 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
       }
       bcRenderClaimsStub();
     });
-    ['WNV','HBs','HCV','HIV','VDRL','HCVPCR'].forEach(k => {
+    ['WNV','HBs','HCV','HIV','VDRL','HCVPCR','virSolo'].forEach(k => {
       document.getElementById('bcPrice' + k)?.addEventListener('input', e => {
         const val = Math.max(0, Number(e.target.value) || 0);
         // Automatically switch into Manual Custom Pricing for this claim without overwriting agreed defaults!
         if(!bcClaimManualMode){
           bcClaimManualMode = true;
-          bcClaimCustomPrices = Object.assign({ WNV:800, HBs:0, HCV:0, HIV:0, VDRL:0, HCVPCR:200 }, bcStore.prices || {});
+          bcClaimCustomPrices = Object.assign({ WNV:800, HBs:0, HCV:0, HIV:0, VDRL:0, HCVPCR:200, virSolo:50 }, bcStore.prices || {});
         }
         bcClaimCustomPrices[k] = val;
         bcRenderClaimsStub();
@@ -12492,7 +12496,7 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
       if(typeof toast === 'function') toast('💾 تم حفظ الأسعار الحالية كسعر افتراضي جديد لكل الدفعات القادمة', 'ok');
     });
     document.getElementById('bcClResetPrices')?.addEventListener('click', () => {
-      bcStore.prices = { WNV:800, HBs:0, HCV:0, HIV:0, VDRL:0, HCVPCR:200 };
+      bcStore.prices = { WNV:800, HBs:0, HCV:0, HIV:0, VDRL:0, HCVPCR:200, virSolo:50 };
       bcClaimManualMode = false;
       bcClaimCustomPrices = null;
       const uIn = document.getElementById('bcClUniformPrice');

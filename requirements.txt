@@ -1,0 +1,6 @@
+# AAHL Lab Python Bridge — Optional Hardware Dependencies
+# Core features (Cloud Backup, SQLite Archive, Westgard QC, TCP/IP ASTM & HL7 Bridge)
+# require ZERO external packages and run on standard Python 3.9+!
+
+# Uncomment below ONLY if connecting a physical RS-232 Serial COM-port analyzer:
+# pyserial>=3.5

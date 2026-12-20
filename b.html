@@ -519,7 +519,7 @@
       portalData = {
         portalPin: String(parsed.portalPin || (doc.fields.portalPin && doc.fields.portalPin.stringValue) || '2026').trim(),
         batches: Array.isArray(parsed.batches) ? parsed.batches : [],
-        claims: Array.isArray(parsed.claims) ? parsed.claims : [],
+        claims: Array.isArray(parsed.claims) ? parsed.claims.map(c => (c && Array.isArray(c.cases) && c.cases.length) ? Object.assign({}, c, { grandTotal: calcClaimGrandTotal(c) }) : c) : [],
         updatedAt: parsed.updatedAt || ''
       };
     }
@@ -647,30 +647,58 @@
       `<div class="bc-band"><i></i></div></div>`;
   }
 
+  function calcClaimGrandTotal(cl){
+    const p = Object.assign({ WNV:800, HBs:0, HCV:0, HIV:0, VDRL:0, HCVPCR:200, virSolo:50 }, (cl && cl.prices) || {});
+    const virSoloP = p.virSolo != null ? (Number(p.virSolo) || 0) : 50;
+    let tot = 0;
+    (cl && cl.cases ? cl.cases : []).forEach(c => {
+      const hasWNV = !!(c.sel && c.sel.WNV);
+      ['WNV','HCVPCR','HBs','HCV','HIV','VDRL'].forEach(k => {
+        if(!c.sel || !c.sel[k]) return;
+        let u = Number(p[k]) || 0;
+        if(k !== 'WNV' && k !== 'HCVPCR'){
+          u = hasWNV ? (Number(p[k]) || 0) : ((Number(p[k]) > 0) ? Number(p[k]) : virSoloP);
+        }
+        tot += u;
+      });
+    });
+    return tot;
+  }
+
   function buildClaimPagesHTML(cl){
-    const p = Object.assign({ WNV:800, HBs:0, HCV:0, HIV:0, VDRL:0, HCVPCR:200 }, cl.prices || {});
+    const p = Object.assign({ WNV:800, HBs:0, HCV:0, HIV:0, VDRL:0, HCVPCR:200, virSolo:50 }, cl.prices || {});
     const wnvP = p.WNV != null ? (Number(p.WNV) || 0) : 800;
     const pcrP = p.HCVPCR != null ? (Number(p.HCVPCR) || 0) : 200;
+    const virSoloP = p.virSolo != null ? (Number(p.virSolo) || 0) : 50;
     const virP = [p.HBs, p.HCV, p.HIV, p.VDRL].map(x => Number(x) || 0);
     const virUni = virP.every(v => v === virP[0]);
-    const virLbl = virUni ? `HBsAg / HCV / HIV / VDRL = ${virP[0]}` : `HBs(${virP[0]}) / HCV(${virP[1]}) / HIV(${virP[2]}) / VDRL(${virP[3]})`;
+    const virLbl = virUni ? `مع WNV = ${virP[0]} | بدون WNV = ${virSoloP} للفحص` : `HBs(${virP[0]}) / HCV(${virP[1]}) / HIV(${virP[2]}) / VDRL(${virP[3]}) | بدون WNV(${virSoloP})`;
     const fmtN = n => Number(n || 0).toLocaleString('en-US');
 
-    let totalTests = 0, wnvCount = 0, pcrCount = 0, compCount = 0, grandTotal = 0;
+    let totalTests = 0, wnvCount = 0, pcrCount = 0, compCount = 0, compSoloCount = 0, compSoloTotal = 0, compWithWnvCount = 0, compWithWnvTotal = 0, grandTotal = 0;
     const testCounts = { WNV:0, HCVPCR:0, HBs:0, HCV:0, HIV:0, VDRL:0 };
     const compNums = [];
     const labels = { WNV:'West Nile Virus igM', HCVPCR:'HCV PCR', HBs:'HBs Ag.', HCV:'HCV AB', HIV:'HIV 1&2 Ag/Ab Combo', VDRL:'VDRL' };
     const rows = (cl.cases || []).map((c, i) => {
+      const hasWNV = !!(c.sel && c.sel.WNV);
       let rc = 0, rt = 0, hasC = false;
       const parts = [];
       ['WNV','HCVPCR','HBs','HCV','HIV','VDRL'].forEach(k => {
         if(!c.sel || !c.sel[k]) return;
-        const u = Number(p[k]) || 0;
+        let u = Number(p[k]) || 0;
+        if(k !== 'WNV' && k !== 'HCVPCR'){
+          u = hasWNV ? (Number(p[k]) || 0) : ((Number(p[k]) > 0) ? Number(p[k]) : virSoloP);
+        }
         rc++; totalTests++; rt += u; grandTotal += u;
         if(testCounts[k] != null) testCounts[k]++;
         if(k === 'WNV'){ wnvCount++; parts.push(`<b class="wnv">${labels[k]} (${u})</b>`); }
         else if(k === 'HCVPCR'){ pcrCount++; parts.push(`<b style="color:#6d28d9">${labels[k]} (${u})</b>`); }
-        else { compCount++; hasC = true; parts.push(`${labels[k]} (${u})`); }
+        else {
+          compCount++; hasC = true;
+          if(hasWNV){ compWithWnvCount++; compWithWnvTotal += u; }
+          else { compSoloCount++; compSoloTotal += u; }
+          parts.push(hasWNV ? `${labels[k]} (${u})` : `<b style="color:#0369a1">${labels[k]} (${u})</b>`);
+        }
       });
       if(hasC) compNums.push(i + 1);
       return { idx: i + 1, code: c.code, age: c.age, desc: parts.join(' | '), cnt: rc, tot: rt };
@@ -678,7 +706,7 @@
 
     const PAGE1_CAP = 24.0;
     const PAGE_NEXT_CAP = 31.0;
-    const SUMMARY_WEIGHT = pcrCount ? 13.0 : 11.8;
+    const SUMMARY_WEIGHT = (pcrCount ? 13.0 : 11.8) + (compSoloCount && compWithWnvCount ? 1.5 : 0);
     const rowWeight = r => (r.cnt >= 3 ? 1.55 : 1.0);
 
     const pagesRows = [];
@@ -701,21 +729,10 @@
     const sumSigs =
       `<div class="cl-sec-title">ملخص إحصائي للتحاليل وفئات التسعير</div>` +
       `<table class="cl-sum"><thead><tr><th>اسم التحليل / البند</th><th style="width:14%">العدد</th><th style="width:16%">سعر الوحدة</th><th style="width:18%">الإجمالي</th></tr></thead><tbody>` +
-      `<tr><td>تحليل West Nile Virus igM (WNV)</td><td>${wnvCount}</td><td>${fmtN(wnvP)}</td><td>${fmtN(wnvCount * wnvP)}</td></tr>` +
+      (wnvCount ? `<tr><td>تحليل West Nile Virus igM (WNV)</td><td>${wnvCount}</td><td>${fmtN(wnvP)}</td><td>${fmtN(wnvCount * wnvP)}</td></tr>` : '') +
       (pcrCount ? `<tr><td>تحليل HCV PCR (HCV RNA RT-PCR)</td><td>${pcrCount}</td><td>${fmtN(pcrP)}</td><td>${fmtN(pcrCount * pcrP)}</td></tr>` : '') +
-      (virUni
-        ? `<tr><td>تحاليل الفيروسات القياسية (HBs Ag. / HCV AB / HIV 1&amp;2 Combo و VDRL)${compNote}</td><td>${compCount}</td><td>${fmtN(virP[0])}</td><td>${fmtN(grandTotal - wnvCount * wnvP - pcrCount * pcrP)}</td></tr>`
-        : [
-            ['HBs', 'تحليل HBs Ag.'],
-            ['HCV', 'تحليل HCV AB'],
-            ['HIV', 'تحليل HIV 1&amp;2 Ag/Ab Combo'],
-            ['VDRL', 'تحليل VDRL']
-          ].filter(([k]) => (testCounts[k] > 0)).map(([k, lbl]) => {
-            const cnt = testCounts[k] || 0;
-            const up = Number(p[k]) || 0;
-            return `<tr><td>${lbl}</td><td>${cnt}</td><td>${fmtN(up)}</td><td>${fmtN(cnt * up)}</td></tr>`;
-          }).join('')
-      ) +
+      (compSoloCount ? `<tr><td>تحاليل الفيروسات المنفردة بدون WNV (HBs Ag. / HCV AB / HIV 1&amp;2 Combo / VDRL)</td><td>${compSoloCount}</td><td>${fmtN(virSoloP)}</td><td>${fmtN(compSoloTotal)}</td></tr>` : '') +
+      (compWithWnvCount ? `<tr><td>تحاليل الفيروسات المصاحبة لـ WNV (HBs Ag. / HCV AB / HIV 1&amp;2 Combo و VDRL)${compNote}</td><td>${compWithWnvCount}</td><td>${fmtN(virP[0])}</td><td>${fmtN(compWithWnvTotal)}</td></tr>` : '') +
       `<tr class="cl-net-bar"><td colspan="3" style="text-align:right">صافي إجمالي المطالبة المالية المستحقة — فقط وقدره: ${esc(arabicMoneyWords(grandTotal))}</td><td>${fmtN(grandTotal)}</td></tr>` +
       `</tbody></table>` +
       `<table class="cl-sigs"><tr>` +
