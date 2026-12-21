@@ -1207,7 +1207,10 @@
           results,
           microReports,
           status: 'approved',
-          total: Number(pv.total || 0),
+          labToLab: true,
+          subtotal: Number(pv.net != null ? pv.net : (pv.total || 0)),
+          net: Number(pv.net != null ? pv.net : (pv.total || 0)),
+          total: Number(pv.net != null ? pv.net : (pv.total || 0)),
           paid: Number(pv.paid || 0),
           discount: 0,
           customOverrides: {}
@@ -2004,27 +2007,33 @@
 
     if(ui.visitViewMode === 'table'){
       wrap.innerHTML = `<div class="visits-tbl-wrap"><table class="visits-tbl">
-        <thead><tr><th>Visit #</th><th>Patient</th><th>Tests</th><th>Status</th><th>Net / Due</th><th>Actions</th></tr></thead>
+        <thead><tr><th>Visit #</th><th>Patient</th><th>Tests</th><th>Status</th><th>Net / Due</th><th style="text-align:end">Actions</th></tr></thead>
         <tbody>${list.map(v=>{
           const p = getPatient(v.patientId);
-          const due = Math.max(0,(Number(v.net)||0)-(Number(v.paid)||0));
+          const netVal = Number(v.net != null ? v.net : (v.total != null ? v.total : 0)) || 0;
+          const paidVal = Number(v.paid) || 0;
+          const due = Math.max(0, netVal - paidVal);
           const total = (v.tests||[]).length;
           let filled = 0;
           (v.tests||[]).forEach(c=>{ const val = v.results && v.results[c]; if(val && typeof val==='object'){ if(Object.keys(val).length>0) filled++; } else if(val!==undefined && val!=='') filled++; });
           const stChip = v.status==='approved' ? '<span class="chip chip-green">Approved</span>' : (v.status==='review' ? '<span class="chip chip-blue">Review</span>' : '<span class="chip chip-amber">Pending</span>');
-          return `<tr>
-            <td><strong>${esc(v.id)}</strong><div style="font-size:10.5px;color:var(--muted)">${fmtShortDate(v.createdAt)}</div></td>
-            <td><strong dir="auto">${esc(p.name)}</strong><div style="font-size:11px;color:var(--muted)">${esc(p.age)}${esc((p.ageUnit||'Y')[0])} • ${esc(p.sex)} ${v.labToLab?'• 🏥 '+esc(v.partnerName||'L2L'):''}</div></td>
-            <td><strong>${filled}/${total}</strong> done</td>
-            <td>${stChip}</td>
-            <td><strong>${v.net}</strong> ${due>0?`<span style="color:var(--red);font-weight:700">(Due ${due})</span>`:`<span style="color:var(--green)">(Paid)</span>`}</td>
-            <td><div style="display:flex;gap:4px;flex-wrap:wrap">
+          const netTxt = ui.hideMoney ? '••••' : netVal.toLocaleString();
+          const dueTxt = ui.hideMoney ? '••' : due.toLocaleString();
+          const ageTxt = p.age ? `${esc(p.age)}${esc((p.ageUnit||'Y')[0])}` : '';
+          const metaBits = [ageTxt, esc(p.sex||'')].filter(Boolean).join(' • ');
+          return `<tr class="vt-row st-${esc(v.status||'pending')}">
+            <td class="vt-col-id"><strong class="vt-id">${esc(v.id)}</strong><span class="vt-date">${fmtShortDate(v.createdAt)}</span></td>
+            <td class="vt-col-pt"><strong class="vt-pt-name" dir="auto">${esc(p.name)}</strong><div class="vt-pt-meta">${metaBits}${v.labToLab ? ` <span class="vt-l2l-tag">🏥 ${esc(v.partnerName||'L2L')}</span>` : ''}</div></td>
+            <td class="vt-col-tests"><span class="vt-tests-pill ${filled>=total && total>0 ? 'done' : ''}"><strong>${filled}/${total}</strong> ${tUI('done','مكتمل')}</span></td>
+            <td class="vt-col-status">${stChip}</td>
+            <td class="vt-col-money"><strong class="vt-net">${netTxt} <small>EGP</small></strong> ${due>0 ? `<span class="vt-due">(${tUI('Due','متبقي')} ${dueTxt})</span>` : `<span class="vt-paid">(${tUI('Paid','مدفوع')})</span>`}</td>
+            <td class="vt-col-actions"><div class="vt-acts">
               <button type="button" class="btn-teal btn-sm" data-action="open-bench" data-id="${v.id}">${tUI('🧪 Results','🧪 نتائج')}</button>
               ${v.status==='approved'?`<button type="button" class="btn-primary btn-sm" data-action="open-report" data-id="${v.id}">${tUI('📄 Report','📄 تقرير')}</button>`:`<button type="button" class="btn-green btn-sm" data-action="quick-approve" data-id="${v.id}">${tUI('✅ Approve','✅ اعتماد')}</button>`}
-              <button type="button" class="btn-preview btn-sm" data-action="print-preview" data-id="${v.id}" title="معاينة التقرير قبل الطباعة أو الإرسال">${tUI('👁️ Preview','👁️ معاينة')}</button>
-              <button type="button" class="btn-edit-pt btn-sm" data-action="edit-patient" data-id="${v.id}">${tUI('✏️ Info','✏️ بيانات')}</button>
-              <button type="button" class="btn-wa-pdf btn-sm" data-action="send-wa-pdf" data-id="${v.id}" title="${tUI('Send PDF via WhatsApp','إرسال التقرير PDF واتساب')}"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:-2px;margin-left:3px"><path d="M20.52 3.48A11.86 11.86 0 0 0 12.06 0C5.49 0 .14 5.35.14 11.92c0 2.1.55 4.15 1.59 5.96L0 24l6.29-1.65a11.86 11.86 0 0 0 5.77 1.47h.01c6.57 0 11.92-5.35 11.92-11.92 0-3.18-1.24-6.17-3.47-8.42zm-8.46 18.33h-.01a9.89 9.89 0 0 1-5.04-1.38l-.36-.21-3.73.98 1-3.64-.24-.37a9.87 9.87 0 0 1-1.52-5.27c0-5.46 4.44-9.9 9.91-9.9 2.64 0 5.13 1.03 7 2.9a9.85 9.85 0 0 1 2.9 7.01c0 5.46-4.45 9.88-9.91 9.88zm5.43-7.41c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.07-.15-.67-1.61-.92-2.2-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.22 3.08c.15.2 2.1 3.21 5.09 4.5.71.31 1.27.49 1.7.63.71.23 1.36.2 1.87.12.57-.09 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.41-.07-.12-.27-.2-.57-.35z"/></svg>واتساب</button>
-              <button type="button" class="btn-outline btn-sm" data-action="edit-visit" data-id="${v.id}" title="تعديل بيانات الحالة">✏️ تعديل</button>
+              <button type="button" class="btn-preview btn-sm" data-action="print-preview" data-id="${v.id}" title="${tUI('Print Preview','معاينة التقرير')}">👁️</button>
+              <button type="button" class="btn-wa-pdf btn-sm" data-action="send-wa-pdf" data-id="${v.id}" title="${tUI('Send PDF via WhatsApp','إرسال التقرير PDF واتساب')}"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:-2px"><path d="M20.52 3.48A11.86 11.86 0 0 0 12.06 0C5.49 0 .14 5.35.14 11.92c0 2.1.55 4.15 1.59 5.96L0 24l6.29-1.65a11.86 11.86 0 0 0 5.77 1.47h.01c6.57 0 11.92-5.35 11.92-11.92 0-3.18-1.24-6.17-3.47-8.42zm-8.46 18.33h-.01a9.89 9.89 0 0 1-5.04-1.38l-.36-.21-3.73.98 1-3.64-.24-.37a9.87 9.87 0 0 1-1.52-5.27c0-5.46 4.44-9.9 9.91-9.9 2.64 0 5.13 1.03 7 2.9a9.85 9.85 0 0 1 2.9 7.01c0 5.46-4.45 9.88-9.91 9.88zm5.43-7.41c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.07-.15-.67-1.61-.92-2.2-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.22 3.08c.15.2 2.1 3.21 5.09 4.5.71.31 1.27.49 1.7.63.71.23 1.36.2 1.87.12.57-.09 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.41-.07-.12-.27-.2-.57-.35z"/></svg></button>
+              <button type="button" class="btn-edit-pt btn-sm" data-action="edit-patient" data-id="${v.id}" title="${tUI('Patient Info','بيانات المريض')}">👤</button>
+              <button type="button" class="btn-outline btn-sm" data-action="edit-visit" data-id="${v.id}" title="${tUI('Edit Visit','تعديل الحالة')}">✏️</button>
             </div></td>
           </tr>`;
         }).join('')}</tbody>
