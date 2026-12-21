@@ -7,8 +7,8 @@
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
-<link rel="stylesheet" href="styles.css?v=4.29">
-<script src="catalog.js?v=4.29"></script>
+<link rel="stylesheet" href="styles.css?v=4.30">
+<script src="catalog.js?v=4.30"></script>
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#0f172a">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -230,12 +230,12 @@
   <!-- SIDEBAR -->
   <aside class="sidebar" id="sidebar">
     <div class="sb-brand">
-      <div class="sb-brand-left">
+      <div class="sb-brand-left" role="button" tabindex="0" data-go-home="1" title="العودة للشاشة الرئيسية (Visits &amp; Queue)">
         <div class="brand-logo" aria-hidden="true"><img src="icon-512.png" alt="AAHL LAB" class="brand-logo-img"></div>
         <div class="sb-brand-info sb-text">
           <div class="sb-brand-row">
             <h1 id="hdrLabName">AAHL Lab</h1>
-            <span class="badge-lis">LIS v4.23</span>
+            <span class="badge-lis">LIS v4.30</span>
           </div>
           <div class="sb-brand-sub">Command Pro · Live Sync</div>
         </div>
@@ -424,6 +424,9 @@
       <div class="tb-left">
         <button type="button" class="icon-btn" id="sbToggleBtn" title="Toggle Sidebar" aria-label="Toggle Sidebar">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="3" x2="21" y1="6" y2="6"/><line x1="3" x2="21" y1="12" y2="12"/><line x1="3" x2="21" y1="18" y2="18"/></svg>
+        </button>
+        <button type="button" class="tb-home-logo" data-go-home="1" title="العودة للشاشة الرئيسية (Visits &amp; Queue)" aria-label="Home">
+          <img src="icon-512.png" alt="AAHL LAB">
         </button>
         <div>
           <div class="tb-title" id="topbarTitle">Visits &amp; Queue</div>
@@ -2571,10 +2574,10 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
   <div id="bcPreviewPages"></div>
 </div>
 <div id="bcPrintHost" class="bc-report-scope"></div>
-<script src="js/cloud-auth.js?v=4.29"></script>
-<script src="js/qr-code.js?v=4.29"></script>
-<script src="js/lis-core.js?v=4.29"></script>
+<script src="js/cloud-auth.js?v=4.30"></script>
+<script src="js/qr-code.js?v=4.30"></script>
+<script src="js/lis-core.js?v=4.30"></script>
 <div id="microPrintHost"></div>
-<script src="js/auth-gate.js?v=4.29"></script>
+<script src="js/auth-gate.js?v=4.30"></script>
 </body>
 </html>

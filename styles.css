@@ -4795,4 +4795,25 @@ body.dark-mode .visits-tbl .vt-l2l-tag{background:#1e1b4b;color:#c7d2fe}
   }
 }
 
+/* Lab Logo Home Button (Topbar & Sidebar) + Mobile Drawer Z-Index Fix (v4.30) */
+.sb-brand-left{cursor:pointer;transition:opacity .15s ease}
+.sb-brand-left:hover{opacity:.88}
+.tb-home-logo{
+  width:36px;height:36px;border-radius:50%;padding:0;overflow:hidden;
+  border:1.5px solid rgba(13,148,136,.35);background:#fff;flex-shrink:0;
+  display:inline-flex;align-items:center;justify-content:center;
+  box-shadow:0 2px 8px rgba(15,41,66,.12);
+  transition:transform .15s ease, box-shadow .15s ease;
+}
+.tb-home-logo:hover{transform:scale(1.06);box-shadow:0 4px 12px rgba(13,148,136,.28)}
+.tb-home-logo:active{transform:scale(.94)}
+.tb-home-logo img{width:100%;height:100%;object-fit:contain;display:block;border-radius:50%}
+@media (max-width: 900px){
+  .sidebar{z-index:1300 !important}
+  .sb-backdrop{z-index:1250 !important}
+}
+body.mobile-mode .sidebar{z-index:1300 !important}
+body.mobile-mode .sb-backdrop{z-index:1250 !important}
+
+
 

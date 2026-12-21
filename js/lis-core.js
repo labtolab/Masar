@@ -5534,15 +5534,27 @@
       }
       return;
     }
+    const goHomeEl = e.target.closest('[data-go-home], .sb-brand-left');
+    if(goHomeEl){
+      e.preventDefault();
+      switchView('visits');
+      closeMobileSidebar();
+      try{ window.scrollTo({top:0, behavior:'smooth'}); }catch(_){}
+      return;
+    }
     const moreBtn = e.target.closest('#mobileBottomNav [data-mbn-more]');
     if(moreBtn){
       e.preventDefault();
       const sb = document.getElementById('sidebar');
       const bd = document.getElementById('sbBackdrop');
       if(sb){
-        const willOpen = !sb.classList.contains('open');
-        sb.classList.toggle('open', willOpen);
-        if(bd) bd.classList.toggle('open', willOpen);
+        if(window.innerWidth <= 900 || document.body.classList.contains('mobile-mode')){
+          const willOpen = !sb.classList.contains('mobile-open');
+          sb.classList.toggle('mobile-open', willOpen);
+          if(bd) bd.classList.toggle('open', willOpen);
+        }else{
+          sb.classList.toggle('collapsed');
+        }
       }
       return;
     }
