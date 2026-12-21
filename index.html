@@ -2384,13 +2384,28 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
   <button type="button" class="btn-wa-pdf btn-sm" id="bsbWaPdfBtn">📲 PDF</button>
 </div>
 
-<!-- Fixed Mobile Bottom Navigation Bar -->
+<!-- Fixed Mobile Floating Bottom Navigation Dock (#8) -->
 <nav class="mobile-bottom-nav no-print" id="mobileBottomNav" aria-label="Mobile Navigation">
-  <button type="button" class="mbn-item active" data-mbn-view="visits"><span class="mbn-ic"><svg class="aahl-ico" width="21" height="21" aria-hidden="true"><use href="#ico-visits"/></svg></span><span>Visits</span></button>
-  <button type="button" class="mbn-item" data-mbn-view="register"><span class="mbn-ic"><svg class="aahl-ico" width="21" height="21" aria-hidden="true"><use href="#ico-register"/></svg></span><span>New</span></button>
-  <button type="button" class="mbn-item" data-mbn-view="bench"><span class="mbn-ic"><svg class="aahl-ico" width="21" height="21" aria-hidden="true"><use href="#ico-bench"/></svg></span><span>Results</span></button>
-  <button type="button" class="mbn-item" data-mbn-view="fasttext"><span class="mbn-ic"><svg class="aahl-ico" width="21" height="21" aria-hidden="true"><use href="#ico-aiscan"/></svg></span><span>AI Scan</span></button>
-  <button type="button" class="mbn-item" data-mbn-view="lab2lab"><span class="mbn-ic"><svg class="aahl-ico" width="21" height="21" aria-hidden="true"><use href="#ico-l2l"/></svg></span><span>Partners</span></button>
+  <button type="button" class="mbn-item active" data-mbn-view="visits">
+    <span class="mbn-ic-wrap"><svg class="aahl-ico" width="20" height="20" aria-hidden="true"><use href="#ico-visits"/></svg><span class="mbn-badge teal" id="mbnVisitsBadge">0</span></span>
+    <span class="mbn-lbl">Visits</span>
+  </button>
+  <button type="button" class="mbn-item" data-mbn-view="bench">
+    <span class="mbn-ic-wrap"><svg class="aahl-ico" width="20" height="20" aria-hidden="true"><use href="#ico-bench"/></svg><span class="mbn-badge" id="mbnPendingBadge">0</span></span>
+    <span class="mbn-lbl">Results</span>
+  </button>
+  <button type="button" class="mbn-item mbn-fab-slot" data-mbn-view="register" aria-label="New Visit">
+    <span class="mbn-fab-orb"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></span>
+    <span class="mbn-lbl mbn-fab-lbl">New</span>
+  </button>
+  <button type="button" class="mbn-item" data-mbn-view="finance">
+    <span class="mbn-ic-wrap"><svg class="aahl-ico" width="20" height="20" aria-hidden="true"><use href="#ico-finance"/></svg></span>
+    <span class="mbn-lbl">Finance</span>
+  </button>
+  <button type="button" class="mbn-item" data-mbn-more="1" id="mbnMoreBtn" aria-label="More Menu">
+    <span class="mbn-ic-wrap"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg></span>
+    <span class="mbn-lbl">More</span>
+  </button>
 </nav>
 
 <div class="toast-wrap" id="toastWrap"></div>

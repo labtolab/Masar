@@ -1666,14 +1666,68 @@
     const pct = todayV.length ? Math.round((todayApproved/todayV.length)*100) : 0;
 
     const moneyTxt = (n)=> ui.hideMoney ? '••••' : Number(n||0).toLocaleString();
+    const moneyBlurHtml = (n)=> `<span class="bento-money-blur ${ui.hideMoney?'is-masked':''}">${Number(n||0).toLocaleString()}</span>`;
 
     document.getElementById('cntVisits').textContent = state.visits.length;
     document.getElementById('cntPending').textContent = pending + review;
     document.getElementById('cntPatients').textContent = state.patients.length;
     document.getElementById('cntCatalog').textContent = state.catalog.length;
 
+    // Sync Mobile Floating Dock live badges (#8)
+    const mbnVis = document.getElementById('mbnVisitsBadge');
+    if(mbnVis){
+      mbnVis.textContent = todayV.length > 99 ? '99+' : String(todayV.length);
+      mbnVis.classList.toggle('show', todayV.length > 0);
+    }
+    const mbnPend = document.getElementById('mbnPendingBadge');
+    if(mbnPend){
+      const pTot = pending + review;
+      mbnPend.textContent = pTot > 99 ? '99+' : String(pTot);
+      mbnPend.classList.toggle('show', pTot > 0);
+    }
+
     const f = ui.visitFilter;
     const act = (k)=> f===k ? 'active' : '';
+    const isAr = ui.lang === 'ar';
+
+    // Compute live Bento metrics: Today Avg TAT, Priority SLA Watchlist, Payment Mix
+    const tatToday = (typeof computeTatMetrics === 'function') ? computeTatMetrics(todayV, map) : { avgMins: null, pendingOverdue: 0 };
+    const tatLbl = (typeof fmtTatMins === 'function') ? fmtTatMins(tatToday.avgMins) : '—';
+    const ringR = 34;
+    const ringCirc = 2 * Math.PI * ringR;
+    const ringOffset = ringCirc * (1 - Math.max(0, Math.min(100, pct)) / 100);
+
+    const nowMs = Date.now();
+    const activeWatch = state.visits
+      .filter(v => v && v.status !== 'approved')
+      .map(v => {
+        const isCrit = hasVisitCritical(v, map);
+        const cMs = Date.parse(v.createdAt || '') || nowMs;
+        const mins = Math.max(0, Math.round((nowMs - cMs) / 60000));
+        const depts = (v.tests || []).map(c => (map[c] && map[c].dept) || 'General');
+        const maxSla = depts.length ? Math.max(...depts.map(d => (typeof TAT_SLA_MINS !== 'undefined' && TAT_SLA_MINS[d]) || 180)) : 180;
+        const overdue = mins > maxSla;
+        const score = (isCrit ? 100000 : 0) + (overdue ? 10000 : 0) + mins;
+        return { v, isCrit, overdue, mins, score };
+      })
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 3);
+
+    const payMix = { Cash: 0, InstaPay: 0, Card: 0, Contract: 0 };
+    todayV.forEach(v => {
+      const m = v.payMethod || 'Cash';
+      payMix[m] = (payMix[m] || 0) + (Number(v.paid) || 0);
+    });
+    const payTot = Math.max(1, Object.values(payMix).reduce((a, b) => a + b, 0));
+    const payColors = { Cash: '#10b981', InstaPay: '#6366f1', Card: '#0ea5e9', Contract: '#f59e0b' };
+    const paySegsHtml = Object.keys(payMix).map(k => {
+      const w = Math.round((payMix[k] / payTot) * 100);
+      return w > 0 ? `<div class="bento-pay-seg" style="width:${w}%;background:${payColors[k]}" title="${k}: ${payMix[k].toLocaleString()} EGP (${w}%)"></div>` : '';
+    }).join('');
+    const payLegendHtml = Object.keys(payMix).filter(k => payMix[k] > 0).map(k => {
+      const w = Math.round((payMix[k] / payTot) * 100);
+      return `<span><i class="bento-pay-dot" style="background:${payColors[k]}"></i>${k} ${w}%</span>`;
+    }).join('') || `<span>${isAr ? 'لا توجد تحصيلات مسجلة اليوم بعد' : 'No collections recorded today yet'}</span>`;
 
     document.getElementById('kpiGrid').innerHTML = `
       <div class="kpi-bar">
@@ -1688,52 +1742,116 @@
         </div>
         <div class="kpi-bar-actions">
           <button type="button" class="kpi-eye-btn ${ui.hideMoney?'masked':''}" id="btnToggleMoney" title="${ui.hideMoney?'Show financial amounts':'Hide financial amounts'}">${ui.hideMoney?'🙈':'👁️'}</button>
-          <button type="button" class="kpi-toggle-btn" id="btnToggleKpiDrawer">${ui.kpiExpanded?'▴ Hide':'▾ Details'}</button>
+          <button type="button" class="kpi-toggle-btn" id="btnToggleKpiDrawer">${ui.kpiExpanded ? (isAr?'▴ إخفاء':'▴ Hide') : (isAr?'▾ لوحة Bento':'▾ Dashboard')}</button>
         </div>
       </div>
       <div class="kpi-progress-track" title="Today's Completion: ${todayApproved}/${todayV.length} Approved (${pct}%)">
         <div class="kpi-progress-fill" style="width:${pct}%"></div>
       </div>
       ${ui.kpiExpanded ? `
-      <div class="kpi-drawer">
-        <div class="kpi-drawer-grid">
-          <button type="button" class="kpi-tile ${act('today')}" data-kpi-filter="today">
-            <div><div class="kpi-tile-lbl">Today's Visits</div><div class="kpi-tile-val">${todayV.length}</div><div class="kpi-tile-sub">${todayApproved} approved</div></div>
-            <div class="kpi-tile-ico" style="background:var(--teal-soft);color:var(--teal-dark)">🧪</div>
-          </button>
-          <button type="button" class="kpi-tile ${act('pending')}" data-kpi-filter="pending">
-            <div><div class="kpi-tile-lbl">Pending / Review</div><div class="kpi-tile-val">${pending} / ${review}</div><div class="kpi-tile-sub">Tap to filter</div></div>
-            <div class="kpi-tile-ico" style="background:var(--amber-soft);color:var(--amber)">⏳</div>
-          </button>
-          <button type="button" class="kpi-tile ${act('approved')}" data-kpi-filter="approved">
-            <div><div class="kpi-tile-lbl">Approved Ready</div><div class="kpi-tile-val" style="color:var(--green)">${approved}</div><div class="kpi-tile-sub">Ready to print</div></div>
-            <div class="kpi-tile-ico" style="background:var(--green-soft);color:var(--green)">✓</div>
-          </button>
-          <button type="button" class="kpi-tile" data-kpi-goto="finance">
-            <div><div class="kpi-tile-lbl">Today Collected</div><div class="kpi-tile-val">${moneyTxt(revenue)} <span style="font-size:11px;font-weight:700;color:var(--muted)">EGP</span></div><div class="kpi-tile-sub">Open Daily Close</div></div>
-            <div class="kpi-tile-ico" style="background:var(--blue-soft);color:var(--blue)">💳</div>
-          </button>
-          <button type="button" class="kpi-tile ${act('due')}" data-kpi-filter="due">
-            <div><div class="kpi-tile-lbl">Total Balance Due</div><div class="kpi-tile-val" style="color:${due>0?'var(--red)':'var(--navy)'}">${moneyTxt(due)} <span style="font-size:11px;font-weight:700;color:var(--muted)">EGP</span></div><div class="kpi-tile-sub">Tap for due list</div></div>
-            <div class="kpi-tile-ico" style="background:var(--red-soft);color:var(--red)">🧾</div>
-          </button>
-          <button type="button" class="kpi-tile ${act('lab2lab')}" data-kpi-filter="lab2lab">
-            <div><div class="kpi-tile-lbl">Lab-to-Lab Today</div><div class="kpi-tile-val" style="color:#4338ca">${todayL2L.length} <span style="font-size:11px;font-weight:700;color:var(--muted)">(${moneyTxt(todayL2LAmt)})</span></div><div class="kpi-tile-sub">${allL2LCount} total partner</div></div>
-            <div class="kpi-tile-ico" style="background:#eef2ff;color:#4338ca">🏥</div>
-          </button>
-        </div>
-        ${(awaitingSample>0 || criticalCount>0) ? `
-        <div class="kpi-alerts-row">
-          ${awaitingSample>0 ? `<button type="button" class="kpi-alert-pill sample ${act('awaiting_sample')}" data-kpi-filter="awaiting_sample">🩸 ${awaitingSample} Awaiting Sample Collection</button>` : ''}
-          ${criticalCount>0 ? `<button type="button" class="kpi-alert-pill crit ${act('critical')}" data-kpi-filter="critical">⚠️ ${criticalCount} Critical Result${criticalCount>1?'s':''} — Review Now</button>` : ''}
-        </div>` : ''}
-        <div class="kpi-quick-row">
-          <div class="kpi-comp-txt">Daily Progress: <strong>${pct}%</strong> (${todayApproved}/${todayV.length} today approved)</div>
-          <div class="kpi-quick-btns">
-            ${f!=='all' ? `<button type="button" class="kpi-qbtn" data-kpi-filter="all">✕ Clear Filter</button>` : ''}
-            <button type="button" class="kpi-qbtn" data-kpi-goto="finance">📊 Daily Close &amp; L2L</button>
-            <button type="button" class="kpi-qbtn primary" data-kpi-goto="register">+ New Visit</button>
+      <div class="bento-grid">
+        <!-- Bento Card 1: Today's Lab Pulse -->
+        <div class="bento-card bento-pulse">
+          <div class="bento-hdr">
+            <div class="bento-title">⚡ ${isAr ? 'نبض المعمل اليوم' : "Today's Lab Pulse"}</div>
+            <span class="bento-badge">⏱ TAT ${tatLbl}</span>
           </div>
+          <div class="bento-pulse-body">
+            <div class="bento-ring-wrap" title="${todayApproved}/${todayV.length} Approved Today">
+              <svg class="bento-ring-svg" viewBox="0 0 84 84">
+                <defs>
+                  <linearGradient id="bentoPulseGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#14b8a6"/>
+                    <stop offset="100%" stop-color="#10b981"/>
+                  </linearGradient>
+                </defs>
+                <circle class="bento-ring-bg" cx="42" cy="42" r="${ringR}"/>
+                <circle class="bento-ring-fg" cx="42" cy="42" r="${ringR}" stroke-dasharray="${ringCirc.toFixed(1)}" stroke-dashoffset="${ringOffset.toFixed(1)}"/>
+              </svg>
+              <div class="bento-ring-center">
+                <span class="bento-ring-pct">${pct}%</span>
+                <span class="bento-ring-sub">${todayApproved}/${todayV.length}</span>
+              </div>
+            </div>
+            <div class="bento-pulse-stats">
+              <button type="button" class="bento-stat-btn ${act('today')}" data-kpi-filter="today">
+                <div class="bento-stat-lbl">${isAr ? 'حالات اليوم' : 'Today'}</div>
+                <div class="bento-stat-val">${todayV.length}</div>
+              </button>
+              <button type="button" class="bento-stat-btn ${act('pending')}" data-kpi-filter="pending">
+                <div class="bento-stat-lbl">${isAr ? 'قيد العمل' : 'Pending'}</div>
+                <div class="bento-stat-val" style="color:var(--amber)">${pending + review}</div>
+              </button>
+              <button type="button" class="bento-stat-btn ${act('approved')}" data-kpi-filter="approved">
+                <div class="bento-stat-lbl">${isAr ? 'معتمد وجاهز' : 'Approved'}</div>
+                <div class="bento-stat-val" style="color:var(--green)">${approved}</div>
+              </button>
+              <button type="button" class="bento-stat-btn ${act('awaiting_sample')}" data-kpi-filter="awaiting_sample">
+                <div class="bento-stat-lbl">${isAr ? 'بانتظار السحب' : 'Awaiting'}</div>
+                <div class="bento-stat-val" style="color:${awaitingSample>0?'#d97706':'var(--muted)'}">${awaitingSample}</div>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bento Card 2: Live Queue & SLA Watchlist -->
+        <div class="bento-card bento-watch">
+          <div class="bento-hdr">
+            <div class="bento-title">🎯 ${isAr ? 'رادار الانتظار والأولويات' : 'Live Queue &amp; SLA Watch'}</div>
+            <span class="bento-badge ${criticalCount>0 ? 'crit' : (tatToday.pendingOverdue>0 ? 'warn' : '')}">
+              ${criticalCount>0 ? `⚠️ ${criticalCount} Crit` : (tatToday.pendingOverdue>0 ? `🚨 ${tatToday.pendingOverdue} SLA` : `${pending+review} Active`)}
+            </span>
+          </div>
+          <div class="bento-watch-list">
+            ${activeWatch.length ? activeWatch.map(item => {
+              const p = getPatient(item.v.patientId);
+              const ageStr = (typeof fmtTatMins === 'function') ? fmtTatMins(item.mins) : (item.mins + 'm');
+              const cls = item.isCrit ? 'is-crit' : (item.overdue ? 'is-overdue' : '');
+              const tag = item.isCrit ? '🚨 CRITICAL' : (item.overdue ? `⏳ ${ageStr} (SLA)` : `⏱ ${ageStr}`);
+              return `<div class="bento-watch-row ${cls}">
+                <div class="bento-watch-info">
+                  <div class="bento-watch-name" dir="auto">${esc(p.name)}</div>
+                  <div class="bento-watch-meta"><span>${esc(item.v.id)}</span><span>•</span><span>${tag}</span></div>
+                </div>
+                <button type="button" class="bento-watch-go" data-bento-open-bench="${esc(item.v.id)}">${isAr ? 'نتائج ←' : 'Bench →'}</button>
+              </div>`;
+            }).join('') : `
+              <div class="bento-watch-empty">
+                <div style="font-size:20px">✨</div>
+                <div>${isAr ? 'كل الحالات تحت السيطرة — لا توجد حالات متأخرة' : 'All cases on track — zero overdue visits'}</div>
+              </div>
+            `}
+          </div>
+        </div>
+
+        <!-- Bento Card 3: Smart Collections & Privacy Blur -->
+        <div class="bento-card bento-collections">
+          <div class="bento-hdr">
+            <div class="bento-title">💳 ${isAr ? 'ملخص التحصيل الذكي' : 'Smart Collections'}</div>
+            <button type="button" class="bento-badge" data-kpi-goto="finance" style="cursor:pointer">${isAr ? 'التقفيل ↗' : 'Daily Close ↗'}</button>
+          </div>
+          <div class="bento-fin-hero" data-kpi-goto="finance" title="Open Daily Close &amp; Finance">
+            <div>
+              <div class="bento-fin-hero-lbl">${isAr ? 'تحصيل اليوم' : 'Collected Today'}</div>
+              <div class="bento-fin-hero-val">${moneyBlurHtml(revenue)}<small>EGP</small></div>
+            </div>
+            <div style="text-align:end">
+              <div class="bento-fin-hero-lbl">${isAr ? 'شركاء اليوم' : 'L2L Today'}</div>
+              <div style="font-size:14px;font-weight:800;color:#fcd34d">${todayL2L.length} <span style="font-size:11px;opacity:.85">(${moneyBlurHtml(todayL2LAmt)})</span></div>
+            </div>
+          </div>
+          <div class="bento-fin-subgrid">
+            <button type="button" class="bento-stat-btn ${act('due')}" data-kpi-filter="due">
+              <div class="bento-stat-lbl">${isAr ? 'إجمالي المتبقي' : 'Total Due'}</div>
+              <div class="bento-stat-val" style="color:${due>0?'var(--red)':'var(--green)'}">${moneyBlurHtml(due)}</div>
+            </button>
+            <button type="button" class="bento-stat-btn ${act('lab2lab')}" data-kpi-filter="lab2lab">
+              <div class="bento-stat-lbl">${isAr ? 'كل حالات الشركاء' : 'All L2L Visits'}</div>
+              <div class="bento-stat-val" style="color:#4338ca">${allL2LCount}</div>
+            </button>
+          </div>
+          <div class="bento-pay-bar">${paySegsHtml}</div>
+          <div class="bento-pay-legend">${payLegendHtml}</div>
         </div>
       </div>` : ''}
     `;
@@ -5397,6 +5515,28 @@
     switchView(v);
   });
   document.addEventListener('click', e=>{
+    const bentoBench = e.target.closest('[data-bento-open-bench]');
+    if(bentoBench){
+      const vid = bentoBench.getAttribute('data-bento-open-bench');
+      if(vid){
+        ui.benchVisitId = vid;
+        switchView('bench');
+        try{ window.scrollTo({top:0, behavior:'smooth'}); }catch(_){}
+      }
+      return;
+    }
+    const moreBtn = e.target.closest('#mobileBottomNav [data-mbn-more]');
+    if(moreBtn){
+      e.preventDefault();
+      const sb = document.getElementById('sidebar');
+      const bd = document.getElementById('sbBackdrop');
+      if(sb){
+        const willOpen = !sb.classList.contains('open');
+        sb.classList.toggle('open', willOpen);
+        if(bd) bd.classList.toggle('open', willOpen);
+      }
+      return;
+    }
     const b = e.target.closest('#mobileBottomNav [data-mbn-view]');
     if(!b) return;
     e.preventDefault();
@@ -6990,19 +7130,22 @@
       const k = b.getAttribute('data-qview');
       if(qMap[k]) b.textContent = qMap[k];
     });
-    // Mobile Bottom Nav
+    // Mobile Bottom Floating Dock (#8)
     const mbnMap = {
       visits: isAr ? 'الزيارات' : 'Visits',
-      register: isAr ? 'جديد' : 'New',
       bench: isAr ? 'النتائج' : 'Results',
+      register: isAr ? 'جديد' : 'New',
+      finance: isAr ? 'الماليات' : 'Finance',
       fasttext: isAr ? 'قراءة صور' : 'AI Scan',
       lab2lab: isAr ? 'الشركاء' : 'Partners'
     };
     document.querySelectorAll('#mobileBottomNav [data-mbn-view]').forEach(b=>{
       const k = b.getAttribute('data-mbn-view');
-      const spans = b.querySelectorAll('span');
-      if(spans[1] && mbnMap[k]) spans[1].textContent = mbnMap[k];
+      const lbl = b.querySelector('.mbn-lbl') || b.querySelectorAll('span')[1];
+      if(lbl && mbnMap[k]) lbl.textContent = mbnMap[k];
     });
+    const moreLbl = document.querySelector('#mbnMoreBtn .mbn-lbl');
+    if(moreLbl) moreLbl.textContent = isAr ? 'المزيد' : 'More';
     // Visits Search & View Mode
     const vs = document.getElementById('visitSearch');
     if(vs) vs.placeholder = isAr ? 'ابحث باسم المريض، التليفون، رقم الزيارة، أو الطبيب...' : 'Search patient name, phone, Visit #, Patient ID, or doctor...';
