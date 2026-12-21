@@ -13771,8 +13771,15 @@
   function registerPwaServiceWorker(){
     const swLbl = document.getElementById('swStatusLbl');
     if('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')){
-      navigator.serviceWorker.register('./sw.js').then(reg => {
-        if(swLbl) swLbl.textContent = '✅ جاهز للعمل Offline (v3.9)';
+      let reloadedForSw = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if(reloadedForSw) return;
+        reloadedForSw = true;
+        window.location.reload();
+      });
+      navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(reg => {
+        if(swLbl) swLbl.textContent = '✅ جاهز للعمل Offline (v4.29)';
+        try{ reg.update(); }catch(_){}
         reg.addEventListener('updatefound', () => {
           const nw = reg.installing;
           if(nw) nw.addEventListener('statechange', () => {

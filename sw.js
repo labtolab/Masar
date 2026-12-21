@@ -1,14 +1,14 @@
-// AAHL Lab — Smart Offline-Ready Service Worker (v3.12)
-const CACHE_NAME = 'aahl-lab-pwa-v4.28';
+// AAHL Lab — Smart Offline-Ready Service Worker (v4.29)
+const CACHE_NAME = 'aahl-lab-pwa-v4.29';
 const CORE_ASSETS = [
   './',
   './index.html',
-  './styles.css',
-  './catalog.js',
-  './js/cloud-auth.js',
-  './js/qr-code.js',
-  './js/lis-core.js',
-  './js/auth-gate.js',
+  './styles.css?v=4.29',
+  './catalog.js?v=4.29',
+  './js/cloud-auth.js?v=4.29',
+  './js/qr-code.js?v=4.29',
+  './js/lis-core.js?v=4.29',
+  './js/auth-gate.js?v=4.29',
   './micro.html',
   './r.html',
   './b.html',
@@ -22,7 +22,9 @@ const CORE_ASSETS = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(CORE_ASSETS).catch(() => {}))
+      .then((cache) => Promise.all(
+        CORE_ASSETS.map((u) => cache.add(new Request(u, { cache: 'reload' })).catch(() => {}))
+      ))
       .then(() => self.skipWaiting())
   );
 });
@@ -55,11 +57,11 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-First for same-origin app files so GitHub Pages updates apply immediately when online,
-  // with instant offline cache fallback when internet is disconnected!
+  // Network-First (bypassing stale HTTP max-age cache via 'no-cache' ETag revalidation)
+  // so GitHub Pages updates apply immediately when online, with instant offline fallback!
   if (url.origin === self.location.origin) {
     event.respondWith(
-      fetch(req)
+      fetch(req, { cache: 'no-cache' })
         .then((netRes) => {
           if (netRes && netRes.status === 200) {
             const copy = netRes.clone();
