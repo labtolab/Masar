@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -35,7 +35,7 @@
     text-align:center;
   }
   .login-logo{
-    width:88px;height:88px;margin:0 auto 14px;border-radius:16px;
+    width:124px;height:124px;margin:0 auto 14px;border-radius:16px;
     background:linear-gradient(135deg,#b8860b,#f5d061);color:#0a1628;
     display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:900;
     box-shadow:0 6px 26px rgba(212,175,55,.38);
@@ -79,7 +79,7 @@
   .hero-top{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px}
   .brand-box{display:flex;align-items:center;gap:14px}
   .brand-ic{
-    width:64px;height:64px;border-radius:50%;
+    width:80px;height:80px;border-radius:50%;
     background:linear-gradient(135deg,#b8860b,#f5d061);color:#0a1628;
     display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:900;
     box-shadow:0 4px 20px rgba(212,175,55,.38);flex-shrink:0;
@@ -347,12 +347,12 @@
 
 <div id="loginScreen">
   <div class="login-card">
-    <div class="login-logo" style="background:#fff;padding:3px;border-radius:50%;overflow:hidden;box-shadow:0 8px 22px rgba(15,118,110,.28);"><img src="icon-192.png" alt="AAHL LAB" style="width:100%;height:100%;object-fit:contain;border-radius:50%;display:block;"></div>
-    <h1>بوابة بلوكتشين للنتائج والمطالبات</h1>
-    <p>معمل مسار للتحاليل الطبية — Blockchain Labs Partner Portal</p>
-    <input type="password" id="pinInput" placeholder="أدخل كود الدخول (PIN)" autocomplete="off">
+    <div class="login-logo" style="background:#fff;padding:0;border-radius:50%;overflow:hidden;box-shadow:0 10px 26px rgba(15,118,110,.38);"><img src="icon-512.png" alt="AAHL LAB" style="width:100%;height:100%;object-fit:contain;border-radius:50%;display:block;"></div>
+    <h1>Blockchain Results &amp; Claims Portal</h1>
+    <p>AAHL Lab — Blockchain Medical Laboratory Partner Portal</p>
+    <input type="password" id="pinInput" placeholder="Enter Access PIN" autocomplete="off">
     <div class="login-err" id="loginErr"></div>
-    <button type="button" class="btn teal" id="btnLogin" style="width:100%;justify-content:center;padding:13px;font-size:15px">🔓 دخول آمن للبوابة</button>
+    <button type="button" class="btn teal" id="btnLogin" style="width:100%;justify-content:center;padding:13px;font-size:15px">🔓 Secure Sign In</button>
     <div class="login-credit">
       <span class="cr-lbl">Powered &amp; Supervised</span>
       <b>by Dr. Ahmed Saleh</b>
@@ -365,10 +365,10 @@
   <div class="hero">
     <div class="hero-top">
       <div class="brand-box">
-        <div class="brand-ic" style="background:#fff;padding:2px;border-radius:50%;overflow:hidden;"><img src="icon-192.png" alt="AAHL LAB" style="width:100%;height:100%;object-fit:contain;border-radius:50%;display:block;"></div>
+        <div class="brand-ic" style="background:#fff;padding:0;border-radius:50%;overflow:hidden;"><img src="icon-512.png" alt="AAHL LAB" style="width:100%;height:100%;object-fit:contain;border-radius:50%;display:block;"></div>
         <div>
-          <h2>بوابة بلوكتشين — معمل مسار للتحاليل الطبية</h2>
-          <small><span class="pulse-dot"></span><span id="lastSyncLbl">جاري الاتصال بالسحابة...</span></small>
+          <h2>Blockchain Labs — Results &amp; Claims Portal</h2>
+          <small><span class="pulse-dot"></span><span id="lastSyncLbl">Connecting to cloud...</span></small>
         </div>
       </div>
       <div class="hero-right">
@@ -380,13 +380,13 @@
             <a class="dr-exec-phone" href="tel:01150045554">📞 01150045554</a>
           </div>
         </div>
-        <button type="button" class="btn teal mini" id="btnRefresh">🔄 تحديث</button>
-        <button type="button" class="btn mini" id="btnLogout">خروج</button>
+        <button type="button" class="btn teal mini" id="btnRefresh">🔄 Refresh</button>
+        <button type="button" class="btn mini" id="btnLogout">Sign Out</button>
       </div>
     </div>
     <div class="tabs">
-      <button type="button" class="tab-btn active" data-tab="results">🧪 تقارير النتائج (<span id="cntRes">0</span>)</button>
-      <button type="button" class="tab-btn" data-tab="claims">💰 المطالبات المالية وحالة السداد (<span id="cntClm">0</span>)</button>
+      <button type="button" class="tab-btn active" data-tab="results">🧪 Lab Results (<span id="cntRes">0</span>)</button>
+      <button type="button" class="tab-btn" data-tab="claims">💰 Financial Claims (<span id="cntClm">0</span>)</button>
     </div>
   </div>
 
@@ -395,10 +395,10 @@
   <div id="tabResults">
     <div class="card">
       <div class="toolbar">
-        <input type="text" id="resSearch" placeholder="🔎 بحث بكود المريض أو رقم Lab Ref أو التاريخ...">
+        <input type="text" id="resSearch" placeholder="🔎 Search by Patient Code, Lab Ref, or Date...">
         <select id="resFilter">
-          <option value="all">كل الحالات</option>
-          <option value="flagged">Equivocal / Reactive فقط</option>
+          <option value="all">All Cases</option>
+          <option value="flagged">Equivocal / Reactive Only</option>
         </select>
       </div>
       <div id="resList"></div>
@@ -409,9 +409,9 @@
     <div class="card">
       <div class="toolbar">
         <select id="clmFilter">
-          <option value="all">كل المطالبات</option>
-          <option value="unpaid">⏳ غير مسددة فقط</option>
-          <option value="paid">✅ مسددة فقط</option>
+          <option value="all">All Claims</option>
+          <option value="unpaid">⏳ Unpaid Only</option>
+          <option value="paid">✅ Paid Only</option>
         </select>
       </div>
       <div id="clmList"></div>
@@ -480,6 +480,10 @@
       if(s === 'positive' || s === 'reactive') return {label:'Reactive', num:'', color:'#C0392B', kind:'pos'};
       return null;
     }
+    const lowTxt = String(raw || '').trim().toLowerCase();
+    if(/^(non[\s-]*reactive|negative|neg|nr)$/i.test(lowTxt)) return {label:'Non-Reactive', num:'', color:'#16794C', kind:'neg'};
+    if(/^(equivocal|borderline|eq)$/i.test(lowTxt)) return {label:'Equivocal', num:'', color:'#B7791F', kind:'eq'};
+    if(/^(reactive|positive|pos)$/i.test(lowTxt)) return {label:'Reactive', num:'', color:'#C0392B', kind:'pos'};
     const t = String(raw || '').trim();
     if(t === '' || isNaN(Number(t))) return null;
     const x = Number(t);
@@ -519,7 +523,22 @@
       portalData = {
         portalPin: String(parsed.portalPin || (doc.fields.portalPin && doc.fields.portalPin.stringValue) || '2026').trim(),
         batches: Array.isArray(parsed.batches) ? parsed.batches : [],
-        claims: Array.isArray(parsed.claims) ? parsed.claims.map(c => (c && Array.isArray(c.cases) && c.cases.length) ? Object.assign({}, c, { grandTotal: calcClaimGrandTotal(c) }) : c) : [],
+        claims: (() => {
+          const raw = Array.isArray(parsed.claims) ? parsed.claims : [];
+          const map = new Map();
+          raw.forEach(c => {
+            if(!c) return;
+            const norm = (Array.isArray(c.cases) && c.cases.length) ? Object.assign({}, c, { grandTotal: calcClaimGrandTotal(c) }) : c;
+            const k = String(norm.dateKey || norm.ref || norm.id || '').trim().toUpperCase();
+            if(!map.has(k)){ map.set(k, norm); }
+            else {
+              const ex = map.get(k);
+              const win = ((norm.cases||[]).length >= (ex.cases||[]).length) ? norm : ex;
+              map.set(k, Object.assign({}, ex, win, { paid: !!(ex.paid || norm.paid), paidAt: ex.paidAt || norm.paidAt || '' }));
+            }
+          });
+          return Array.from(map.values());
+        })(),
         updatedAt: parsed.updatedAt || ''
       };
     }
@@ -540,14 +559,14 @@
     document.getElementById('cntRes').textContent = totalCases;
     document.getElementById('cntClm').textContent = portalData.claims.length;
     document.getElementById('lastSyncLbl').textContent = portalData.updatedAt
-      ? 'آخر تحديث من المعمل: ' + new Date(portalData.updatedAt).toLocaleString('ar-EG')
-      : 'متصل بالبوابة المعتمدة';
+      ? 'Last synced: ' + new Date(portalData.updatedAt).toLocaleString('en-GB')
+      : 'Connected to Cloud Portal';
 
     document.getElementById('portalKpis').innerHTML =
-      `<div class="kpi"><div class="lbl">إجمالي الحالات المتاحة</div><div class="val">${totalCases}</div></div>` +
-      `<div class="kpi"><div class="lbl">إجمالي المطالبات</div><div class="val">${totIssued.toLocaleString('en-US')} ج.م</div></div>` +
-      `<div class="kpi"><div class="lbl">تم سداده</div><div class="val" style="color:#4ade80">${totPaid.toLocaleString('en-US')} ج.م</div></div>` +
-      `<div class="kpi"><div class="lbl">متبقي للسداد</div><div class="val" style="color:#fbbf24">${totUnpaid.toLocaleString('en-US')} ج.م</div></div>`;
+      `<div class="kpi"><div class="lbl">Ready Cases</div><div class="val">${totalCases}</div></div>` +
+      `<div class="kpi"><div class="lbl">Total Claims</div><div class="val">${totIssued.toLocaleString('en-US')} EGP</div></div>` +
+      `<div class="kpi"><div class="lbl">Paid</div><div class="val" style="color:#4ade80">${totPaid.toLocaleString('en-US')} EGP</div></div>` +
+      `<div class="kpi"><div class="lbl">Balance Due</div><div class="val" style="color:#fbbf24">${totUnpaid.toLocaleString('en-US')} EGP</div></div>`;
 
     renderResultsList();
     renderClaimsList();
@@ -564,7 +583,7 @@
       return (c.code||'').toLowerCase().includes(q) || (c.labRef||'').toLowerCase().includes(q) || (b.date||'').toLowerCase().includes(q) || (b.dateAr||'').toLowerCase().includes(q);
     }));
     if(!batches.length){
-      el.innerHTML = '<div style="text-align:center;padding:24px;color:#94a3b8">لا توجد نتائج جاهزة للعرض حالياً (تظهر الحالات فور تسجيل نتائجها).</div>';
+      el.innerHTML = '<div style="text-align:center;padding:24px;color:#94a3b8">No completed results available yet.</div>';
       return;
     }
     el.innerHTML = batches.map(b => {
@@ -578,10 +597,10 @@
       }).join('');
       return `<div class="day-box">` +
         `<div class="day-hdr">` +
-          `<div><b>📅 كشف يوم ${esc(b.dateAr || b.date)}</b> <span style="font-size:12px;color:#94a3b8">(${readyCount} حالة جاهزة)</span></div>` +
+          `<div><b>📅 Batch: ${esc(b.date || b.dateAr)}</b> <span style="font-size:12px;color:#94a3b8">(${readyCount} ready)</span></div>` +
           `<div class="claim-actions">` +
-            `<button type="button" class="btn teal mini" data-print-day="${b.id}">🖨️ تحميل / طباعة تقارير اليوم PDF</button>` +
-            `<button type="button" class="btn wa mini" data-wa-day="${b.id}" title="توليد وإرسال نتائج اليوم بصيغة PDF عبر واتساب"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.82 9.82 0 0 0 12.04 2zm5.79 14.01c-.24.68-1.42 1.3-1.97 1.38-.51.08-1.15.11-1.85-.11-.43-.14-.98-.32-1.69-.63-2.97-1.28-4.91-4.29-5.06-4.49-.15-.2-1.21-1.61-1.21-3.07s.77-2.18 1.04-2.48c.27-.3.59-.37.79-.37h.57c.18 0 .43-.07.67.51.25.6.84 2.06.91 2.21.07.15.12.32.02.52-.1.2-.15.32-.3.49-.15.17-.31.38-.44.51-.15.15-.3.31-.13.61.17.3.77 1.27 1.65 2.06 1.14 1.01 2.1 1.33 2.4 1.48.3.15.47.12.64-.07.17-.2.74-.86.94-1.16.2-.3.4-.25.67-.15.27.1 1.73.82 2.03.97.3.15.5.22.57.35.07.12.07.72-.17 1.4z"/></svg><span>إرسال واتساب PDF</span></button>` +
+            `<button type="button" class="btn teal mini" data-print-day="${b.id}">🖨️ Print / Download PDF</button>` +
+            `<button type="button" class="btn wa mini" data-wa-day="${b.id}" title="Generate & Share Day Results PDF on WhatsApp"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.82 9.82 0 0 0 12.04 2zm5.79 14.01c-.24.68-1.42 1.3-1.97 1.38-.51.08-1.15.11-1.85-.11-.43-.14-.98-.32-1.69-.63-2.97-1.28-4.91-4.29-5.06-4.49-.15-.2-1.21-1.61-1.21-3.07s.77-2.18 1.04-2.48c.27-.3.59-.37.79-.37h.57c.18 0 .43-.07.67.51.25.6.84 2.06.91 2.21.07.15.12.32.02.52-.1.2-.15.32-.3.49-.15.17-.31.38-.44.51-.15.15-.3.31-.13.61.17.3.77 1.27 1.65 2.06 1.14 1.01 2.1 1.33 2.4 1.48.3.15.47.12.64-.07.17-.2.74-.86.94-1.16.2-.3.4-.25.67-.15.27.1 1.73.82 2.03.97.3.15.5.22.57.35.07.12.07.72-.17 1.4z"/></svg><span>WhatsApp PDF</span></button>` +
           `</div>` +
         `</div>` +
         `<div class="day-body">${pills}</div>` +
@@ -594,21 +613,21 @@
     const el = document.getElementById('clmList');
     const list = portalData.claims.filter(c => flt === 'all' || (flt === 'paid' ? !!c.paid : !c.paid));
     if(!list.length){
-      el.innerHTML = '<div style="text-align:center;padding:24px;color:#94a3b8">لا توجد مطالبات مالية متاحة.</div>';
+      el.innerHTML = '<div style="text-align:center;padding:24px;color:#94a3b8">No financial claims available.</div>';
       return;
     }
     el.innerHTML = list.map(cl => {
       const isPaid = !!cl.paid;
       return `<div class="claim-row ${isPaid ? 'paid' : ''}">` +
         `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">` +
-          `<b>📄 ${esc(cl.ref)}</b> · <span>${esc(cl.dateAr)}</span> · ` +
-          `<b style="color:#2dd4bf">${Number(cl.grandTotal||0).toLocaleString('en-US')} ج.م</b> ` +
-          `<span style="font-size:12px;color:#94a3b8">(${(cl.cases||[]).length} حالة)</span>` +
-          `<span class="badge ${isPaid ? 'paid' : 'unpaid'}">${isPaid ? '✅ تم السداد' + (cl.paidAt ? ' (' + esc(cl.paidAt) + ')' : '') : '⏳ غير مسددة'}</span>` +
+          `<b>📄 ${esc(cl.ref)}</b> · <span>${esc(cl.dateEn || cl.dateAr)}</span> · ` +
+          `<b style="color:#2dd4bf">${Number(cl.grandTotal||0).toLocaleString('en-US')} EGP</b> ` +
+          `<span style="font-size:12px;color:#94a3b8">(${(cl.cases||[]).length} cases)</span>` +
+          `<span class="badge ${isPaid ? 'paid' : 'unpaid'}">${isPaid ? '✅ Paid' + (cl.paidAt ? ' (' + esc(cl.paidAt) + ')' : '') : '⏳ Unpaid'}</span>` +
         `</div>` +
         `<div class="claim-actions">` +
-          `<button type="button" class="btn teal mini" data-print-claim="${cl.id}">🖨️ تحميل / طباعة المطالبة PDF</button>` +
-          `<button type="button" class="btn wa mini" data-wa-claim="${cl.id}" title="توليد وإرسال المطالبة المالية بصيغة PDF عبر واتساب"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.82 9.82 0 0 0 12.04 2zm5.79 14.01c-.24.68-1.42 1.3-1.97 1.38-.51.08-1.15.11-1.85-.11-.43-.14-.98-.32-1.69-.63-2.97-1.28-4.91-4.29-5.06-4.49-.15-.2-1.21-1.61-1.21-3.07s.77-2.18 1.04-2.48c.27-.3.59-.37.79-.37h.57c.18 0 .43-.07.67.51.25.6.84 2.06.91 2.21.07.15.12.32.02.52-.1.2-.15.32-.3.49-.15.17-.31.38-.44.51-.15.15-.3.31-.13.61.17.3.77 1.27 1.65 2.06 1.14 1.01 2.1 1.33 2.4 1.48.3.15.47.12.64-.07.17-.2.74-.86.94-1.16.2-.3.4-.25.67-.15.27.1 1.73.82 2.03.97.3.15.5.22.57.35.07.12.07.72-.17 1.4z"/></svg><span>إرسال واتساب PDF</span></button>` +
+          `<button type="button" class="btn teal mini" data-print-claim="${cl.id}">🖨️ Print / Download PDF</button>` +
+          `<button type="button" class="btn wa mini" data-wa-claim="${cl.id}" title="Generate & Share Claim PDF on WhatsApp"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.82 9.82 0 0 0 12.04 2zm5.79 14.01c-.24.68-1.42 1.3-1.97 1.38-.51.08-1.15.11-1.85-.11-.43-.14-.98-.32-1.69-.63-2.97-1.28-4.91-4.29-5.06-4.49-.15-.2-1.21-1.61-1.21-3.07s.77-2.18 1.04-2.48c.27-.3.59-.37.79-.37h.57c.18 0 .43-.07.67.51.25.6.84 2.06.91 2.21.07.15.12.32.02.52-.1.2-.15.32-.3.49-.15.17-.31.38-.44.51-.15.15-.3.31-.13.61.17.3.77 1.27 1.65 2.06 1.14 1.01 2.1 1.33 2.4 1.48.3.15.47.12.64-.07.17-.2.74-.86.94-1.16.2-.3.4-.25.67-.15.27.1 1.73.82 2.03.97.3.15.5.22.57.35.07.12.07.72-.17 1.4z"/></svg><span>WhatsApp PDF</span></button>` +
         `</div>` +
       `</div>`;
     }).join('');

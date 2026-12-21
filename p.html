@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>بوابة المعمل الشريك — نتائج التحاليل | معمل مسار للتحاليل الطبية</title>
+<title>بوابة المعمل الشريك — نتائج التحاليل | AAHL LAB</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet">
@@ -31,7 +31,7 @@
     text-align:center;
   }
   .login-logo{
-    width:88px;height:88px;margin:0 auto 14px;border-radius:16px;
+    width:124px;height:124px;margin:0 auto 14px;border-radius:16px;
     background:linear-gradient(135deg,#b8860b,#f5d061);color:#0a1628;
     display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:900;
     box-shadow:0 6px 26px rgba(212,175,55,.38);
@@ -69,7 +69,7 @@
   .hero-top{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px}
   .brand-box{display:flex;align-items:center;gap:14px}
   .brand-ic{
-    width:64px;height:64px;border-radius:50%;
+    width:80px;height:80px;border-radius:50%;
     background:linear-gradient(135deg,#b8860b,#f5d061);color:#0a1628;
     display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:900;
     box-shadow:0 4px 20px rgba(212,175,55,.38);flex-shrink:0;
@@ -249,9 +249,9 @@
 
 <div id="loginScreen">
   <div class="login-card">
-    <div class="login-logo" style="background:#fff;padding:3px;border-radius:50%;overflow:hidden;box-shadow:0 8px 22px rgba(15,118,110,.28);"><img src="icon-192.png" alt="AAHL LAB" style="width:100%;height:100%;object-fit:contain;border-radius:50%;display:block;"></div>
+    <div class="login-logo" style="background:#fff;padding:0;border-radius:50%;overflow:hidden;box-shadow:0 10px 26px rgba(15,118,110,.38);"><img src="icon-512.png" alt="AAHL LAB" style="width:100%;height:100%;object-fit:contain;border-radius:50%;display:block;"></div>
     <h1>بوابة نتائج معمل الرحمة</h1>
-    <p>معمل مسار للتحاليل الطبية — Elrahma Partner Portal</p>
+    <p>AAHL LAB — Elrahma Partner Portal</p>
     <input type="password" id="pinInput" placeholder="أدخل كود الدخول (PIN)" autocomplete="off">
     <div class="login-err" id="loginErr"></div>
     <button type="button" class="btn gold" id="btnLogin" style="width:100%;justify-content:center;padding:13px;font-size:15px">🔓 دخول آمن للبوابة</button>
@@ -267,9 +267,9 @@
   <div class="hero">
     <div class="hero-top">
       <div class="brand-box">
-        <div class="brand-ic" style="background:#fff;padding:2px;border-radius:50%;overflow:hidden;"><img src="icon-192.png" alt="AAHL LAB" style="width:100%;height:100%;object-fit:contain;border-radius:50%;display:block;"></div>
+        <div class="brand-ic" style="background:#fff;padding:0;border-radius:50%;overflow:hidden;"><img src="icon-512.png" alt="AAHL LAB" style="width:100%;height:100%;object-fit:contain;border-radius:50%;display:block;"></div>
         <div>
-          <h2><span id='dynPartnerTitleHdr'>بوابة المعمل الشريك</span> — معمل مسار للتحاليل الطبية</h2>
+          <h2><span id='dynPartnerTitleHdr'>بوابة المعمل الشريك</span> — AAHL LAB</h2>
           <small><span class="pulse-dot"></span><span id="lastSyncLbl">جاري الاتصال بالسحابة...</span></small>
         </div>
       </div>
@@ -299,7 +299,7 @@
   </div>
 
   <div class="portal-footer">
-    <div>معمل مسار للتحاليل الطبية المتخصصة — بوابة نتائج معمل الرحمة المعتمدة</div>
+    <div>AAHL LAB للتحاليل الطبية المتخصصة — بوابة نتائج معمل الرحمة المعتمدة</div>
     <div class="pf-sig">
       <small>Powered &amp; Supervised</small>
       by Dr. Ahmed Saleh <a href="tel:01150045554">📞 01150045554</a>
@@ -333,7 +333,7 @@
 
   async function fetchCloudData(){
     const res = await fetch(FIREBASE_DOC_URL + '?t=' + Date.now(), { cache: 'no-store' });
-    if(!FIREBASE_DOC_URL) throw new Error('الرابط غير مكتمل — برجاء استخدام رابط البوابة المرسل من معمل مسار');
+    if(!FIREBASE_DOC_URL) throw new Error('الرابط غير مكتمل — برجاء استخدام رابط البوابة المرسل من AAHL LAB');
     if(!res.ok){
       if(res.status === 404) return portalData;
       throw new Error('HTTP ' + res.status);
@@ -354,7 +354,7 @@
     const t2 = document.getElementById('dynPartnerTitleHdr');
     if(t1) t1.textContent = 'بوابة ' + nm;
     if(t2) t2.textContent = 'بوابة ' + nm;
-    document.title = 'بوابة ' + nm + ' — نتائج التحاليل | معمل مسار';
+    document.title = 'بوابة ' + nm + ' — نتائج التحاليل | AAHL LAB';
     return portalData;
   }
 
@@ -542,7 +542,7 @@
     });
     return `<div class="a4-page">
       <div class="a4-hdr">
-        <div class="a4-brand">MASAR MEDICAL LABORATORY<small>معمل مسار للتحاليل الطبية — Partner Report (معمل الرحمة)</small></div>
+        <div class="a4-brand">AAHL LAB — CLINICAL LABORATORY<small>AAHL LAB — Partner Report (معمل الرحمة)</small></div>
         <div style="text-align:right;font-size:8.5pt;color:#475569"><b>Powered &amp; Supervised by Dr. Ahmed Saleh</b><br>Tel: 01150045554</div>
       </div>
       <div class="a4-meta-box">
@@ -555,7 +555,7 @@
       </div>
       ${sections}
       <div class="a4-ftr">
-        <span>Masar Medical Laboratory — AAHL Lab (Dr. Ahmed Saleh · 01150045554)</span>
+        <span>AAHL LAB — Clinical Diagnostic Laboratory (Dr. Ahmed Saleh · 01150045554)</span>
         <span>Partner Portal: معمل الرحمة</span>
       </div>
     </div>`;

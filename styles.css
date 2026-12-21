@@ -1,3 +1,14 @@
+/* ============================================================================
+ * AAHL LAB — Clinical Diagnostic LIS Stylesheet (LIS v4.23)
+ * Architecture Map:
+ *   1. Design Tokens (:root) & App Shell / Sidebar
+ *   2. Visits Queue, Reception & Lab Bench Layouts
+ *   3. A4 Clinical Reports, Receipts & Barcode Labels
+ *   4. Dark Mode, Themes, Plausibility Guard & Microbiology Bridge
+ *   5. Lab-to-Lab Studio (Blockchain & El-Rahma) + Executive Dark Theme
+ *   6. Command Dark Pro Sidebar, Settings Control Center & Queue TV
+ *   7. Duotone SVG Icon System & Official HD AAHL Seal
+ * ============================================================================ */
 :root{
   --navy:#0f2942;
   --navy2:#163a5c;
@@ -4096,20 +4107,54 @@ body.dark-mode #view-lab2lab .l2l-hub-icon.ic-sky { color: #38bdf8; }
 body.dark-mode #view-lab2lab .l2l-hub-icon.ic-gold{ color: #fde68a; }
 
 /* === AAHL OFFICIAL LOGO v4.7 === */
-.brand-logo{
-  width:58px;height:58px;border-radius:50%;
-  background:#ffffff;
-  padding:2px;
-  display:flex;align-items:center;justify-content:center;
-  flex-shrink:0;
-  box-shadow:0 4px 16px rgba(15,118,110,.38), 0 0 0 2px rgba(20,184,166,.35);
-  overflow:hidden;
+.brand-logo,
+.sidebar .brand-logo{
+  width:76px !important;
+  height:76px !important;
+  min-width:76px !important;
+  border-radius:50% !important;
+  background:#ffffff !important;
+  padding:0 !important;
+  display:flex !important;
+  align-items:center !important;
+  justify-content:center !important;
+  flex-shrink:0 !important;
+  border:2px solid rgba(45,212,191,.75) !important;
+  box-shadow:0 6px 20px rgba(15,118,110,.45), 0 0 0 3px rgba(20,184,166,.22) !important;
+  overflow:hidden !important;
+}
+body.sb-cmd-collapsed .sidebar .brand-logo,
+.sidebar.collapsed .brand-logo{
+  width:52px !important;
+  height:52px !important;
+  min-width:52px !important;
 }
 .brand-logo-img{
-  width:100%;height:100%;object-fit:contain;border-radius:50%;display:block;
+  width:100% !important;
+  height:100% !important;
+  object-fit:cover !important;
+  border-radius:50% !important;
+  display:block !important;
 }
 .a4-logo-img{
-  width:88px !important;height:88px !important;max-height:88px !important;max-width:88px !important;
-  object-fit:contain;background:#ffffff;padding:2px;border-radius:50%;flex-shrink:0;
-  box-shadow:0 3px 10px rgba(15,23,42,.24);
+  width:112px !important;
+  height:112px !important;
+  max-height:112px !important;
+  max-width:112px !important;
+  object-fit:contain !important;
+  background:#ffffff !important;
+  padding:0 !important;
+  border-radius:50% !important;
+  flex-shrink:0 !important;
+  box-shadow:0 4px 14px rgba(15,23,42,.26) !important;
+  image-rendering:-webkit-optimize-contrast;
+}
+@media print{
+  .a4-logo-img{
+    width:30mm !important;
+    height:30mm !important;
+    max-width:30mm !important;
+    max-height:30mm !important;
+    box-shadow:none !important;
+  }
 }

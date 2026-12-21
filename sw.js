@@ -1,10 +1,13 @@
 // AAHL Lab — Smart Offline-Ready Service Worker (v3.7)
-const CACHE_NAME = 'aahl-lab-pwa-v4.16';
+const CACHE_NAME = 'aahl-lab-pwa-v4.23';
 const CORE_ASSETS = [
   './',
   './index.html',
   './styles.css',
   './catalog.js',
+  './js/cloud-auth.js',
+  './js/lis-core.js',
+  './js/auth-gate.js',
   './micro.html',
   './r.html',
   './b.html',
@@ -44,6 +47,8 @@ self.addEventListener('fetch', (event) => {
 
   // NEVER intercept Firebase Firestore API or external AI APIs — always live network
   if (url.hostname.includes('firestore.googleapis.com') ||
+      url.hostname.includes('identitytoolkit.googleapis.com') ||
+      url.hostname.includes('securetoken.googleapis.com') ||
       url.hostname.includes('generativelanguage.googleapis.com')) {
     return;
   }

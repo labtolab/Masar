@@ -1,0 +1,59 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper: authenticated AAHL Lab staff user (Email/Password in Firebase Auth)
+    function isLabStaff() {
+      return request.auth != null;
+    }
+
+    // ==================== MAIN LIS (AAHL LAB) ====================
+    match /lis_labs/{labId} {
+
+      // App lock password doc: readable by lock screen, writable ONLY by signed-in staff
+      match /meta/auth {
+        allow read: if true;
+        allow write: if isLabStaff();
+      }
+
+      // Lab config, snapshot mirror, archive index, and encrypted AI key vault
+      match /meta/{docId} {
+        allow read, write: if isLabStaff();
+      }
+
+      // Scalable per-entity collections (Unlimited capacity — no 1 MB ceiling!)
+      match /patients/{patientId} {
+        allow read, write: if isLabStaff();
+      }
+      match /visits/{visitId} {
+        allow read, write: if isLabStaff();
+      }
+      match /archives/{monthId} {
+        allow read, write: if isLabStaff();
+      }
+
+      // Partner & Lab-to-Lab Portals (b.html, r.html, p.html)
+      // - Portals read their own published portal snapshot
+      // - Only signed-in lab staff can publish/edit portal data
+      // - El-Rahma Inbox allows partner sample order submissions with strict schema check
+      match /lab_to_lab/{portalDoc} {
+        allow read: if true;
+        allow write: if isLabStaff()
+          || (portalDoc == 'elrahma_inbox'
+              && request.resource.data.keys().hasOnly(['ordersJson', 'updatedAt', 'pendingCount'])
+              && request.resource.data.ordersJson is string
+              && request.resource.data.ordersJson.size() < 400000);
+      }
+    }
+
+    // ==================== MICRO LAB (micro.html) ====================
+    match /labs/{microLabId}/records/{docId} {
+      allow read, write: if isLabStaff();
+    }
+
+    // Default deny everything else
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
