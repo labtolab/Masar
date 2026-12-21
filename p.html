@@ -250,8 +250,8 @@
 <div id="loginScreen">
   <div class="login-card">
     <div class="login-logo" style="background:#fff;padding:0;border-radius:50%;overflow:hidden;box-shadow:0 10px 26px rgba(15,118,110,.38);"><img src="icon-512.png" alt="AAHL LAB" style="width:100%;height:100%;object-fit:contain;border-radius:50%;display:block;"></div>
-    <h1>بوابة نتائج معمل الرحمة</h1>
-    <p>AAHL LAB — Elrahma Partner Portal</p>
+    <h1 id="dynPartnerTitleLogin">بوابة نتائج المعمل الشريك</h1>
+    <p id="dynPartnerSubLogin">AAHL LAB — Lab-to-Lab Partner Portal</p>
     <input type="password" id="pinInput" placeholder="أدخل كود الدخول (PIN)" autocomplete="off">
     <div class="login-err" id="loginErr"></div>
     <button type="button" class="btn gold" id="btnLogin" style="width:100%;justify-content:center;padding:13px;font-size:15px">🔓 دخول آمن للبوابة</button>
@@ -269,7 +269,7 @@
       <div class="brand-box">
         <div class="brand-ic" style="background:#fff;padding:0;border-radius:50%;overflow:hidden;"><img src="icon-512.png" alt="AAHL LAB" style="width:100%;height:100%;object-fit:contain;border-radius:50%;display:block;"></div>
         <div>
-          <h2><span id='dynPartnerTitleHdr'>بوابة المعمل الشريك</span> — AAHL LAB</h2>
+          <h2><span id="dynPartnerTitleHdr">بوابة المعمل الشريك</span> — AAHL LAB</h2>
           <small><span class="pulse-dot"></span><span id="lastSyncLbl">جاري الاتصال بالسحابة...</span></small>
         </div>
       </div>
@@ -299,7 +299,7 @@
   </div>
 
   <div class="portal-footer">
-    <div>AAHL LAB للتحاليل الطبية المتخصصة — بوابة نتائج معمل الرحمة المعتمدة</div>
+    <div id="dynPartnerFooter">AAHL LAB للتحاليل الطبية المتخصصة — بوابة نتائج المعمل الشريك المعتمدة</div>
     <div class="pf-sig">
       <small>Powered &amp; Supervised</small>
       by Dr. Ahmed Saleh <a href="tel:01150045554">📞 01150045554</a>
@@ -325,15 +325,52 @@
   const FIREBASE_DOC_URL = _docName
     ? ('https://firestore.googleapis.com/v1/projects/aahl-lab/databases/(default)/documents/lis_labs/aahl-lab-v1/lab_to_lab/' + _docName)
     : '';
+  const AUTH_SS_KEY = 'aahl_partner_portal_auth_' + (_docName || 'default');
   let portalData = { partnerName: 'المعمل الشريك', portalPin: '2028', visits: [], updatedAt: '' };
   let currentPrintTitle = '';
   const origDocTitle = document.title;
 
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
+  async function hashPortalPin(pin, scope){
+    const msg = 'aahl-portal-pin-v2:' + String(scope || 'default').trim().toLowerCase() + ':' + String(pin || '').trim();
+    if(window.crypto && window.crypto.subtle){
+      const buf = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(msg));
+      return 'sha256:' + Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+    let h1 = 2166136261, h2 = 0x811c9dc5;
+    for(let i = 0; i < msg.length; i++){
+      h1 ^= msg.charCodeAt(i); h1 = Math.imul(h1, 16777619);
+      h2 ^= msg.charCodeAt(msg.length - 1 - i); h2 = Math.imul(h2, 16777619);
+    }
+    return 'fb:' + (h1 >>> 0).toString(16) + ':' + (h2 >>> 0).toString(16);
+  }
+  async function verifyPortalPin(typed, data, scope){
+    if(data.portalPinHash){
+      const computed = await hashPortalPin(typed, scope);
+      return computed === data.portalPinHash;
+    }
+    return String(typed || '').trim() === String(data.portalPin || '').trim();
+  }
+  function sanitizeMicroHtml(html){
+    const tpl = document.createElement('template');
+    tpl.innerHTML = String(html || '');
+    tpl.content.querySelectorAll('script,iframe,object,embed,link,style,meta,base,form').forEach(n => n.remove());
+    tpl.content.querySelectorAll('*').forEach(el => {
+      Array.from(el.attributes || []).forEach(attr => {
+        const n = attr.name.toLowerCase();
+        const v = String(attr.value || '').trim().toLowerCase();
+        if(n.startsWith('on') || ((n === 'href' || n === 'src' || n === 'xlink:href') && /^(javascript|vbscript|data):/i.test(v))){
+          el.removeAttribute(attr.name);
+        }
+      });
+    });
+    return tpl.innerHTML;
+  }
+
   async function fetchCloudData(){
-    const res = await fetch(FIREBASE_DOC_URL + '?t=' + Date.now(), { cache: 'no-store' });
     if(!FIREBASE_DOC_URL) throw new Error('الرابط غير مكتمل — برجاء استخدام رابط البوابة المرسل من AAHL LAB');
+    const res = await fetch(FIREBASE_DOC_URL + '?t=' + Date.now(), { cache: 'no-store' });
     if(!res.ok){
       if(res.status === 404) return portalData;
       throw new Error('HTTP ' + res.status);
@@ -343,6 +380,7 @@
     if(raw){
       const parsed = JSON.parse(raw);
       portalData = {
+        portalPinHash: String(parsed.portalPinHash || (doc.fields.portalPinHash && doc.fields.portalPinHash.stringValue) || '').trim(),
         partnerName: String(parsed.partnerName || (doc.fields.partnerName && doc.fields.partnerName.stringValue) || 'المعمل الشريك').trim(),
         portalPin: String(parsed.portalPin || (doc.fields.portalPin && doc.fields.portalPin.stringValue) || '2028').trim(),
         visits: Array.isArray(parsed.visits) ? parsed.visits : [],
@@ -352,8 +390,10 @@
     const nm = portalData.partnerName || 'المعمل الشريك';
     const t1 = document.getElementById('dynPartnerTitleLogin');
     const t2 = document.getElementById('dynPartnerTitleHdr');
+    const tf = document.getElementById('dynPartnerFooter');
     if(t1) t1.textContent = 'بوابة ' + nm;
     if(t2) t2.textContent = 'بوابة ' + nm;
+    if(tf) tf.textContent = 'AAHL LAB للتحاليل الطبية المتخصصة — بوابة نتائج ' + nm + ' المعتمدة';
     document.title = 'بوابة ' + nm + ' — نتائج التحاليل | AAHL LAB';
     return portalData;
   }
@@ -415,7 +455,7 @@
     function renderUnifiedMicroReportBody(mr, fallbackName){
       if(!mr) return '';
       if(mr.bodyHtml && String(mr.bodyHtml).trim()){
-        return `<div class="a4-micro-body">${mr.bodyHtml}</div>`;
+        return `<div class="a4-micro-body">${sanitizeMicroHtml(mr.bodyHtml)}</div>`;
       }
       // Fallback for previously saved reports before bodyHtml capture (reproduces exact Micro Lab body)
       const tn = String(mr.ttype || mr.tcustom || fallbackName || 'Culture & Sensitivity').trim();
@@ -540,9 +580,10 @@
           }).join('') + `</tbody></table>`;
       }
     });
+    const pName = esc(portalData.partnerName || 'المعمل الشريك');
     return `<div class="a4-page">
       <div class="a4-hdr">
-        <div class="a4-brand">AAHL LAB — CLINICAL LABORATORY<small>AAHL LAB — Partner Report (معمل الرحمة)</small></div>
+        <div class="a4-brand">AAHL LAB — CLINICAL LABORATORY<small>AAHL LAB — Partner Report (${pName})</small></div>
         <div style="text-align:right;font-size:8.5pt;color:#475569"><b>Powered &amp; Supervised by Dr. Ahmed Saleh</b><br>Tel: 01150045554</div>
       </div>
       <div class="a4-meta-box">
@@ -550,13 +591,13 @@
         <div><b>Visit ID:</b> ${esc(v.visitId)}</div>
         <div><b>Age / Sex:</b> ${esc(v.age || '—')} / ${esc(v.sex || '—')}</div>
         <div><b>Date:</b> ${esc(v.date || '—')}</div>
-        <div><b>Referred By:</b> معمل الرحمة (Elrahma Lab)</div>
+        <div><b>Referred By:</b> ${pName}</div>
         <div><b>Status:</b> Verified Result</div>
       </div>
       ${sections}
       <div class="a4-ftr">
         <span>AAHL LAB — Clinical Diagnostic Laboratory (Dr. Ahmed Saleh · 01150045554)</span>
-        <span>Partner Portal: معمل الرحمة</span>
+        <span>Partner Portal: ${pName}</span>
       </div>
     </div>`;
   }
@@ -574,8 +615,8 @@
     errEl.textContent = '⏳ جاري التحقق...';
     try{
       await fetchCloudData();
-      if(pin === portalData.portalPin){
-        try{ sessionStorage.setItem('rh_portal_auth', '1'); }catch(e){}
+      if(await verifyPortalPin(pin, portalData, _docName)){
+        try{ sessionStorage.setItem(AUTH_SS_KEY, '1'); }catch(e){}
         document.getElementById('loginScreen').style.display = 'none';
         document.getElementById('portalApp').style.display = 'block';
         renderPortal();
@@ -590,7 +631,7 @@
   document.getElementById('btnLogin').addEventListener('click', attemptLogin);
   document.getElementById('pinInput').addEventListener('keydown', e => { if(e.key === 'Enter') attemptLogin(); });
   document.getElementById('btnLogout').addEventListener('click', () => {
-    try{ sessionStorage.removeItem('rh_portal_auth'); }catch(e){}
+    try{ sessionStorage.removeItem(AUTH_SS_KEY); }catch(e){}
     document.getElementById('portalApp').style.display = 'none';
     document.getElementById('loginScreen').style.display = 'flex';
     document.getElementById('pinInput').value = '';
@@ -607,7 +648,8 @@
       const v = (portalData.visits || []).find(x => x.visitId === btn.dataset.openVisit);
       if(v){
         const safeName = String(v.patientName || v.visitId).replace(/[\\/:*?"<>|]/g, '-');
-        openPreview(buildVisitReportHTML(v), `تقرير المريض: ${v.patientName} (${v.date})`, `نتائج ' + (portalData.partnerName || 'الشريك') + ' - ${safeName} - ${v.date}`);
+        const safePartner = String(portalData.partnerName || 'الشريك').replace(/[\\/:*?"<>|]/g, '-');
+        openPreview(buildVisitReportHTML(v), `تقرير المريض: ${v.patientName} (${v.date})`, `نتائج ${safePartner} - ${safeName} - ${v.date}`);
       }
     }
   });
@@ -631,15 +673,14 @@
 
   (async function autoRestore(){
     try{
-      if(sessionStorage.getItem('rh_portal_auth') === '1'){
+      if(sessionStorage.getItem(AUTH_SS_KEY) === '1' && FIREBASE_DOC_URL){
         await fetchCloudData();
         document.getElementById('loginScreen').style.display = 'none';
         document.getElementById('portalApp').style.display = 'block';
         renderPortal();
       }
     }catch(e){}
-    if(FIREBASE_DOC_URL){ fetchCloudData().catch(()=>{}); }
-})();
+  })();
 
   async function silentRefresh(){
     const appEl = document.getElementById('portalApp');
@@ -648,7 +689,6 @@
   }
   setInterval(silentRefresh, 45000);
   document.addEventListener('visibilitychange', () => { if(!document.hidden) silentRefresh(); });
-  if(FIREBASE_DOC_URL){ fetchCloudData().catch(()=>{}); }
 })();
 </script>
 </body>

@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>التحقق من التقرير ونتائج التحاليل — AAHL LAB</title>
+  <link rel="icon" type="image/png" href="icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    :root{--navy:#0f2942;--teal:#0d9488;--gold:#d4af37;--bg:#0b1120;--card:#ffffff;--muted:#64748b;--border:#e2e8f0;}
+    *{box-sizing:border-box}
+    body{margin:0;font-family:"Cairo","Segoe UI",Tahoma,Arial,sans-serif;background:linear-gradient(160deg,#07101f 0%,#0f2942 55%,#0b1a2d 100%);color:#0f172a;min-height:100vh;padding:20px 14px 48px}
+    .wrap{max-width:860px;margin:0 auto}
+    .topbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px;color:#fff}
+    .brand{display:flex;align-items:center;gap:12px}
+    .brand img{width:48px;height:48px;border-radius:50%;background:#fff;padding:2px;box-shadow:0 6px 20px rgba(0,0,0,.35)}
+    .brand h1{margin:0;font-size:19px;font-weight:900;letter-spacing:.3px}
+    .brand small{display:block;color:#cbd5e1;font-size:12px}
+    .actions{display:flex;gap:8px;flex-wrap:wrap}
+    .btn{border:none;border-radius:10px;padding:10px 16px;font-family:inherit;font-size:13.5px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+    .btn-gold{background:linear-gradient(135deg,#f5d061,#d4af37);color:#0f172a}
+    .btn-soft{background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.22)}
+    .banner-ok{background:linear-gradient(135deg,#065f46,#047857);color:#fff;border-radius:14px;padding:14px 18px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;box-shadow:0 10px 28px rgba(4,120,87,.35)}
+    .banner-ok strong{font-size:15px}
+    .banner-ok small{display:block;color:#d1fae5;font-size:12px;margin-top:2px}
+    .badge-ver{background:rgba(255,255,255,.18);padding:5px 12px;border-radius:999px;font-size:12px;font-weight:800;direction:ltr}
+    .card{background:var(--card);border-radius:16px;padding:22px;box-shadow:0 20px 55px rgba(0,0,0,.35)}
+    .state-box{text-align:center;padding:42px 20px;color:#334155}
+    .state-box .ico{font-size:44px;margin-bottom:10px}
+    .state-box h2{margin:0 0 8px;color:var(--navy);font-size:20px}
+    .state-box p{margin:0;color:var(--muted);font-size:14px;line-height:1.7}
+    .a4-hdr{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid var(--teal);padding-bottom:12px;margin-bottom:14px;direction:ltr}
+    .a4-brand{font-size:18px;font-weight:900;color:var(--navy)}
+    .a4-brand small{display:block;font-size:11px;font-weight:600;color:var(--muted)}
+    .a4-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px 14px;background:#f8fafc;border:1px solid var(--border);border-radius:10px;padding:12px 14px;margin-bottom:16px;font-size:13px;direction:ltr}
+    .dept-bar{background:var(--navy);color:#fff;padding:7px 12px;border-radius:8px 8px 0 0;font-size:12.5px;font-weight:800;letter-spacing:.4px;margin-top:14px;direction:ltr}
+    table.res-tbl{width:100%;border-collapse:collapse;font-size:13px;direction:ltr;margin-bottom:10px}
+    table.res-tbl th,table.res-tbl td{border:1px solid var(--border);padding:7px 9px;text-align:left}
+    table.res-tbl th{background:#f1f5f9;color:var(--navy);font-size:11.5px;text-transform:uppercase}
+    .t-res{font-weight:800}
+    .t-res.hi{color:#dc2626}.t-res.lo{color:#d97706}.t-res.ok{color:#0f766e}
+    .fl{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:800}
+    .fl.hi{background:#fee2e2;color:#b91c1c}.fl.lo{background:#fef3c7;color:#b45309}.fl.ok{background:#dcfce7;color:#15803d}
+    .notes{background:#f8fafc;border-left:4px solid var(--teal);padding:10px 14px;border-radius:6px;margin-top:12px;font-size:12.5px;white-space:pre-line;direction:ltr}
+    .a4-ftr{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:20px;padding-top:12px;border-top:1px dashed #cbd5e1;font-size:11.5px;color:var(--muted);direction:ltr}
+    .micro-box{border:1px solid var(--border);border-radius:10px;padding:14px;margin-top:12px;direction:ltr}
+    .micro-box h2,.micro-box .ng-sec{font-size:12.5px;color:var(--navy);margin:10px 0 6px;border-bottom:1px solid #e2e8f0;padding-bottom:4px}
+    .micro-box table{width:100%;border-collapse:collapse;font-size:12px;margin-bottom:8px}
+    .micro-box th,.micro-box td{border:1px solid #cbd5e1;padding:6px 8px;text-align:left}
+    @media print{
+      body{background:#fff;padding:0}
+      .no-print{display:none !important}
+      .card{box-shadow:none;padding:8mm}
+      .banner-ok{box-shadow:none;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+      .dept-bar,.fl{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+      @page{size:A4;margin:8mm}
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar no-print">
+      <div class="brand">
+        <img src="icon-512.png" alt="AAHL LAB">
+        <div>
+          <h1 id="topLabName">AAHL LAB — التحقق الإلكتروني من النتائج</h1>
+          <small>Official Digital Report Verification · Powered &amp; Supervised by Dr. Ahmed Saleh</small>
+        </div>
+      </div>
+      <div class="actions" id="reportActions" style="display:none">
+        <button type="button" class="btn btn-gold" id="btnPrint">🖨️ طباعة / حفظ PDF</button>
+      </div>
+    </div>
+
+    <div id="verifiedBanner" class="banner-ok" style="display:none">
+      <div>
+        <strong>✅ تقرير طبي معتمد ومطابق 100% لسجلات المعمل</strong>
+        <small id="verBannerSub">تم التحقق الرقمي بنجاح</small>
+      </div>
+      <span class="badge-ver" id="verBannerBadge">VERIFIED</span>
+    </div>
+
+    <div class="card" id="mainCard">
+      <div class="state-box" id="loadingState">
+        <div class="ico">⏳</div>
+        <h2>جاري التحقق من التقرير...</h2>
+        <p>يرجى الانتظار لحظة أثناء مطابقة التقرير مع السجل السحابي المعتمد.</p>
+      </div>
+    </div>
+  </div>
+
+<script>
+(function(){
+  'use strict';
+  const params = new URLSearchParams(location.search);
+  const rawId = (params.get('id') || '').trim().replace(/[^a-zA-Z0-9_-]/g, '');
+  const rawTok = (params.get('t') || '').trim().replace(/[^a-zA-Z0-9_-]/g, '');
+  const proj = (params.get('p') || 'aahl-lab').trim().replace(/[^a-zA-Z0-9_-]/g, '') || 'aahl-lab';
+
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+  function sanitizeMicroHtml(html){
+    const tpl = document.createElement('template');
+    tpl.innerHTML = String(html || '');
+    tpl.content.querySelectorAll('script,iframe,object,embed,link,style,meta,base,form').forEach(n => n.remove());
+    tpl.content.querySelectorAll('*').forEach(el => {
+      Array.from(el.attributes || []).forEach(attr => {
+        const n = attr.name.toLowerCase();
+        const v = String(attr.value || '').trim().toLowerCase();
+        if(n.startsWith('on') || ((n === 'href' || n === 'src' || n === 'xlink:href') && /^(javascript|vbscript|data):/i.test(v))){
+          el.removeAttribute(attr.name);
+        }
+      });
+    });
+    return tpl.innerHTML;
+  }
+
+  function showError(title, msg){
+    document.getElementById('mainCard').innerHTML = `
+      <div class="state-box">
+        <div class="ico">⚠️</div>
+        <h2>${esc(title)}</h2>
+        <p>${esc(msg)}</p>
+      </div>`;
+  }
+
+  function renderVerifiedReport(d){
+    const labName = d.labName || 'AAHL Lab';
+    const doctor = d.doctor || 'Dr. Ahmed Saleh';
+    const phone = d.phone || '01150045554';
+    document.title = `تقرير ${d.patientName || d.visitId} — ${labName}`;
+    const topEl = document.getElementById('topLabName');
+    if(topEl) topEl.textContent = labName + ' — التحقق الإلكتروني من النتائج';
+
+    const byDept = {};
+    (d.rows || []).forEach(r => {
+      const dept = r.dept || 'Laboratory Results';
+      if(!byDept[dept]) byDept[dept] = [];
+      byDept[dept].push(r);
+    });
+
+    let sections = '';
+    Object.keys(byDept).forEach(dept => {
+      const microRows = byDept[dept].filter(r => r && r.microBodyHtml);
+      const stdRows = byDept[dept].filter(r => !(r && r.microBodyHtml));
+      if(stdRows.length){
+        sections += `<div class="dept-bar">${esc(dept.toUpperCase())}</div>
+          <table class="res-tbl">
+            <thead><tr><th style="width:36%">Test Name</th><th style="width:20%">Result</th><th style="width:12%">Unit</th><th style="width:22%">Reference Range</th><th style="width:10%">Flag</th></tr></thead>
+            <tbody>` +
+          stdRows.map(r => {
+            const fl = String(r.flag || '').toUpperCase();
+            const cls = (fl === 'HIGH' || fl === 'CRIT' || fl === 'CRITICAL' || fl === 'ABNORMAL') ? 'hi' : (fl === 'LOW' || fl === 'BORDERLINE') ? 'lo' : 'ok';
+            const lbl = fl === 'HIGH' ? 'High' : fl === 'LOW' ? 'Low' : fl === 'CRIT' || fl === 'CRITICAL' ? 'Critical' : fl === 'ABNORMAL' ? 'Abnormal' : fl === 'BORDERLINE' ? 'Borderline' : fl === 'OK' ? 'Normal' : esc(r.flag || '');
+            return `<tr>
+              <td><b>${esc(r.name)}</b></td>
+              <td class="t-res ${cls}">${esc(r.result)}</td>
+              <td>${esc(r.unit || '')}</td>
+              <td>${esc(r.ref || '—')}</td>
+              <td>${lbl ? `<span class="fl ${cls}">${lbl}</span>` : ''}</td>
+            </tr>`;
+          }).join('') + `</tbody></table>`;
+      }
+      if(microRows.length){
+        sections += microRows.map(r => `<div class="micro-box">${sanitizeMicroHtml(r.microBodyHtml)}</div>`).join('');
+      }
+      const note = d.deptNotes && d.deptNotes[dept];
+      if(note){
+        sections += `<div class="notes"><b>${esc(dept)} Notes:</b>\n${esc(note)}</div>`;
+      }
+    });
+
+    const banner = document.getElementById('verifiedBanner');
+    banner.style.display = 'flex';
+    document.getElementById('verBannerSub').textContent =
+      `اعتماد: ${d.approvedBy || doctor} · تاريخ الاعتماد: ${d.approvedAt ? new Date(d.approvedAt).toLocaleString('ar-EG') : (d.date || '—')} · إصدار v${d.reportVersion || 1}`;
+    document.getElementById('verBannerBadge').textContent = `VERIFIED · ${d.visitId}`;
+    document.getElementById('reportActions').style.display = 'flex';
+
+    document.getElementById('mainCard').innerHTML = `
+      <div class="a4-hdr">
+        <div class="a4-brand">${esc(labName)}<small>${esc(d.address || 'Clinical Diagnostic Laboratory • ISO 15189 Quality Standards')}</small></div>
+        <div style="text-align:right;font-size:12px;color:#475569"><b>${esc(doctor)}</b><br>Tel: ${esc(phone)}</div>
+      </div>
+      <div class="a4-meta">
+        <div><b>Patient Name:</b> ${esc(d.patientName || '—')}</div>
+        <div><b>Visit ID:</b> ${esc(d.visitId || rawId)}</div>
+        <div><b>Age / Sex:</b> ${esc(d.age || '—')} / ${esc(d.sex || '—')}</div>
+        <div><b>Date:</b> ${esc(d.date || '—')}</div>
+        ${d.refDoc ? `<div><b>Referred By:</b> ${esc(d.refDoc)}</div>` : ''}
+        <div><b>Status:</b> <span style="color:#047857;font-weight:800">Approved &amp; Verified ✓</span></div>
+      </div>
+      ${sections || '<div style="text-align:center;color:#64748b;padding:24px">لا توجد نتائج مرفقة بهذا التقرير.</div>'}
+      <div class="a4-ftr">
+        <span>${esc(labName)} — Authentic Digital Verification Record (${esc(d.visitId)})</span>
+        <span>Supervised by ${esc(doctor)} · ${esc(phone)}</span>
+      </div>`;
+  }
+
+  async function init(){
+    if(!rawId || !rawTok || rawTok.length < 12){
+      showError('رابط التحقق غير مكتمل', 'برجاء مسح رمز الـ QR المطبوع على التقرير الرسمي الصادر من المعمل.');
+      return;
+    }
+    const docId = 'ver_' + rawId + '_' + rawTok;
+    const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(proj)}/databases/(default)/documents/lis_labs/aahl-lab-v1/verifications/${encodeURIComponent(docId)}?t=${Date.now()}`;
+    try{
+      const res = await fetch(url, { cache: 'no-store' });
+      if(res.status === 404){
+        showError('لم يتم العثور على هذا التقرير', 'قد يكون التقرير غير معتمد بعد أو تم تعديل رابط التحقق. تواصل مع المعمل للتأكد.');
+        return;
+      }
+      if(!res.ok) throw new Error('HTTP ' + res.status);
+      const doc = await res.json();
+      const raw = doc && doc.fields && doc.fields.dataJson && doc.fields.dataJson.stringValue;
+      if(!raw) throw new Error('Empty verification record');
+      renderVerifiedReport(JSON.parse(raw));
+    }catch(err){
+      showError('تعذّر التحقق من التقرير حالياً', 'تأكد من اتصالك بالإنترنت ثم أعد المحاولة. (' + (err.message || err) + ')');
+    }
+  }
+
+  document.getElementById('btnPrint')?.addEventListener('click', () => window.print());
+  init();
+})();
+</script>
+</body>
+</html>

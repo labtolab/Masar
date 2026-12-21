@@ -23,7 +23,11 @@ service cloud.firestore {
     match /lis_labs/{labId} {
       match /meta/auth {
         allow read: if true;
-        allow write: if isLabStaff();
+        allow write: if isLabStaff()
+          && !('password' in request.resource.data)
+          && request.resource.data.keys().hasAll(['passwordHash', 'salt', 'hashAlgo', 'updatedAt'])
+          && request.resource.data.passwordHash is string
+          && request.resource.data.salt is string;
       }
       match /meta/{docId} {
         allow read, write: if isLabStaff();
@@ -43,7 +47,16 @@ service cloud.firestore {
           || (portalDoc == 'elrahma_inbox'
               && request.resource.data.keys().hasOnly(['ordersJson', 'updatedAt', 'pendingCount'])
               && request.resource.data.ordersJson is string
-              && request.resource.data.ordersJson.size() < 400000);
+              && request.resource.data.ordersJson.size() >= 2
+              && request.resource.data.ordersJson.size() < 400000
+              && request.resource.data.updatedAt is string
+              && request.resource.data.pendingCount is int
+              && request.resource.data.pendingCount >= 0);
+      }
+      match /verifications/{tokenDoc} {
+        allow get: if true;
+        allow list: if false;
+        allow write: if isLabStaff();
       }
     }
     match /labs/{microLabId}/records/{docId} {
@@ -56,6 +69,20 @@ service cloud.firestore {
 }`;
 
   const _nativeFetch = window.fetch.bind(window);
+
+  async function hashPortalPin(pin, scope){
+    const msg = 'aahl-portal-pin-v2:' + String(scope || 'default').trim().toLowerCase() + ':' + String(pin || '').trim();
+    if(window.crypto && window.crypto.subtle){
+      const buf = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(msg));
+      return 'sha256:' + Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+    let h1 = 2166136261, h2 = 0x811c9dc5;
+    for(let i = 0; i < msg.length; i++){
+      h1 ^= msg.charCodeAt(i); h1 = Math.imul(h1, 16777619);
+      h2 ^= msg.charCodeAt(msg.length - 1 - i); h2 = Math.imul(h2, 16777619);
+    }
+    return 'fb:' + (h1 >>> 0).toString(16) + ':' + (h2 >>> 0).toString(16);
+  }
 
   window.AAHLAuth = (function(){
     let _refreshPromise = null;
@@ -154,10 +181,10 @@ service cloud.firestore {
         apiKey: cur ? (cur.apiKey || '') : ''
       };
     }
-    return { load, save, extractApiKey, signIn, refreshToken, getValidIdToken, signOut, getStatus };
+    return { load, save, extractApiKey, signIn, refreshToken, getValidIdToken, signOut, getStatus, hashPortalPin };
   })();
 
-  // Transparent Firestore Auth Interceptor: automatically attaches Bearer token to EVERY Firestore call in index.html
+  // Transparent Firestore Auth Interceptor: automatically attaches Bearer token to EVERY Firestore call in index.html & micro.html
   window.fetch = async function(input, init){
     const urlStr = typeof input === 'string' ? input : (input && input.url ? input.url : '');
     if(!urlStr || !urlStr.includes('firestore.googleapis.com')){

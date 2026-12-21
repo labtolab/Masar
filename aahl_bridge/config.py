@@ -3,20 +3,36 @@ import os
 
 PROJECT_ID = os.environ.get("AAHL_FIREBASE_PROJECT", "aahl-lab")
 NAMESPACE = os.environ.get("AAHL_FIREBASE_NAMESPACE", "lis_labs/aahl-lab-v1")
+MICRO_LAB_ID = os.environ.get("AAHL_MICRO_LAB_ID", "aahl-micro-v1")
 
-FIRESTORE_BASE = (
+# Optional Phase 2 Firebase Authentication credentials (Email/Password)
+FIREBASE_API_KEY = os.environ.get("AAHL_FIREBASE_API_KEY", "").strip()
+FIREBASE_EMAIL = os.environ.get("AAHL_FIREBASE_EMAIL", "").strip()
+FIREBASE_PASSWORD = os.environ.get("AAHL_FIREBASE_PASSWORD", "").strip()
+
+FIRESTORE_ROOT = (
     f"https://firestore.googleapis.com/v1/projects/{PROJECT_ID}"
-    f"/databases/(default)/documents/{NAMESPACE}"
+    f"/databases/(default)/documents"
 )
+FIRESTORE_BASE = f"{FIRESTORE_ROOT}/{NAMESPACE}"
 
 FIRESTORE_DOCS = {
+    "config": f"{FIRESTORE_BASE}/meta/config",
     "snapshot": f"{FIRESTORE_BASE}/meta/snapshot",
     "blockchain": f"{FIRESTORE_BASE}/lab_to_lab/blockchain",
     "elrahma": f"{FIRESTORE_BASE}/lab_to_lab/elrahma",
     "elrahma_inbox": f"{FIRESTORE_BASE}/lab_to_lab/elrahma_inbox",
 }
 
+FIRESTORE_COLLECTIONS = {
+    "patients": f"{FIRESTORE_BASE}/patients",
+    "visits": f"{FIRESTORE_BASE}/visits",
+    "archives": f"{FIRESTORE_BASE}/archives",
+    "micro_records": f"{FIRESTORE_ROOT}/labs/{MICRO_LAB_ID}/records",
+}
+
 BRIDGE_ROOT = os.path.dirname(os.path.abspath(__file__))
+REPO_ROOT = os.path.dirname(BRIDGE_ROOT)
 BACKUP_DIR = os.path.join(BRIDGE_ROOT, "backups")
 SQLITE_DB_PATH = os.path.join(BACKUP_DIR, "aahl_lab.db")
 INBOX_RESULTS_DIR = os.path.join(BRIDGE_ROOT, "analyzer_inbox")
@@ -49,5 +65,5 @@ ANALYZER_CODE_MAP = {
     "TG": "TG", "TRIG": "TG",
     "HDL": "HDL", "LDL": "LDL",
     "TSH": "TSH", "FT3": "FT3", "FT4": "FT4",
-    "CRP": "CRP", "ESR": "ESR",
+    "CRP": "CRP", "ESR": "ESR1", "ESR1": "ESR1", "ESR2": "ESR2",
 }

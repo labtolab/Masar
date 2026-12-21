@@ -1,16 +1,28 @@
 """Cloud-to-Local Backup & SQLite Archive Engine for AAHL Lab LIS.
 
 Uses Python standard library only (urllib, json, sqlite3) so it runs out of the box on Windows/Linux/macOS.
+Supports both Phase 2 Firebase Auth + Scalable Collections (`patients/`, `visits/`, `archives/`, `micro_records`)
+and legacy `meta/snapshot` documents.
 """
 import json
 import os
 import sqlite3
-import urllib.request
 import urllib.error
+import urllib.parse
+import urllib.request
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
-from .config import BACKUP_DIR, FIRESTORE_DOCS, SQLITE_DB_PATH
+from .config import (
+    BACKUP_DIR,
+    FIREBASE_API_KEY,
+    FIREBASE_EMAIL,
+    FIREBASE_PASSWORD,
+    FIRESTORE_COLLECTIONS,
+    FIRESTORE_DOCS,
+    PROJECT_ID,
+    SQLITE_DB_PATH,
+)
 
 
 def unwrap_firestore_value(val: Dict[str, Any]) -> Any:
@@ -41,8 +53,8 @@ def unwrap_firestore_doc(raw_doc: Dict[str, Any]) -> Dict[str, Any]:
     """Unwrap top-level Firestore document fields and decode embedded JSON payloads."""
     fields = raw_doc.get("fields", {})
     out = {k: unwrap_firestore_value(v) for k, v in fields.items()}
-    # Many AAHL Lab docs store compressed/serialized JSON inside `payload` or `data`
-    for key in ("payload", "data", "json"):
+    # Many AAHL Lab docs store serialized JSON inside `dataJson`, `payload`, `data`, or `json`
+    for key in ("dataJson", "payload", "data", "json"):
         if isinstance(out.get(key), str):
             try:
                 out[key + "_parsed"] = json.loads(out[key])
@@ -51,9 +63,60 @@ def unwrap_firestore_doc(raw_doc: Dict[str, Any]) -> Dict[str, Any]:
     return out
 
 
-def fetch_firestore_doc(url: str, timeout: int = 20) -> Optional[Dict[str, Any]]:
+def sign_in_firebase_auth(
+    api_key: Optional[str] = None,
+    email: Optional[str] = None,
+    password: Optional[str] = None,
+    timeout: int = 20,
+) -> Optional[str]:
+    """Sign in via Firebase Identity Toolkit (Email/Password) and return an ID token.
+
+    Reads AAHL_FIREBASE_API_KEY, AAHL_FIREBASE_EMAIL, and AAHL_FIREBASE_PASSWORD from the
+    environment if arguments are omitted. Returns None when credentials are not configured.
+    """
+    key = (api_key if api_key is not None else os.environ.get("AAHL_FIREBASE_API_KEY", FIREBASE_API_KEY)).strip()
+    em = (email if email is not None else os.environ.get("AAHL_FIREBASE_EMAIL", FIREBASE_EMAIL)).strip()
+    pw = (password if password is not None else os.environ.get("AAHL_FIREBASE_PASSWORD", FIREBASE_PASSWORD)).strip()
+    if not (key and em and pw):
+        return None
+
+    url = f"https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key={urllib.parse.quote(key, safe='')}"
+    body = json.dumps({"email": em, "password": pw, "returnSecureToken": True}).encode("utf-8")
+    req = urllib.request.Request(
+        url,
+        data=body,
+        headers={"Content-Type": "application/json", "Accept": "application/json", "User-Agent": "AAHL-Lab-Bridge/1.1"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+            token = data.get("idToken")
+            if not token:
+                raise RuntimeError("Firebase Auth succeeded but returned no idToken")
+            return str(token)
+    except urllib.error.HTTPError as e:
+        err_msg = e.reason
+        try:
+            err_body = json.loads(e.read().decode("utf-8"))
+            err_msg = err_body.get("error", {}).get("message", err_msg)
+        except Exception:
+            pass
+        raise RuntimeError(f"Firebase Auth failed (HTTP {e.code}): {err_msg}") from e
+    except urllib.error.URLError as e:
+        raise RuntimeError(f"Network error reaching Firebase Auth: {e.reason}") from e
+
+
+def _firestore_headers(id_token: Optional[str] = None) -> Dict[str, str]:
+    headers = {"Accept": "application/json", "User-Agent": "AAHL-Lab-Bridge/1.1"}
+    if id_token:
+        headers["Authorization"] = f"Bearer {id_token}"
+    return headers
+
+
+def fetch_firestore_doc(url: str, timeout: int = 20, id_token: Optional[str] = None) -> Optional[Dict[str, Any]]:
     """Fetch a single Firestore document via REST API."""
-    req = urllib.request.Request(url, headers={"Accept": "application/json", "User-Agent": "AAHL-Lab-Bridge/1.0"})
+    req = urllib.request.Request(url, headers=_firestore_headers(id_token))
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             raw = json.loads(resp.read().decode("utf-8"))
@@ -61,9 +124,56 @@ def fetch_firestore_doc(url: str, timeout: int = 20) -> Optional[Dict[str, Any]]
     except urllib.error.HTTPError as e:
         if e.code == 404:
             return None
+        if e.code in (401, 403):
+            raise RuntimeError(
+                f"Firestore HTTP {e.code} (Permission Denied) — تأكد من ضبط AAHL_FIREBASE_API_KEY و AAHL_FIREBASE_EMAIL و AAHL_FIREBASE_PASSWORD"
+            ) from e
         raise RuntimeError(f"Firestore HTTP {e.code}: {e.reason}") from e
     except urllib.error.URLError as e:
         raise RuntimeError(f"Network error reaching Firestore: {e.reason}") from e
+
+
+def fetch_firestore_collection(
+    url: str,
+    timeout: int = 20,
+    id_token: Optional[str] = None,
+    page_size: int = 300,
+    max_pages: int = 50,
+) -> List[Dict[str, Any]]:
+    """Fetch all documents from a Firestore collection via REST API pagination."""
+    items: List[Dict[str, Any]] = []
+    page_token = ""
+    for _ in range(max_pages):
+        params = {"pageSize": str(page_size)}
+        if page_token:
+            params["pageToken"] = page_token
+        full_url = f"{url}?{urllib.parse.urlencode(params)}"
+        req = urllib.request.Request(full_url, headers=_firestore_headers(id_token))
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                raw = json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                return items
+            if e.code in (401, 403):
+                raise RuntimeError(
+                    f"Firestore HTTP {e.code} (Permission Denied) on collection — تأكد من بيانات Firebase Auth"
+                ) from e
+            raise RuntimeError(f"Firestore HTTP {e.code}: {e.reason}") from e
+        except urllib.error.URLError as e:
+            raise RuntimeError(f"Network error reaching Firestore: {e.reason}") from e
+
+        for doc in raw.get("documents", []) or []:
+            unwrapped = unwrap_firestore_doc(doc)
+            parsed = unwrapped.get("dataJson_parsed") or unwrapped.get("payload_parsed") or unwrapped.get("data_parsed")
+            if isinstance(parsed, dict):
+                items.append(parsed)
+            else:
+                items.append(unwrapped)
+        page_token = raw.get("nextPageToken", "")
+        if not page_token:
+            break
+    return items
 
 
 def init_sqlite_db(db_path: str = SQLITE_DB_PATH) -> sqlite3.Connection:
@@ -126,24 +236,47 @@ def init_sqlite_db(db_path: str = SQLITE_DB_PATH) -> sqlite3.Connection:
     return conn
 
 
+def _extract_entities_from_bundle(bundle: Dict[str, Any]) -> tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+    """Merge patients and visits from Phase 2 collections and legacy snapshot (collections take precedence)."""
+    patients_by_id: Dict[str, Dict[str, Any]] = {}
+    visits_by_id: Dict[str, Dict[str, Any]] = {}
+
+    snap_doc = bundle.get("snapshot") or {}
+    snap = (
+        snap_doc.get("dataJson_parsed")
+        or snap_doc.get("payload_parsed")
+        or snap_doc.get("data_parsed")
+        or snap_doc
+    )
+    if isinstance(snap, dict):
+        for p in snap.get("patients") or []:
+            if isinstance(p, dict) and p.get("id"):
+                patients_by_id[str(p["id"])] = p
+        for v in snap.get("visits") or []:
+            if isinstance(v, dict) and v.get("id"):
+                visits_by_id[str(v["id"])] = v
+
+    # Phase 2 per-entity collections override legacy snapshot records
+    cols = bundle.get("collections") or {}
+    for p in cols.get("patients") or []:
+        if isinstance(p, dict) and p.get("id"):
+            patients_by_id[str(p["id"])] = p
+    for v in cols.get("visits") or []:
+        if isinstance(v, dict) and v.get("id"):
+            visits_by_id[str(v["id"])] = v
+
+    return list(patients_by_id.values()), list(visits_by_id.values())
+
+
 def index_bundle_to_sqlite(bundle: Dict[str, Any], backup_file: str, db_path: str = SQLITE_DB_PATH) -> Dict[str, int]:
     """Index downloaded cloud bundle into local SQLite tables."""
     conn = init_sqlite_db(db_path)
     cur = conn.cursor()
     now_iso = datetime.now().isoformat(timespec="seconds")
 
-    snap_doc = bundle.get("snapshot") or {}
-    snap = snap_doc.get("payload_parsed") or snap_doc.get("data_parsed") or snap_doc
-    patients = snap.get("patients") if isinstance(snap, dict) else []
-    visits = snap.get("visits") if isinstance(snap, dict) else []
-    if not isinstance(patients, list):
-        patients = []
-    if not isinstance(visits, list):
-        visits = []
+    patients, visits = _extract_entities_from_bundle(bundle)
 
     for p in patients:
-        if not isinstance(p, dict):
-            continue
         cur.execute(
             """INSERT OR REPLACE INTO patients (id, name, age, sex, phone, updated_at)
                VALUES (?, ?, ?, ?, ?, ?)""",
@@ -158,8 +291,6 @@ def index_bundle_to_sqlite(bundle: Dict[str, Any], backup_file: str, db_path: st
         )
 
     for v in visits:
-        if not isinstance(v, dict):
-            continue
         cur.execute(
             """INSERT OR REPLACE INTO visits (id, patient_id, status, created_at, approved_at, total_price, tests_json)
                VALUES (?, ?, ?, ?, ?, ?, ?)""",
@@ -169,13 +300,13 @@ def index_bundle_to_sqlite(bundle: Dict[str, Any], backup_file: str, db_path: st
                 str(v.get("status", "")),
                 str(v.get("createdAt", "")),
                 str(v.get("approvedAt", "")),
-                float(v.get("total", v.get("netTotal", 0)) or 0),
+                float(v.get("net", v.get("total", v.get("netTotal", 0))) or 0),
                 json.dumps(v.get("tests", []), ensure_ascii=False),
             ),
         )
 
     bc_doc = bundle.get("blockchain") or {}
-    bc = bc_doc.get("payload_parsed") or bc_doc.get("data_parsed") or bc_doc
+    bc = bc_doc.get("dataJson_parsed") or bc_doc.get("payload_parsed") or bc_doc.get("data_parsed") or bc_doc
     bc_batches = bc.get("batches", []) if isinstance(bc, dict) else []
     bc_claims = bc.get("claims", []) if isinstance(bc, dict) else []
     if not isinstance(bc_batches, list):
@@ -211,23 +342,30 @@ def index_bundle_to_sqlite(bundle: Dict[str, Any], backup_file: str, db_path: st
     conn.commit()
     conn.close()
 
+    micro_cnt = len((bundle.get("collections") or {}).get("micro_records") or [])
     return {
         "patients": len(patients),
         "visits": len(visits),
         "blockchain_batches": len(bc_batches),
         "blockchain_claims": len(bc_claims),
+        "micro_records": micro_cnt,
     }
 
 
 def run_cloud_backup() -> Dict[str, Any]:
-    """Download all AAHL Lab Firestore documents, save JSON snapshot, and update SQLite."""
+    """Download all AAHL Lab Firestore documents & Phase 2 collections, save JSON snapshot, and update SQLite."""
     os.makedirs(BACKUP_DIR, exist_ok=True)
+    id_token = sign_in_firebase_auth()
     bundle: Dict[str, Any] = {
         "exported_at": datetime.now().isoformat(timespec="seconds"),
-        "project": "aahl-lab",
+        "project": PROJECT_ID,
+        "authenticated": bool(id_token),
+        "collections": {},
     }
     for name, url in FIRESTORE_DOCS.items():
-        bundle[name] = fetch_firestore_doc(url)
+        bundle[name] = fetch_firestore_doc(url, id_token=id_token)
+    for col_name, col_url in FIRESTORE_COLLECTIONS.items():
+        bundle["collections"][col_name] = fetch_firestore_collection(col_url, id_token=id_token)
 
     stamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
     json_path = os.path.join(BACKUP_DIR, f"aahl_backup_{stamp}.json")
@@ -235,7 +373,12 @@ def run_cloud_backup() -> Dict[str, Any]:
         json.dump(bundle, f, ensure_ascii=False, indent=2)
 
     stats = index_bundle_to_sqlite(bundle, os.path.basename(json_path))
-    return {"backup_file": json_path, "sqlite_db": SQLITE_DB_PATH, "stats": stats}
+    return {
+        "backup_file": json_path,
+        "sqlite_db": SQLITE_DB_PATH,
+        "authenticated": bool(id_token),
+        "stats": stats,
+    }
 
 
 def get_sqlite_summary(db_path: str = SQLITE_DB_PATH) -> Dict[str, Any]:

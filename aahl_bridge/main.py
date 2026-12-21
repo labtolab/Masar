@@ -48,6 +48,8 @@ def main() -> None:
             print("جاري الاتصال بـ Firebase وسحب النسخة الاحتياطية...")
             try:
                 out = run_cloud_backup()
+                auth_lbl = "🔒 Firebase Auth" if out.get("authenticated") else "🔓 وضع مفتوح (بدون متغيرات Auth)"
+                print(f"[OK] وضع الاتصال: {auth_lbl}")
                 print(f"[OK] تم حفظ النسخة الاحتياطية: {out['backup_file']}")
                 print(f"[OK] تم تحديث SQLite: {out['sqlite_db']}")
                 print(f"الإحصاءات: {out['stats']}")
@@ -96,6 +98,9 @@ def main() -> None:
         elif choice == "7":
             q = input("بحث في الخامات (اضغط Enter لعرض أول 25 خامة): ").strip()
             items = list_reagents(q)
+            if not items:
+                print("[!] قاعدة بيانات الخامات الاختيارية (biogenius_knowledge.db) غير مثبتة حالياً في مجلد aahl_bridge/.")
+                continue
             for it in items[:25]:
                 print(f" [{it['id']:2d}] {it['material']} ({it['submaterial'] or '-'}) | سعة الكيت: {it['tests_per_kit']} | الرصيد: {it['packs_in_stock']}")
             upd = input("لتحديث رصيد خامة اكتب رقمها (أو Enter للرجوع): ").strip()

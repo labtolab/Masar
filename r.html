@@ -500,6 +500,42 @@
 
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
+  async function hashPortalPin(pin, scope){
+    const msg = 'aahl-portal-pin-v2:' + String(scope || 'default').trim().toLowerCase() + ':' + String(pin || '').trim();
+    if(window.crypto && window.crypto.subtle){
+      const buf = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(msg));
+      return 'sha256:' + Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+    let h1 = 2166136261, h2 = 0x811c9dc5;
+    for(let i = 0; i < msg.length; i++){
+      h1 ^= msg.charCodeAt(i); h1 = Math.imul(h1, 16777619);
+      h2 ^= msg.charCodeAt(msg.length - 1 - i); h2 = Math.imul(h2, 16777619);
+    }
+    return 'fb:' + (h1 >>> 0).toString(16) + ':' + (h2 >>> 0).toString(16);
+  }
+  async function verifyPortalPin(typed, data, scope){
+    if(data.portalPinHash){
+      const computed = await hashPortalPin(typed, scope);
+      return computed === data.portalPinHash;
+    }
+    return String(typed || '').trim() === String(data.portalPin || '').trim();
+  }
+  function sanitizeMicroHtml(html){
+    const tpl = document.createElement('template');
+    tpl.innerHTML = String(html || '');
+    tpl.content.querySelectorAll('script,iframe,object,embed,link,style,meta,base,form').forEach(n => n.remove());
+    tpl.content.querySelectorAll('*').forEach(el => {
+      Array.from(el.attributes || []).forEach(attr => {
+        const n = attr.name.toLowerCase();
+        const v = String(attr.value || '').trim().toLowerCase();
+        if(n.startsWith('on') || ((n === 'href' || n === 'src' || n === 'xlink:href') && /^(javascript|vbscript|data):/i.test(v))){
+          el.removeAttribute(attr.name);
+        }
+      });
+    });
+    return tpl.innerHTML;
+  }
+
   async function fetchCloudData(){
     const res = await fetch(FIREBASE_DOC_URL + '?t=' + Date.now(), { cache: 'no-store' });
     if(!res.ok){
@@ -511,6 +547,7 @@
     if(raw){
       const parsed = JSON.parse(raw);
       portalData = {
+        portalPinHash: String(parsed.portalPinHash || (doc.fields.portalPinHash && doc.fields.portalPinHash.stringValue) || '').trim(),
         portalPin: String(parsed.portalPin || (doc.fields.portalPin && doc.fields.portalPin.stringValue) || '2027').trim(),
         visits: Array.isArray(parsed.visits) ? parsed.visits : [],
         priceList: Array.isArray(parsed.priceList) ? parsed.priceList : [],
@@ -580,7 +617,7 @@
     function renderUnifiedMicroReportBody(mr, fallbackName){
       if(!mr) return '';
       if(mr.bodyHtml && String(mr.bodyHtml).trim()){
-        return `<div class="a4-micro-body">${mr.bodyHtml}</div>`;
+        return `<div class="a4-micro-body">${sanitizeMicroHtml(mr.bodyHtml)}</div>`;
       }
       // Fallback for previously saved reports before bodyHtml capture (reproduces exact Micro Lab body)
       const tn = String(mr.ttype || mr.tcustom || fallbackName || 'Culture & Sensitivity').trim();
@@ -739,7 +776,7 @@
     errEl.textContent = '⏳ جاري التحقق...';
     try{
       await fetchCloudData();
-      if(pin === portalData.portalPin){
+      if(await verifyPortalPin(pin, portalData, 'elrahma')){
         try{ sessionStorage.setItem('rh_portal_auth', '1'); }catch(e){}
         document.getElementById('loginScreen').style.display = 'none';
         document.getElementById('portalApp').style.display = 'block';

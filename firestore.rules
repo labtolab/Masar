@@ -10,10 +10,14 @@ service cloud.firestore {
     // ==================== MAIN LIS (AAHL LAB) ====================
     match /lis_labs/{labId} {
 
-      // App lock password doc: readable by lock screen, writable ONLY by signed-in staff
+      // App lock password doc: stores ONLY PBKDF2-SHA256 hash + salt (never plaintext password!)
       match /meta/auth {
         allow read: if true;
-        allow write: if isLabStaff();
+        allow write: if isLabStaff()
+          && !('password' in request.resource.data)
+          && request.resource.data.keys().hasAll(['passwordHash', 'salt', 'hashAlgo', 'updatedAt'])
+          && request.resource.data.passwordHash is string
+          && request.resource.data.salt is string;
       }
 
       // Lab config, snapshot mirror, archive index, and encrypted AI key vault
@@ -33,16 +37,29 @@ service cloud.firestore {
       }
 
       // Partner & Lab-to-Lab Portals (b.html, r.html, p.html)
-      // - Portals read their own published portal snapshot
-      // - Only signed-in lab staff can publish/edit portal data
-      // - El-Rahma Inbox allows partner sample order submissions with strict schema check
+      // - Portal PINs are published as SHA-256 hashes (portalPinHash), never plaintext.
+      // - For strict zero-public-read mode (recommended after creating partner Firebase Auth accounts),
+      //   replace `allow read: if true;` with: `allow read: if isLabStaff() || request.auth.token.portal == portalDoc;`
       match /lab_to_lab/{portalDoc} {
         allow read: if true;
         allow write: if isLabStaff()
           || (portalDoc == 'elrahma_inbox'
               && request.resource.data.keys().hasOnly(['ordersJson', 'updatedAt', 'pendingCount'])
               && request.resource.data.ordersJson is string
-              && request.resource.data.ordersJson.size() < 400000);
+              && request.resource.data.ordersJson.size() >= 2
+              && request.resource.data.ordersJson.size() < 400000
+              && request.resource.data.updatedAt is string
+              && request.resource.data.pendingCount is int
+              && request.resource.data.pendingCount >= 0);
+      }
+
+      // Single-visit Patient QR Verification snapshots (unguessable 128-bit token doc ID)
+      // - `allow get` lets a patient holding the QR token read ONLY their own verified report
+      // - `allow list: if false` strictly prevents enumerating or dumping other patients' reports
+      match /verifications/{tokenDoc} {
+        allow get: if true;
+        allow list: if false;
+        allow write: if isLabStaff();
       }
     }
 

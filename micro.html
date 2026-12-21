@@ -1269,62 +1269,52 @@
   body.embedded-in-aahl .main-wrap,
   body.embedded-in-aahl .main-content { margin-left:0 !important; width:100% !important; max-width:100% !important; }
   body.embedded-in-aahl .topbar { top:0; }
+  /* Standalone Micro Lab Lock Gate (bypassed automatically when embedded in unlocked index.html) */
+  body.aahl-locked .app-shell,
+  body.aahl-locked #reports { display:none !important; }
+  #aahlAuthGate {
+    position:fixed; inset:0; z-index:999999; display:none;
+    align-items:center; justify-content:center; padding:20px; direction:rtl;
+    font-family:"Cairo","Segoe UI",Tahoma,Arial,sans-serif;
+    background:radial-gradient(circle at 50% 0%,rgba(212,175,55,.18) 0%,#07101f 62%);
+  }
+  body.aahl-locked #aahlAuthGate { display:flex; }
+  .aahl-lock-card {
+    width:100%; max-width:420px; background:rgba(16,32,59,.96); backdrop-filter:blur(16px);
+    border:1.5px solid rgba(212,175,55,.45); border-radius:22px; padding:32px 26px;
+    text-align:center; color:#f1f5f9; box-shadow:0 26px 70px rgba(0,0,0,.68);
+  }
+  .aahl-lock-in {
+    width:100%; box-sizing:border-box; margin:14px 0 10px; padding:12px 14px;
+    border-radius:12px; border:1px solid rgba(148,163,184,.35);
+    background:rgba(15,23,42,.85); color:#fff; font-size:15px; text-align:center;
+  }
+  .aahl-lock-rem { display:flex; align-items:center; justify-content:center; gap:8px; font-size:13px; color:#cbd5e1; margin-bottom:10px; }
+  .aahl-lock-err { min-height:20px; font-size:13px; font-weight:700; color:#fca5a5; margin-bottom:10px; }
+  .aahl-lock-btn {
+    width:100%; padding:12px 16px; border:none; border-radius:12px; cursor:pointer;
+    font-weight:800; font-size:15px; color:#0f172a;
+    background:linear-gradient(135deg,#f5d061,#d4af37);
+  }
 </style>
 
-<script>
-(function(){
-  'use strict';
-  var LS_KEY = 'aahl_fb_auth_v1';
-  var origFetch = window.fetch.bind(window);
-  async function getTok(force){
-    try{
-      var raw = localStorage.getItem(LS_KEY);
-      if(!raw) return '';
-      var s = JSON.parse(raw);
-      if(!s || !s.idToken) return '';
-      if(!force && s.expiresAt && Date.now() < s.expiresAt) return s.idToken;
-      if(s.refreshToken && s.apiKey){
-        var r = await origFetch('https://securetoken.googleapis.com/v1/token?key=' + encodeURIComponent(s.apiKey), {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-          body: 'grant_type=refresh_token&refresh_token=' + encodeURIComponent(s.refreshToken)
-        });
-        var d = await r.json().catch(function(){ return {}; });
-        if(r.ok && d.id_token){
-          s.idToken = d.id_token;
-          if(d.refresh_token) s.refreshToken = d.refresh_token;
-          s.expiresAt = Date.now() + (Number(d.expires_in || 3600) * 1000) - 60000;
-          localStorage.setItem(LS_KEY, JSON.stringify(s));
-          return s.idToken;
-        }
-      }
-      return s.idToken;
-    }catch(_){ return ''; }
-  }
-  window.fetch = async function(input, init){
-    var u = typeof input === 'string' ? input : (input && input.url ? input.url : '');
-    if(!u || u.indexOf('firestore.googleapis.com') === -1) return origFetch(input, init);
-    var tok = await getTok(false);
-    if(!tok) return origFetch(input, init);
-    var next = Object.assign({}, init || {});
-    var h = new Headers((init && init.headers) || {});
-    if(!h.has('Authorization')) h.set('Authorization', 'Bearer ' + tok);
-    next.headers = h;
-    var res = await origFetch(input, next);
-    if(res.status === 401){
-      var fresh = await getTok(true);
-      if(fresh && fresh !== tok){
-        h.set('Authorization', 'Bearer ' + fresh);
-        next.headers = h;
-        res = await origFetch(input, next);
-      }
-    }
-    return res;
-  };
-})();
-</script>
+<script src="js/cloud-auth.js"></script>
 </head>
-<body class="embedded-in-aahl">
+<body class="embedded-in-aahl aahl-locked">
+<div id="aahlAuthGate">
+  <div class="aahl-lock-card">
+    <div style="font-size:38px;margin-bottom:8px">🔒</div>
+    <h2 style="margin:0 0 6px;font-size:20px">AAHL LAB — Microbiology Suite</h2>
+    <p style="margin:0;font-size:13px;color:#94a3b8">وحدة الميكروبيولوجي محمية بكلمة مرور المعمل</p>
+    <input type="password" id="aahlGatePwd" class="aahl-lock-in" placeholder="أدخل كلمة المرور" autocomplete="current-password">
+    <label class="aahl-lock-rem">
+      <input type="checkbox" id="aahlGateRemember">
+      <span>تذكّر هذا الجهاز</span>
+    </label>
+    <div class="aahl-lock-err" id="aahlGateErr"></div>
+    <button type="button" id="aahlGateSubmit" class="aahl-lock-btn">🔓 فتح وحدة الميكروبيولوجي</button>
+  </div>
+</div>
 
 <div class="app-shell">
   <div class="side-overlay" id="sideOverlay"></div>
@@ -10183,5 +10173,6 @@ if($('mpBtnAcReset')){
 
 })();
 </script>
+<script src="js/auth-gate.js"></script>
 </body>
 </html>

@@ -513,6 +513,27 @@
     return ch.join(' و') + ' جنيه لا غير';
   }
 
+  async function hashPortalPin(pin, scope){
+    const msg = 'aahl-portal-pin-v2:' + String(scope || 'default').trim().toLowerCase() + ':' + String(pin || '').trim();
+    if(window.crypto && window.crypto.subtle){
+      const buf = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(msg));
+      return 'sha256:' + Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+    let h1 = 2166136261, h2 = 0x811c9dc5;
+    for(let i = 0; i < msg.length; i++){
+      h1 ^= msg.charCodeAt(i); h1 = Math.imul(h1, 16777619);
+      h2 ^= msg.charCodeAt(msg.length - 1 - i); h2 = Math.imul(h2, 16777619);
+    }
+    return 'fb:' + (h1 >>> 0).toString(16) + ':' + (h2 >>> 0).toString(16);
+  }
+  async function verifyPortalPin(typed, data, scope){
+    if(data.portalPinHash){
+      const computed = await hashPortalPin(typed, scope);
+      return computed === data.portalPinHash;
+    }
+    return String(typed || '').trim() === String(data.portalPin || '').trim();
+  }
+
   async function fetchCloudData(){
     const res = await fetch(FIREBASE_DOC_URL + '?t=' + Date.now(), { cache: 'no-store' });
     if(!res.ok) throw new Error('HTTP ' + res.status);
@@ -521,6 +542,7 @@
     if(raw){
       const parsed = JSON.parse(raw);
       portalData = {
+        portalPinHash: String(parsed.portalPinHash || (doc.fields.portalPinHash && doc.fields.portalPinHash.stringValue) || '').trim(),
         portalPin: String(parsed.portalPin || (doc.fields.portalPin && doc.fields.portalPin.stringValue) || '2026').trim(),
         batches: Array.isArray(parsed.batches) ? parsed.batches : [],
         claims: (() => {
@@ -1157,7 +1179,7 @@
     errEl.textContent = '⏳ جاري التحقق...';
     try{
       await fetchCloudData();
-      if(pin === portalData.portalPin){
+      if(await verifyPortalPin(pin, portalData, 'blockchain')){
         try{ sessionStorage.setItem('bc_portal_auth', '1'); }catch(e){}
         document.getElementById('loginScreen').style.display = 'none';
         document.getElementById('portalApp').style.display = 'block';

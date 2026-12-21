@@ -747,6 +747,7 @@
                 <option value="day">Selected Date</option>
                 <option value="all">All Time</option>
               </select>
+              <button type="button" class="btn-soft btn-sm" id="exportFinCsvBtn">⬇ Export CSV (Excel)</button>
               <button type="button" class="btn-primary btn-sm" id="printDailyCloseBtn">🖨 Print Shift Close</button>
             </div>
           </div>
@@ -772,6 +773,26 @@
                 <tr><th>Visit #</th><th>Patient</th><th>Ref. Doctor</th><th>Method</th><th>Net (EGP)</th><th>Paid (EGP)</th><th>Due (EGP)</th><th>Status</th></tr>
               </thead>
               <tbody id="finLedgerBody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card" id="finTatCard">
+          <div class="card-hdr">
+            <div>
+              <div class="card-title">⏱ ISO 15189 Turnaround Time (TAT) Quality Indicator</div>
+              <div style="font-size:12px;color:var(--muted);margin-top:2px">Measures elapsed time from patient registration to final report approval per department</div>
+            </div>
+            <div class="no-print">
+              <button type="button" class="btn-soft btn-sm" id="exportTatCsvBtn">⬇ Export TAT Audit CSV</button>
+            </div>
+          </div>
+          <div class="kpi-grid" id="finTatKpiGrid"></div>
+          <div class="table-wrap" style="margin-top:10px">
+            <table class="data-table">
+              <thead>
+                <tr><th>Department</th><th>Approved Cases</th><th>Avg TAT</th><th>Median TAT</th><th>Target SLA</th><th>Within SLA %</th></tr>
+              </thead>
+              <tbody id="finTatDeptBody"></tbody>
             </table>
           </div>
         </div>
@@ -1491,6 +1512,7 @@
                 <input type="number" id="invQty" placeholder="Qty (Kits/Boxes)" value="5" min="0">
                 <input type="number" id="invMin" placeholder="Min Alert Level" value="2" min="0">
                 <input type="date" id="invExp" title="Expiry Date">
+                <input type="text" id="invTestCodes" placeholder="Auto-Deduct Codes (e.g. HB,FBS,TSH)" title="Comma-separated test codes that automatically deduct 1 unit on visit approval">
               </div>
               <div style="margin-top:8px"><button type="button" class="btn-teal btn-sm" id="addReagentBtn">+ Save Reagent</button></div>
             </div>
@@ -2535,6 +2557,7 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
 </div>
 <div id="bcPrintHost" class="bc-report-scope"></div>
 <script src="js/cloud-auth.js"></script>
+<script src="js/qr-code.js"></script>
 <script src="js/lis-core.js"></script>
 <div id="microPrintHost"></div>
 <script src="js/auth-gate.js"></script>
