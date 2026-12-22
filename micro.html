@@ -7405,7 +7405,7 @@ $('pngExportGrid').addEventListener('click',function(e){
   }else if(b.dataset.pact==='share'){
     var file=new File([it.blob],it.fileName,{type:'image/png'});
     if(navigator.canShare && navigator.canShare({files:[file]}) && navigator.share){
-      navigator.share({files:[file],title:it.patientName,text:'Culture Report — '+it.patientName}).catch(function(){});
+      navigator.share({files:[file]}).catch(function(){});
     }else{
       triggerBlobDownload(it.blob,it.fileName);
       showToast('PNG downloaded — attach it directly in WhatsApp');

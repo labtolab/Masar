@@ -8861,7 +8861,7 @@
   }
 
   document.getElementById('waPdfNativeShareBtn')?.addEventListener('click', async ()=>{
-    if(!_waPdfState.file) return;
+    if(!_waPdfState.file && !_waPdfState.blob) return;
     const v = state.visits.find(x=>x.id===_waPdfState.visitId);
     const p = v ? getPatient(v.patientId) : { name: 'Patient' };
     // Auto-save phone if edited
@@ -8870,14 +8870,17 @@
       const realP = state.patients.find(x=>x.id===v.patientId);
       if(realP){ realP.phone = typedPh; saveState(); }
     }
+    const shareFile = _waPdfState.blob
+      ? new File([_waPdfState.blob], _waPdfState.filename, { type: 'application/pdf', lastModified: Date.now() })
+      : _waPdfState.file;
+    // Copy greeting text silently to clipboard (fire-and-forget so user gesture is preserved)
+    // Passing `text` alongside `files` in navigator.share causes Android Chrome/WhatsApp to switch to "Sharing text" and drop the PDF!
+    const captionMsg = buildWaReportMessage(p, v);
+    try{ if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(captionMsg).catch(()=>{}); }catch(_){}
     try{
-      await navigator.share({
-        files: [_waPdfState.file],
-        title: _waPdfState.filename,
-        text: buildWaReportMessage(p, v)
-      });
+      await navigator.share({ files: [shareFile] });
       logAudit('WhatsApp PDF Shared', `${v.id} — ${p.name}`);
-      toast('✅ تم فتح مشاركة الـ PDF بنجاح', 'ok');
+      toast('✅ تم إرفاق ملف الـ PDF للمشاركة (ورسالة الترحيب منسوخة لو حابب تلصقها كتعليق)', 'ok');
     }catch(err){
       if(err && err.name !== 'AbortError'){
         toast('تعذرت المشاركة المباشرة — استخدم زر فتح شات المريض + تحميل الـ PDF', 'err');

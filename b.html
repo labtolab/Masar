@@ -986,12 +986,9 @@
       const canShareFile = !!(navigator.share && navigator.canShare && navigator.canShare({ files: [res.file] }));
       if(canShareFile){
         try{
-          await navigator.share({
-            title: res.fileName.replace(/\.pdf$/i, ''),
-            text: waText,
-            files: [res.file]
-          });
-          showPortalToast('✅ تم تجهيز وإرسال: ' + res.fileName);
+          try{ if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(waText).catch(()=>{}); }catch(_){}
+          await navigator.share({ files: [res.file] });
+          showPortalToast('✅ تم تجهيز وإرفاق: ' + res.fileName);
           return;
         }catch(shareErr){
           if(shareErr && shareErr.name === 'AbortError'){
@@ -1132,12 +1129,9 @@
       const canShareFile = !!(navigator.share && navigator.canShare && navigator.canShare({ files: [res.file] }));
       if(canShareFile){
         try{
-          await navigator.share({
-            title: res.fileName.replace(/\.pdf$/i, ''),
-            text: waText,
-            files: [res.file]
-          });
-          showPortalToast('✅ تم تجهيز وإرسال: ' + res.fileName);
+          try{ if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(waText).catch(()=>{}); }catch(_){}
+          await navigator.share({ files: [res.file] });
+          showPortalToast('✅ تم تجهيز وإرفاق: ' + res.fileName);
           return;
         }catch(shareErr){
           if(shareErr && shareErr.name === 'AbortError'){
