@@ -10857,11 +10857,37 @@
       return resClaim;
     }
 
-    function bcAutoSyncClaimForBatch(batch){
+    function bcFindLinkedClaimForDateKey(dateKey, claimRef){
+      if(!Array.isArray(bcStore.claims)) return null;
+      return bcStore.claims.find(cl => {
+        const dk = bcCanonicalClaimDateKey(cl);
+        return (dateKey && dk && dk === dateKey) || (claimRef && cl.ref === claimRef);
+      }) || null;
+    }
+
+    function bcAutoSyncClaimForBatch(batch, opts){
       if(!batch || !Array.isArray(batch.cases) || !batch.cases.length) return null;
       const validCases = batch.cases.filter(c => String(c.code || '').trim() !== '');
       if(!validCases.length) return null;
       const dInfo = bcParseDateParts(batch.dateKey || batch.date);
+      const existingClaim = bcFindLinkedClaimForDateKey(dInfo.dateKey, dInfo.claimRef);
+      const resultsOnly = !!(opts && opts.resultsOnly);
+
+      if(existingClaim){
+        // Claim already saved once! Preserve its ref, custom prices, paid status & grandTotal — ONLY sync latest results into its cases!
+        const prevCount = Array.isArray(existingClaim.cases) ? existingClaim.cases.length : 0;
+        existingClaim.cases = JSON.parse(JSON.stringify(validCases));
+        existingClaim.updatedAt = new Date().toISOString();
+        if(!existingClaim.dateKey) existingClaim.dateKey = dInfo.dateKey;
+        const activePrices = existingClaim.prices || bcStore.prices;
+        if((Number(existingClaim.grandTotal) || 0) === 0 || (!resultsOnly && validCases.length !== prevCount)){
+          existingClaim.grandTotal = bcCalcClaimStats(validCases, activePrices).grandTotal;
+        }
+        bcDeduplicateClaims();
+        return existingClaim;
+      }
+
+      // First time saving claim for this batch
       const st = bcCalcClaimStats(validCases, bcStore.prices);
       return bcUpsertClaim({
         id: 'CLM-' + dInfo.dateKey,
@@ -10914,36 +10940,124 @@
       return changed;
     }
 
+    function bcSyncActiveClaimStatusUI(){
+      const pill = document.getElementById('bcActiveClaimStatusPill');
+      const saveBatchBtn = document.getElementById('bcBtnSaveBatch');
+      const dInfo = bcStore.draft && bcStore.draft.date ? bcParseDateParts(bcStore.draft.date) : null;
+      const linked = dInfo ? bcFindLinkedClaimForDateKey(dInfo.dateKey, dInfo.claimRef) : null;
+      const hasValidDraft = (bcStore.draft && Array.isArray(bcStore.draft.cases)) && bcStore.draft.cases.some(c => String(c.code || '').trim() !== '');
+      if(pill){
+        if(linked && hasValidDraft){
+          const cases = bcStore.draft.cases.filter(c => String(c.code || '').trim() !== '');
+          const doneCnt = cases.filter(c => bcCaseStatus(c).done).length;
+          const remCnt = Math.max(0, cases.length - doneCnt);
+          pill.className = 'bc-claim-status-pill linked';
+          pill.innerHTML = `🔗 متصلة بالمطالبة المحفوظة <b>${bcEsc(linked.ref)}</b> (${Number(linked.grandTotal || 0).toLocaleString('en-US')} ج.م) · مكتمل <b>${doneCnt}/${cases.length}</b>${remCnt > 0 ? ` (متبقي ${remCnt})` : ' ✅'} — اضغط <b>«💾 حفظ النتائج»</b> لتسمّع في البوابة فوراً بدون تكرار المطالبة`;
+        }else{
+          pill.className = 'bc-claim-status-pill';
+          pill.innerHTML = '✨ دفعة جديدة — أدخل الحالات ثم اضغط <b>«💰 حفظ المطالبة (أول مرة)»</b>، وبعدها استدعِها من القائمة لتسجيل النتائج في أي وقت';
+        }
+      }
+      if(saveBatchBtn){
+        if(linked && hasValidDraft){
+          saveBatchBtn.textContent = `✅ المطالبة محفوظة (${linked.ref})`;
+          saveBatchBtn.title = 'المطالبة محفوظة بالفعل — الضغط هنا يحدّث الحالات والنتائج فقط بدون تكرار المطالبة';
+        }else{
+          saveBatchBtn.textContent = '💰 حفظ المطالبة (أول مرة)';
+          saveBatchBtn.title = 'حفظ الدفعة وإنشاء المطالبة لأول مرة فقط ومزامنتها مع البوابة';
+        }
+      }
+    }
+
     function bcRenderQuickBatchSelect(){
       const sel = document.getElementById('bcQuickBatchSelect');
       if(!sel) return;
       const curKey = bcStore.draft && bcStore.draft.date ? bcParseDateParts(bcStore.draft.date).dateKey : '';
       let opts = '<option value="">✨ دفعة جديدة / الجدول الحالي</option>';
+      const seenDateKeys = new Set();
+
+      // 1. All saved batches (linked with their saved claim ref if present)
       (bcStore.batches || []).forEach(b => {
         const dk = b.dateKey || bcParseDateParts(b.date).dateKey;
+        if(dk) seenDateKeys.add(dk);
         const cases = b.cases || [];
         const doneCnt = cases.filter(c => bcCaseStatus(c).done).length;
-        const st = bcCalcClaimStats(cases, bcStore.prices);
-        const label = `${b.dateAr || b.date} · ${cases.length} حالة (مكتمل ${doneCnt}/${cases.length}) · ${st.grandTotal.toLocaleString('en-US')} ج.م`;
-        opts += `<option value="${b.id}"${dk === curKey ? ' selected' : ''}>${label}</option>`;
+        const pendCnt = Math.max(0, cases.length - doneCnt);
+        const linkedCl = bcFindLinkedClaimForDateKey(dk, bcParseDateParts(b.date).claimRef);
+        const grandTot = linkedCl ? Number(linkedCl.grandTotal || 0) : bcCalcClaimStats(cases, bcStore.prices).grandTotal;
+        const clPrefix = linkedCl ? `📄 ${linkedCl.ref} · ` : '';
+        const pendTag = pendCnt > 0 ? `متبقي ${pendCnt}` : 'مكتمل ✅';
+        const label = `${clPrefix}${b.dateAr || b.date} · ${cases.length} حالة (${pendTag}) · ${grandTot.toLocaleString('en-US')} ج.م`;
+        opts += `<option value="batch:${b.id}"${dk === curKey ? ' selected' : ''}>${label}</option>`;
       });
+
+      // 2. Also include any saved Claims in bcStore.claims that don't yet have a batch entry
+      (bcStore.claims || []).forEach(cl => {
+        const dk = bcCanonicalClaimDateKey(cl);
+        if(dk && seenDateKeys.has(dk)) return;
+        const cases = Array.isArray(cl.cases) ? cl.cases : [];
+        if(!cases.length) return;
+        const doneCnt = cases.filter(c => bcCaseStatus(c).done).length;
+        const pendCnt = Math.max(0, cases.length - doneCnt);
+        const pendTag = pendCnt > 0 ? `متبقي ${pendCnt}` : 'مكتمل ✅';
+        const label = `📄 ${cl.ref || cl.id} · ${cl.dateAr || cl.dateEn || dk} · ${cases.length} حالة (${pendTag}) · ${Number(cl.grandTotal || 0).toLocaleString('en-US')} ج.م`;
+        opts += `<option value="claim:${cl.id}"${dk && dk === curKey ? ' selected' : ''}>${label}</option>`;
+      });
+
       sel.innerHTML = opts;
+      bcSyncActiveClaimStatusUI();
     }
 
-    function bcLoadBatchIntoDraft(batchId, silent){
-      const b = (bcStore.batches || []).find(x => x.id === batchId);
-      if(!b) return false;
-      bcStore.draft = {
-        date: b.date,
-        ref0: b.ref0 || 1827,
-        note: b.note || '',
-        cases: JSON.parse(JSON.stringify(b.cases || []))
-      };
+    function bcLoadBatchIntoDraft(batchOrClaimKey, silent){
+      const raw = String(batchOrClaimKey || '').trim();
+      let b = null;
+      let cl = null;
+      if(raw.startsWith('claim:')){
+        const cid = raw.slice(6);
+        cl = (bcStore.claims || []).find(x => x.id === cid);
+        if(cl){
+          const dk = bcCanonicalClaimDateKey(cl);
+          b = (bcStore.batches || []).find(x => (x.dateKey || bcParseDateParts(x.date).dateKey) === dk);
+        }
+      }else{
+        const bid = raw.startsWith('batch:') ? raw.slice(6) : raw;
+        b = (bcStore.batches || []).find(x => x.id === bid);
+        if(!b){
+          cl = (bcStore.claims || []).find(x => x.id === bid);
+          if(cl){
+            const dk = bcCanonicalClaimDateKey(cl);
+            b = (bcStore.batches || []).find(x => (x.dateKey || bcParseDateParts(x.date).dateKey) === dk);
+          }
+        }
+      }
+
+      if(b){
+        bcStore.draft = {
+          date: b.date,
+          ref0: b.ref0 || 1827,
+          note: b.note || '',
+          cases: JSON.parse(JSON.stringify(b.cases || []))
+        };
+      }else if(cl && Array.isArray(cl.cases) && cl.cases.length){
+        const dk = bcCanonicalClaimDateKey(cl);
+        const dInfo = bcParseDateParts(dk || cl.dateEn || cl.dateAr || todayFormatted());
+        bcStore.draft = {
+          date: cl.dateEn || dInfo.reportDate,
+          ref0: bcStore.draft.ref0 || 1827,
+          note: cl.ref || '',
+          cases: JSON.parse(JSON.stringify(cl.cases))
+        };
+      }else{
+        return false;
+      }
+
       bcSave();
       bcRenderAll();
       bcUpdateProgressAndHero();
       if(!silent && typeof toast === 'function'){
-        toast(`📂 تم فتح دفعة ${b.dateAr || b.date} (${(b.cases || []).length} حالة) — يمكنك إدخال النتائج أو إضافة حالات جديدة`, 'ok');
+        const cnt = (bcStore.draft.cases || []).length;
+        const label = (b && (b.dateAr || b.date)) || (cl && (cl.ref || cl.dateAr)) || bcStore.draft.date;
+        toast(`📂 تم استدعاء دفعة ${label} (${cnt} حالة) — سجّل النتائج ثم اضغط «💾 حفظ النتائج ومزامنة البوابة»`, 'ok');
       }
       return true;
     }
@@ -10951,6 +11065,7 @@
     function bcSaveCurrentBatch(opts){
       const isEvent = opts && typeof opts === 'object' && ('target' in opts || 'preventDefault' in opts);
       const strictResults = !!(opts && !isEvent && opts.strictResults);
+      const resultsOnly = !!(opts && !isEvent && opts.resultsOnly);
       const silent = !!(opts && !isEvent && opts.silent);
       const nonEmptyCases = (bcStore.draft.cases || []).filter(c => String(c.code || '').trim() !== '');
       if(!nonEmptyCases.length){
@@ -10992,6 +11107,8 @@
           completed: hasAllResults
         };
       });
+
+      const hadClaimBefore = !!bcFindLinkedClaimForDateKey(dInfo.dateKey, dInfo.claimRef);
 
       // Group/merge under the same Request Date (dateKey) so all cases of the same day stay together!
       const existing = bcStore.batches.find(b => (b.dateKey || bcParseDateParts(b.date).dateKey) === dInfo.dateKey);
@@ -11038,7 +11155,7 @@
         if(refInput) refInput.value = bcStore.draft.ref0;
       }
 
-      const syncedClaim = bcAutoSyncClaimForBatch(savedBatch);
+      const syncedClaim = bcAutoSyncClaimForBatch(savedBatch, { resultsOnly: resultsOnly || hadClaimBefore });
       if(!silent){
         bcCloudHydrated = true;
         bcSave(true);
@@ -11050,11 +11167,22 @@
       if(bcSubTab === 'archive') bcRenderArchive();
       if(bcSubTab === 'claims') bcRenderClaimsStub();
       if(!silent){
-        const clTxt = syncedClaim ? ` · المطالبة ${syncedClaim.ref}: ${Number(syncedClaim.grandTotal || 0).toLocaleString('en-US')} ج.م` : '';
-        if(typeof logAudit === 'function') logAudit('Lab2Lab Blockchain', `Saved day batch ${dInfo.dateKey} (${savedBatch.cases.length} cases${clTxt})`);
-        if(typeof toast === 'function') toast(`✅ تم حفظ دفعة ${dInfo.dateAr} (${savedBatch.cases.length} حالة)${clTxt}`, 'ok');
+        const doneCnt = (savedBatch.cases || []).filter(c => bcCaseStatus(c).done).length;
+        const totCnt = (savedBatch.cases || []).length;
+        if(resultsOnly || hadClaimBefore){
+          if(typeof logAudit === 'function') logAudit('Lab2Lab Blockchain Results', `Saved results ${dInfo.dateKey} (${doneCnt}/${totCnt} done) & pushed to portal`);
+          if(typeof toast === 'function') toast(`✅ تم حفظ النتائج (${doneCnt}/${totCnt} مكتملة) ومزامنتها فوراً مع بوابة بلوكتشين`, 'ok');
+        }else{
+          const clTxt = syncedClaim ? ` · المطالبة ${syncedClaim.ref}: ${Number(syncedClaim.grandTotal || 0).toLocaleString('en-US')} ج.م` : '';
+          if(typeof logAudit === 'function') logAudit('Lab2Lab Blockchain', `Saved day batch ${dInfo.dateKey} (${totCnt} cases${clTxt})`);
+          if(typeof toast === 'function') toast(`✅ تم حفظ الدفعة والمطالبة لأول مرة (${totCnt} حالة${clTxt}) ومزامنتها مع البوابة`, 'ok');
+        }
       }
       return savedBatch;
+    }
+
+    function bcSaveResultsAndSyncPortal(){
+      return bcSaveCurrentBatch({ resultsOnly: true, silent: false });
     }
 
     /* ---------- Smart Request Parser (PDF & Image OCR) ---------- */
@@ -11834,6 +11962,7 @@
                 `<span class="bc-paid-badge ${isPaid ? 'paid' : 'unpaid'}">${isPaid ? '✅ تم السداد' + (cl.paidAt ? ' (' + bcEsc(cl.paidAt) + ')' : '') : '⏳ غير مسددة'}</span>` +
               `</div>` +
               `<div style="display:flex;gap:6px;flex-wrap:wrap">` +
+                `<button type="button" class="bc-btn bc-save-res-btn mini" data-cl-enter-results="${cl.id}" title="فتح حالات هذه المطالبة في شاشة إدخال النتائج وتسجيلها للبوابة">🧪 تسجيل النتائج</button>` +
                 `<button type="button" class="bc-btn ${isPaid ? 'sec' : 'paid-btn'} mini" data-cl-toggle-paid="${cl.id}">${isPaid ? '↩️ إلغاء السداد' : '✅ تم السداد'}</button>` +
                 `<button type="button" class="bc-btn sec mini" data-cl-edit-prices="${cl.id}">✏️ تعديل الأسعار</button>` +
                 `<button type="button" class="bc-btn teal mini" data-cl-print="${cl.id}">🖨️ طباعة PDF</button>` +
@@ -11982,6 +12111,15 @@
       if(typeof toast === 'function') toast(`✅ تم حفظ المطالبة ${saved.ref} (${Number(saved.grandTotal||0).toLocaleString('en-US')} ج.م) ومزامنتها فوراً مع بوابة بلوكتشين`, 'ok');
     });
     document.getElementById('bcClSavedList')?.addEventListener('click', e => {
+      const er = e.target.closest('[data-cl-enter-results]');
+      if(er){
+        const cid = er.dataset.clEnterResults;
+        if(bcLoadBatchIntoDraft('claim:' + cid, false)){
+          setBcSubTab('entry');
+          setTimeout(()=>{ document.getElementById('bcGrid')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 80);
+        }
+        return;
+      }
       const ep = e.target.closest('[data-cl-edit-prices]');
       if(ep){
         const cl = bcStore.claims.find(x => x.id === ep.dataset.clEditPrices);
@@ -12305,6 +12443,8 @@
       if(!errs.length) bcOpenPreview(bcStore.draft.cases, bcStore.draft.date, bcStore.draft.ref0);
     });
     document.getElementById('bcBtnSaveBatch')?.addEventListener('click', bcSaveCurrentBatch);
+    document.getElementById('bcBtnSaveResults')?.addEventListener('click', bcSaveResultsAndSyncPortal);
+    document.getElementById('bcBtnSaveResultsTop')?.addEventListener('click', bcSaveResultsAndSyncPortal);
 
     // Preview Overlay buttons (bulletproof delegation + Escape key)
     document.addEventListener('click', e => {
@@ -12530,6 +12670,7 @@
       bcShowErrors([]);
       bcSave();
       bcRenderGrid();
+      bcSyncActiveClaimStatusUI();
       window.scrollTo({ top: 0, behavior: 'smooth' });
       if(typeof toast === 'function') toast('✨ Started a fresh blank batch', 'ok');
     });

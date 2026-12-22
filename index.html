@@ -3,15 +3,15 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>AAHL Lab — Clinical Laboratory Information System (LIS v4.37)</title>
+<title>AAHL Lab — Clinical Laboratory Information System (LIS v4.38)</title>
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=4.37">
-<script src="catalog.js?v=4.37"></script>
+<link rel="stylesheet" href="styles.css?v=4.38">
+<script src="catalog.js?v=4.38"></script>
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#0f172a">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -238,7 +238,7 @@
         <div class="sb-brand-info sb-text">
           <div class="sb-brand-row">
             <h1 id="hdrLabName">AAHL Lab</h1>
-            <span class="badge-lis">LIS v4.37</span>
+            <span class="badge-lis">LIS v4.38</span>
           </div>
           <div class="sb-brand-sub">Command Pro · Live Sync</div>
         </div>
@@ -1007,17 +1007,20 @@
           <div id="l2lPartnerBlockchain">
             <!-- Sub-tab: Entry & Results (Streamlined English Workflow — LIS v4.19) -->
             <div id="bcTabEntry" style="display:flex;flex-direction:column;gap:12px" dir="ltr">
-              <!-- Saved-Batch Switcher (Step 1: Register Tests -> Step 2: Open Anytime to Enter Results) -->
-              <div class="bc-switcher-bar" id="bcQuickBatchBar">
-                <div style="display:flex;align-items:center;gap:8px;flex:1;min-width:220px;flex-wrap:wrap">
-                  <span style="font-weight:800;font-size:13px;color:var(--text);white-space:nowrap">📂 Open Batch:</span>
-                  <select id="bcQuickBatchSelect" title="Open any saved batch to add cases or enter/edit results anytime">
-                    <option value="">✨ New Batch / Current Table</option>
-                  </select>
+              <!-- Saved-Claim / Batch Switcher (Step 1: Save Claim Once -> Step 2: Load Claim Batch Anytime to Enter Results & Sync Portal) -->
+              <div class="bc-switcher-bar" id="bcQuickBatchBar" style="flex-direction:column;align-items:stretch;gap:8px">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:space-between">
+                  <div style="display:flex;align-items:center;gap:8px;flex:1;min-width:220px;flex-wrap:wrap">
+                    <span style="font-weight:800;font-size:13px;color:var(--text);white-space:nowrap">📂 استدعاء دفعة مطالبة (لتسجيل النتائج):</span>
+                    <select id="bcQuickBatchSelect" title="اختر أي مطالبة أو دفعة محفوظة لاستدعاء حالاتها وتسجيل نتائجها فوراً">
+                      <option value="">✨ دفعة جديدة / الجدول الحالي</option>
+                    </select>
+                  </div>
+                  <div style="display:flex;gap:6px;flex-wrap:wrap">
+                    <button type="button" class="bc-btn sec mini" id="bcQuickNewBatchBtn" title="بدء جدول دفعة جديدة فارغة">➕ دفعة جديدة</button>
+                  </div>
                 </div>
-                <div style="display:flex;gap:6px;flex-wrap:wrap">
-                  <button type="button" class="bc-btn sec mini" id="bcQuickNewBatchBtn" title="Start a fresh blank batch">➕ New Batch</button>
-                </div>
+                <div id="bcActiveClaimStatusPill" class="bc-claim-status-pill" dir="rtl">✨ دفعة جديدة — أدخل الحالات ثم احفظ المطالبة لأول مرة فقط</div>
               </div>
 
               <div class="bc-top-grid">
@@ -1084,6 +1087,7 @@
                     <input type="text" id="bcGridSearch" placeholder="🔎 Search code...">
                     <button type="button" class="bc-chip-btn" id="bcBtnOnlyPending">⏳ Pending Only</button>
                     <button type="button" class="bc-chip-btn" id="bcBtnFillVdrlNeg" title="Fill all empty required tests with Non-Reactive / Negative / Not Detected">⚡ Fill Empty Negative</button>
+                    <button type="button" class="bc-btn bc-save-res-btn mini" id="bcBtnSaveResultsTop" title="حفظ النتائج المُدخلة ونشرها فوراً على بوابة بلوكتشين بدون تكرار المطالبة">💾 حفظ النتائج للبوابة</button>
                   </div>
                 </div>
                 <div class="bc-prog-track"><div class="bc-prog-fill" id="bcProgFill" style="width:0%"></div></div>
@@ -1095,14 +1099,15 @@
                 <datalist id="bcHcvPcrOpts"><option value="Not Detected"><option value="< 15 IU/mL"><option value="Detected"></datalist><table class="bc-grid" id="bcGrid"></table>
               </div>
 
-              <!-- Clean 3-Action Bar (Zero Duplicate Buttons) -->
+              <!-- Clean Action Bar: Save Results -> Portal | Save Claim Once | Print Reports | Preview Claim -->
               <div class="bc-sticky-actions">
-                <div class="bc-actions-grid" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr))">
-                  <button type="button" class="bc-btn" id="bcBtnSaveBatch" title="Save batch, auto-update its single claim, and sync to Blockchain Portal">💾 Save Batch &amp; Sync</button>
-                  <button type="button" class="bc-btn teal" id="bcBtnPreviewAll" title="Preview &amp; print A4 serological reports">🖨️ Print Reports (PDF)</button>
-                  <button type="button" class="bc-btn sec" id="bcBtnQuickClaim" title="Preview &amp; print the Financial Claim for this batch">💰 Preview Claim</button>
+                <div class="bc-actions-grid" style="grid-template-columns:repeat(auto-fit,minmax(175px,1fr))">
+                  <button type="button" class="bc-btn bc-save-res-btn" id="bcBtnSaveResults" title="حفظ النتائج ومزامنتها فوراً مع بوابة بلوكتشين (بدون تكرار المطالبة)">💾 حفظ النتائج ومزامنة البوابة</button>
+                  <button type="button" class="bc-btn" id="bcBtnSaveBatch" title="حفظ الحالات والمطالبة لأول مرة فقط (وإن كانت محفوظة مسبقاً يحدّث النتائج بدون تكرار)">💰 حفظ المطالبة (أول مرة)</button>
+                  <button type="button" class="bc-btn teal" id="bcBtnPreviewAll" title="معاينة وطباعة تقارير A4">🖨️ طباعة التقارير (PDF)</button>
+                  <button type="button" class="bc-btn sec" id="bcBtnQuickClaim" title="معاينة وطباعة المطالبة المالية لهذه الدفعة">📄 معاينة المطالبة</button>
                 </div>
-                <span class="bc-note" style="margin:0">💡 Tip: Save cases right after registering tests (even before entering results) — return anytime via "Open Batch" above. Saving updates the single claim automatically without duplicates and syncs to the portal.</span>
+                <span class="bc-note" dir="rtl" style="margin:0;text-align:right">💡 طريقة الشغل السريعة: 1) عند وصول الحالات احفظ «المطالبة» لأول مرة فقط. 2) لاحقاً استدعِ الدفعة من القائمة بالأعلى «استدعاء دفعة مطالبة» وسجّل النتائج ثم اضغط «💾 حفظ النتائج ومزامنة البوابة» لتسمّع فوراً في البوابة بدون تكرار المطالبة.</span>
               </div>
             </div>
 
@@ -2664,10 +2669,10 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
   <div class="vas-grid" id="visitActionSheetGrid"></div>
 </div>
 
-<script src="js/cloud-auth.js?v=4.37"></script>
-<script src="js/qr-code.js?v=4.37"></script>
-<script src="js/lis-core.js?v=4.37"></script>
+<script src="js/cloud-auth.js?v=4.38"></script>
+<script src="js/qr-code.js?v=4.38"></script>
+<script src="js/lis-core.js?v=4.38"></script>
 <div id="microPrintHost"></div>
-<script src="js/auth-gate.js?v=4.37"></script>
+<script src="js/auth-gate.js?v=4.38"></script>
 </body>
 </html>
