@@ -173,6 +173,8 @@
     darkMode: (function(){ try{ return localStorage.getItem('aahl_lis_dark')==='1'; }catch(e){ return false; } })(),
     accent: (function(){ try{ return localStorage.getItem('aahl_lis_accent') || 'teal'; }catch(e){ return 'teal'; } })(),
     lang: (function(){ try{ return localStorage.getItem('aahl_lis_lang') || 'en'; }catch(e){ return 'en'; } })(),
+    compactMode: (function(){ try{ return localStorage.getItem('aahl_lis_density')==='compact'; }catch(e){ return false; } })(),
+    benchZenMode: false,
     activeRole: (function(){ try{ return localStorage.getItem('aahl_lis_role') || 'Admin'; }catch(e){ return 'Admin'; } })(),
     aiTab: 'interpret',
     hoTab: 'home',
@@ -1611,6 +1613,7 @@
     document.querySelectorAll('.mbn-item').forEach(b=>b.classList.toggle('active', b.dataset.mbnView===viewName));
     document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active', v.id==='view-'+viewName));
     document.body.classList.toggle('in-bench-view', viewName === 'bench');
+    document.body.classList.toggle('bench-zen-mode', viewName === 'bench' && !!ui.benchZenMode);
     const meta = VIEW_META[viewName] || VIEW_META.visits;
     document.getElementById('topbarTitle').textContent = meta.title;
     document.getElementById('topbarSub').textContent = meta.sub;
@@ -2125,12 +2128,7 @@
                 ? `<button type="button" class="btn-green btn-sm" data-action="quick-approve" data-id="${v.id}">${tUI('✅ Approve','✅ اعتماد')}</button>`
                 : `<button type="button" class="btn-primary btn-sm" data-action="open-report" data-id="${v.id}">${tUI('📄 Report','📄 التقرير')}</button>`}
               ${visitHasCulture(v) ? `<button type="button" class="btn-outline btn-sm" style="border-color:#c4b5fd;color:#6d28d9;background:#f5f3ff" data-action="open-in-micro" data-id="${v.id}">${tUI('🧫 Culture','🧫 مزرعة')}</button>` : ""}
-              <button type="button" class="btn-edit-pt btn-sm" data-action="edit-patient" data-id="${v.id}">${tUI('✏️ Info','✏️ بيانات')}</button>
-              <button type="button" class="btn-wa-pdf btn-sm" data-action="send-wa-pdf" data-id="${v.id}" title="إرسال التقرير PDF على واتساب المريض"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:-2px;margin-left:3px"><path d="M20.52 3.48A11.86 11.86 0 0 0 12.06 0C5.49 0 .14 5.35.14 11.92c0 2.1.55 4.15 1.59 5.96L0 24l6.29-1.65a11.86 11.86 0 0 0 5.77 1.47h.01c6.57 0 11.92-5.35 11.92-11.92 0-3.18-1.24-6.17-3.47-8.42zm-8.46 18.33h-.01a9.89 9.89 0 0 1-5.04-1.38l-.36-.21-3.73.98 1-3.64-.24-.37a9.87 9.87 0 0 1-1.52-5.27c0-5.46 4.44-9.9 9.91-9.9 2.64 0 5.13 1.03 7 2.9a9.85 9.85 0 0 1 2.9 7.01c0 5.46-4.45 9.88-9.91 9.88zm5.43-7.41c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.07-.15-.67-1.61-.92-2.2-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.22 3.08c.15.2 2.1 3.21 5.09 4.5.71.31 1.27.49 1.7.63.71.23 1.36.2 1.87.12.57-.09 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.41-.07-.12-.27-.2-.57-.35z"/></svg> ${tUI('WhatsApp PDF','واتس PDF')}</button>
-              <button type="button" class="btn-outline btn-sm" data-action="open-receipt" data-id="${v.id}" title="طباعة إيصال الاستلام">🧾 إيصال</button>
-              <button type="button" class="btn-outline btn-sm" data-action="open-label" data-id="${v.id}" title="طباعة باركود الأنبوبة">🏷️ باركود</button>
-              <button type="button" class="btn-outline btn-sm" data-action="edit-visit" data-id="${v.id}" title="تعديل بيانات الزيارة أو التحاليل">✏️ تعديل</button>
-              <button type="button" class="btn-outline btn-sm" data-action="open-history" data-pid="${p.id}" title="سجل تحاليل المريض السابقة">📈 السجل</button>
+              <button type="button" class="btn-outline btn-sm vc-more-btn" data-visit-sheet="${v.id}" title="${tUI('More actions: WhatsApp, Preview, Receipt, Barcode, Edit, History','المزيد: واتساب، معاينة، إيصال، باركود، تعديل، سجل')}" aria-label="More actions">⋯</button>
             </div>
           </div>
         </div>
@@ -2162,14 +2160,27 @@
     }
   }
 
+  function getBundleCatClass(b, map){
+    const first = (b && b.codes && b.codes[0] && map[b.codes[0]]) ? map[b.codes[0]] : null;
+    const dept = String((first && first.dept) || '').toLowerCase();
+    const id = String((b && b.id) || '').toUpperCase();
+    if(dept.includes('hematology') || id==='CBC' || id==='COAG') return 'bcat-hem';
+    if(dept.includes('hormone') || dept.includes('immun') || id.includes('THYR') || id.includes('FERT')) return 'bcat-horm';
+    if(dept.includes('pathology') || id==='URINE' || id==='STOOL') return 'bcat-path';
+    if(dept.includes('micro') || dept.includes('molec')) return 'bcat-micro';
+    return 'bcat-chem';
+  }
+
   function renderBundlesAndCatalogPicker(){
     syncPartnerPickerUI();
+    const catMap = getCatalogMap();
     const bGrid = document.getElementById('bundleGrid');
     bGrid.innerHTML = BUNDLES.filter(b => !isBundleDisabledForPartner(b.id)).map(b=>{
       const allOn = b.codes.every(c=>ui.selectedCodes.has(c));
       const effBPrice = getEffectiveBundlePrice(b);
+      const catCls = getBundleCatClass(b, catMap);
       return `
-        <button type="button" class="bundle-btn ${allOn?'selected':''}" data-bundle="${b.id}">
+        <button type="button" class="bundle-btn ${catCls} ${allOn?'selected':''}" data-bundle="${b.id}">
           <div class="bundle-name">${esc(b.name)}</div>
           <div class="bundle-sub">${esc(b.sub)}</div>
           <div class="bundle-price">${effBPrice} EGP</div>
@@ -2251,6 +2262,19 @@
     document.getElementById('billNet').textContent = net + ' EGP';
     document.getElementById('billDue').textContent = due + ' EGP';
     document.getElementById('billDue').style.color = due>0 ? 'var(--red)' : 'var(--green)';
+    const sb = document.getElementById('regStickyBar');
+    if(sb){
+      sb.style.display = ui.selectedCodes.size > 0 ? 'flex' : 'none';
+      const sc = document.getElementById('regStickyCount');
+      const sn = document.getElementById('regStickyNet');
+      const sd = document.getElementById('regStickyDue');
+      if(sc) sc.textContent = ui.selectedCodes.size;
+      if(sn) sn.textContent = net + ' EGP';
+      if(sd){
+        sd.textContent = due + ' EGP';
+        sd.style.color = due > 0 ? 'var(--red)' : 'var(--green)';
+      }
+    }
   }
 
   function resetRegForm(keepPartner){
@@ -2623,6 +2647,9 @@
                     inputControl = `<input type="${t.type==='numeric'?'number':'text'}" step="any" class="res-input ${inpCls}" data-res-code="${t.code}" value="${esc(val)}" placeholder="Enter...">`;
                   }
                   const isHiddenTest = !!(visit.hiddenTests && visit.hiddenTests[t.code]);
+                  const gaugeHTML = (t.type === 'numeric' && Array.isArray(spec.refArr) && spec.refArr.length === 2)
+                    ? `<div class="bench-gauge-slot" data-gauge-for="${t.code}">${buildBenchRangeGaugeHTML(val, spec, t, patient, visit)}</div>`
+                    : '';
                   return `
                     <tr class="${isHiddenTest?'bench-row-hidden':''}">
                       <td>
@@ -2640,7 +2667,7 @@
                           return `<div class="delta-hint">Prev: <strong>${esc(prev.val)}</strong> (${prev.date})${di ? ` <span class="delta-pill ${pillCls}" title="Delta change from previous visit">${di.label}${di.significant?' ⚠':''}</span>` : ''}</div>`;
                         })()}
                       </td>
-                      <td>${inputControl}</td>
+                      <td>${inputControl}${gaugeHTML}</td>
                       <td data-flag-cell="${t.code}">${badge}</td>
                       <td style="color:var(--muted)">${esc(spec.unit||'')}</td>
                       <td>
@@ -2749,6 +2776,7 @@
             </div>
           </div>
           <div style="display:flex;gap:7px;flex-wrap:wrap">
+            <button type="button" class="btn-outline btn-sm bench-zen-btn ${ui.benchZenMode?'active':''}" id="benchZenToggleBtn" title="وضع التركيز (Zen Split-View): معاينة التقرير A4 الحية أثناء الإدخال">${ui.benchZenMode ? tUI('🧘 Exit Zen','🧘 إنهاء التركيز') : tUI('🧘 Zen Split','🧘 تركيز + معاينة')}</button>
             <button type="button" class="btn-edit-pt btn-sm" data-action="edit-patient" data-id="${visit.id}">${tUI('✏️ Edit Patient','✏️ تعديل المريض')}</button>
             <button type="button" class="btn-wa-pdf btn-sm" data-action="send-wa-pdf" data-id="${visit.id}">${tUI('📲 WhatsApp PDF','📲 واتس PDF')}</button>
             <button type="button" class="btn-amber-soft btn-sm" id="toggleQuickPasteBtn">${tUI('⚡ Quick Paste','⚡ لصق سريع')}</button>
@@ -2785,6 +2813,81 @@
       </div>
     `;
     updateBenchLogicGuard(visit);
+    if(ui.benchZenMode) renderBenchLivePreview();
+  }
+
+  /* Live Visual Range Gauge Bar (#3) */
+  function buildBenchRangeGaugeHTML(val, spec, test, patient, visit){
+    if(!spec || !Array.isArray(spec.refArr) || spec.refArr.length !== 2) return '';
+    const lo = Number(spec.refArr[0]);
+    const hi = Number(spec.refArr[1]);
+    if(!Number.isFinite(lo) || !Number.isFinite(hi) || hi <= lo) return '';
+    const raw = (val === undefined || val === null) ? '' : String(val).trim();
+    const num = raw === '' ? NaN : parseFloat(raw);
+    const hasNum = Number.isFinite(num);
+    let pct = 50;
+    let stateCls = 'empty';
+    if(hasNum){
+      const fl = evalFlag(raw, test, patient, visit);
+      const span = hi - lo;
+      const pad = span * 0.65;
+      if(num < lo){
+        const ratio = Math.max(0, Math.min(1, (lo - num) / Math.max(pad, 0.0001)));
+        pct = 22 - ratio * 19; // 3%..22%
+      }else if(num > hi){
+        const ratio = Math.max(0, Math.min(1, (num - hi) / Math.max(pad, 0.0001)));
+        pct = 78 + ratio * 19; // 78%..97%
+      }else{
+        pct = 22 + ((num - lo) / span) * 56; // 22%..78%
+      }
+      pct = Math.max(3, Math.min(97, pct));
+      stateCls = fl === 'CRIT' ? 'crit' : (fl === 'HIGH' || fl === 'ABNORMAL') ? 'high' : (fl === 'LOW' || fl === 'BORDERLINE') ? 'low' : 'ok';
+    }
+    const title = `Normal: ${lo} – ${hi}${spec.unit ? ' ' + spec.unit : ''}`;
+    return `<div class="rg-track ${stateCls}" title="${esc(title)}">
+      <span class="rg-seg rg-low"></span>
+      <span class="rg-seg rg-norm"></span>
+      <span class="rg-seg rg-high"></span>
+      <span class="rg-seg rg-crit"></span>
+      ${hasNum ? `<span class="rg-dot ${stateCls}" style="left:${pct.toFixed(1)}%"></span>` : ''}
+    </div>`;
+  }
+
+  let _benchLivePrevTimer = null;
+  function scheduleBenchLivePreview(){
+    if(!ui.benchZenMode || ui.view !== 'bench') return;
+    clearTimeout(_benchLivePrevTimer);
+    _benchLivePrevTimer = setTimeout(renderBenchLivePreview, 220);
+  }
+  function renderBenchLivePreview(){
+    const host = document.getElementById('benchLivePreviewHost');
+    if(!host) return;
+    const visit = state.visits.find(v=>v.id===ui.benchVisitId);
+    if(!visit){
+      host.innerHTML = `<div style="padding:30px;text-align:center;color:var(--muted);font-size:13px">Select a visit to preview A4 report live</div>`;
+      return;
+    }
+    try{
+      const built = buildVisitA4PagesHTML(visit);
+      host.innerHTML = `<div class="blp-scale-wrap">${built.pagesHTML}</div>`;
+    }catch(err){
+      host.innerHTML = `<div style="padding:20px;color:var(--red);font-size:12px">Preview error: ${esc(err.message||err)}</div>`;
+    }
+  }
+  function toggleBenchZenMode(forceVal){
+    const next = (typeof forceVal === 'boolean') ? forceVal : !ui.benchZenMode;
+    if(next && window.innerWidth < 1024){
+      toast(tUI('Zen Split-View requires a wider desktop screen (≥1024px)', 'وضع التركيز المقسم يحتاج شاشة كمبيوتر أو تابلت أفقي (≥1024px)'), 'warn');
+      return;
+    }
+    ui.benchZenMode = next;
+    document.body.classList.toggle('bench-zen-mode', !!ui.benchZenMode);
+    const btn = document.getElementById('benchZenToggleBtn');
+    if(btn){
+      btn.classList.toggle('active', !!ui.benchZenMode);
+      btn.textContent = ui.benchZenMode ? tUI('🧘 Exit Zen','🧘 إنهاء التركيز') : tUI('🧘 Zen Split','🧘 تركيز + معاينة');
+    }
+    if(ui.benchZenMode) renderBenchLivePreview();
   }
 
   /* ==================== INLINE DUAL-SCOPE TEST / RANGE EDITOR ==================== */
@@ -3282,12 +3385,7 @@
       </div>`;
     }
 
-    function openReportModal(visitId, keepOpen){
-    const visit = state.visits.find(v=>v.id===visitId);
-    if(!visit) return;
-    ui.activeReportVisitId = visitId;
-    if(!keepOpen){ rlPanelOpen = true; rlSelectedKeys.clear(); }
-
+  function buildVisitA4PagesHTML(visit){
     const patient = getPatient(visit.patientId);
     const map = getCatalogMap();
     const units = getVisitReportUnits(visit);
@@ -3300,61 +3398,6 @@
     const refGrpLabel = getAgeGroup(patient.age,patient.ageUnit)==='C'
       ? 'PEDIATRIC REFERENCE'
       : (patient.sex==='Female' ? 'ADULT FEMALE REFERENCE' : 'ADULT MALE REFERENCE');
-
-    // Build Design 3 + ↑/↓ Reorder Designer HTML
-    let pageBtns = '';
-    for(let p=1; p<=maxPage; p++){
-      pageBtns += `<button type="button" class="btn-primary btn-sm" data-rl-assign="${p}">Put in P${p}</button>`;
-    }
-    pageBtns += `<button type="button" class="btn-teal btn-sm" data-rl-assign="${maxPage+1}">+ New P${maxPage+1}</button>`;
-
-    const designerHTML = `
-      <div class="rl-bar no-print">
-        <div>
-          <strong style="font-size:13px;color:var(--navy)">📐 Report Pages: ${totalPages} page(s)</strong>
-          <span style="font-size:12px;color:var(--muted);margin-left:6px">Combine tests on the same page or reorder with ↑ ↓</span>
-        </div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
-          <button type="button" class="btn-teal btn-sm" id="rlSmartAutoBtn" title="كل مجموعة تحاليل في ورقة A4 مستقلة (CBC، كبد، كلى، دهون، أورام...)">✨ ترتيب ذكي (مجموعة/ورقة)</button>
-          <button type="button" class="btn-outline btn-sm" id="rlSmartCompactBtn" title="تجميع ذكي لأقل عدد أوراق بدون فصل أي مجموعة">📦 دمج ذكي</button>
-          <select id="rlMaxPerPageSel" class="rl-max-sel" title="الحد الأقصى للتحاليل في كل ورقة A4">
-            ${[10,12,14,16,18].map(n => `<option value="${n}" ${(Number(state.settings.maxTestsPerPage||14)===n)?'selected':''}>${n} تحليل/ورقة${n===14?' (مثالي)':''}</option>`).join('')}
-          </select>
-          <button type="button" class="btn-outline btn-sm" id="rlHideEmptyBtn" title="إخفاء التحاليل التي لم تُدخل نتيجتها بعد عند الطباعة">إخفاء الفارغ: ${state.settings.hideEmptyOnReport?'ON':'OFF'}</button>
-          <button type="button" class="btn-soft btn-sm" id="rlMergeAllBtn">دمج في ورقة 1</button>
-          <button type="button" class="btn-outline btn-sm" id="rlAutoDeptBtn">حسب القسم</button>
-          <button type="button" class="btn-outline btn-sm" id="rlToggleDeltaBtn" title="Toggle previous result comparison on report">Δ Prev: ${state.settings.showDeltaOnReport!==false?'ON':'OFF'}</button>
-          <button type="button" class="btn-amber-soft btn-sm" id="rlToggleBtn">${rlPanelOpen ? 'إخفاء المنظم ▲' : 'تخصيص الورق ▾'}</button>
-        </div>
-      </div>
-      <div class="rl-panel no-print ${rlPanelOpen?'open':''}" id="rlPanel">
-        <div class="rl-assign-bar">
-          <span style="font-size:12.5px;font-weight:800;color:#92400e"><span id="rlSelCount">${rlSelectedKeys.size}</span> selected — check tests then assign page, or use ↑ ↓ to reorder:</span>
-          <div style="display:flex;gap:5px;flex-wrap:wrap">${pageBtns}</div>
-        </div>
-        <div class="rl-grid">
-          ${units.map((u,idx)=>{
-            const checked = rlSelectedKeys.has(u.key);
-            return `
-              <div class="rl-item ${checked?'sel':''}" data-rl-toggle="${esc(u.key)}">
-                <div class="rl-left">
-                  <input type="checkbox" ${checked?'checked':''} tabindex="-1">
-                  <div style="min-width:0">
-                    <div class="rl-name">${esc(u.label)}</div>
-                    <div class="rl-sub">${esc(u.dept)}</div>
-                  </div>
-                </div>
-                <div class="rl-controls">
-                  <button type="button" class="rl-ord-btn" data-rl-move="-1" data-rl-idx="${idx}" title="Move Up" ${idx===0?'disabled':''}>↑</button>
-                  <button type="button" class="rl-ord-btn" data-rl-move="1" data-rl-idx="${idx}" title="Move Down" ${idx===units.length-1?'disabled':''}>↓</button>
-                  <span class="rl-pg-pill">P${u.page}</span>
-                </div>
-              </div>
-            `;
-          }).join('')}
-        </div>
-      </div>
-    `;
 
     // Render each custom page
     const pagesHTML = pageNums.map((pNum, pIdx)=>{
@@ -3669,6 +3712,71 @@
         </div>
       `;
     }).join('');
+    return { pagesHTML, totalPages, units, pageNums, maxPage };
+  }
+
+  function openReportModal(visitId, keepOpen){
+    const visit = state.visits.find(v=>v.id===visitId);
+    if(!visit) return;
+    ui.activeReportVisitId = visitId;
+    if(!keepOpen){ rlPanelOpen = true; rlSelectedKeys.clear(); }
+
+    const { pagesHTML, totalPages, units, maxPage } = buildVisitA4PagesHTML(visit);
+
+    // Build Design 3 + ↑/↓ Reorder Designer HTML
+    let pageBtns = '';
+    for(let p=1; p<=maxPage; p++){
+      pageBtns += `<button type="button" class="btn-primary btn-sm" data-rl-assign="${p}">Put in P${p}</button>`;
+    }
+    pageBtns += `<button type="button" class="btn-teal btn-sm" data-rl-assign="${maxPage+1}">+ New P${maxPage+1}</button>`;
+
+    const designerHTML = `
+      <div class="rl-bar no-print">
+        <div>
+          <strong style="font-size:13px;color:var(--navy)">📐 Report Pages: ${totalPages} page(s)</strong>
+          <span style="font-size:12px;color:var(--muted);margin-left:6px">Combine tests on the same page or reorder with ↑ ↓</span>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+          <button type="button" class="btn-teal btn-sm" id="rlSmartAutoBtn" title="كل مجموعة تحاليل في ورقة A4 مستقلة (CBC، كبد، كلى، دهون، أورام...)">✨ ترتيب ذكي (مجموعة/ورقة)</button>
+          <button type="button" class="btn-outline btn-sm" id="rlSmartCompactBtn" title="تجميع ذكي لأقل عدد أوراق بدون فصل أي مجموعة">📦 دمج ذكي</button>
+          <select id="rlMaxPerPageSel" class="rl-max-sel" title="الحد الأقصى للتحاليل في كل ورقة A4">
+            ${[10,12,14,16,18].map(n => `<option value="${n}" ${(Number(state.settings.maxTestsPerPage||14)===n)?'selected':''}>${n} تحليل/ورقة${n===14?' (مثالي)':''}</option>`).join('')}
+          </select>
+          <button type="button" class="btn-outline btn-sm" id="rlHideEmptyBtn" title="إخفاء التحاليل التي لم تُدخل نتيجتها بعد عند الطباعة">إخفاء الفارغ: ${state.settings.hideEmptyOnReport?'ON':'OFF'}</button>
+          <button type="button" class="btn-soft btn-sm" id="rlMergeAllBtn">دمج في ورقة 1</button>
+          <button type="button" class="btn-outline btn-sm" id="rlAutoDeptBtn">حسب القسم</button>
+          <button type="button" class="btn-outline btn-sm" id="rlToggleDeltaBtn" title="Toggle previous result comparison on report">Δ Prev: ${state.settings.showDeltaOnReport!==false?'ON':'OFF'}</button>
+          <button type="button" class="btn-amber-soft btn-sm" id="rlToggleBtn">${rlPanelOpen ? 'إخفاء المنظم ▲' : 'تخصيص الورق ▾'}</button>
+        </div>
+      </div>
+      <div class="rl-panel no-print ${rlPanelOpen?'open':''}" id="rlPanel">
+        <div class="rl-assign-bar">
+          <span style="font-size:12.5px;font-weight:800;color:#92400e"><span id="rlSelCount">${rlSelectedKeys.size}</span> selected — check tests then assign page, or use ↑ ↓ to reorder:</span>
+          <div style="display:flex;gap:5px;flex-wrap:wrap">${pageBtns}</div>
+        </div>
+        <div class="rl-grid">
+          ${units.map((u,idx)=>{
+            const checked = rlSelectedKeys.has(u.key);
+            return `
+              <div class="rl-item ${checked?'sel':''}" data-rl-toggle="${esc(u.key)}">
+                <div class="rl-left">
+                  <input type="checkbox" ${checked?'checked':''} tabindex="-1">
+                  <div style="min-width:0">
+                    <div class="rl-name">${esc(u.label)}</div>
+                    <div class="rl-sub">${esc(u.dept)}</div>
+                  </div>
+                </div>
+                <div class="rl-controls">
+                  <button type="button" class="rl-ord-btn" data-rl-move="-1" data-rl-idx="${idx}" title="Move Up" ${idx===0?'disabled':''}>↑</button>
+                  <button type="button" class="rl-ord-btn" data-rl-move="1" data-rl-idx="${idx}" title="Move Down" ${idx===units.length-1?'disabled':''}>↓</button>
+                  <span class="rl-pg-pill">P${u.page}</span>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    `;
 
     const previewBannerHTML = `<div class="preview-banner-bar no-print">
       <span>👁️ <strong>Print Preview</strong> — معاينة مطابقة 100% لشكل الطباعة وملف الـ PDF (${totalPages} صفحة)</span>
@@ -6455,8 +6563,26 @@
             : fl==='BORDERLINE'?`<span class="flag-badge fb-low">Borderline</span>`
             : fl==='OK'?`<span class="flag-badge fb-ok">Normal</span>`:'—';
         }
+        const gaugeEl = document.querySelector(`[data-gauge-for="${c}"]`);
+        if(gaugeEl){
+          const spec = resolveTestSpec(t, patient, visit);
+          gaugeEl.innerHTML = buildBenchRangeGaugeHTML(visit.results[c], spec, t, patient, visit);
+        }
       }
     });
+    scheduleBenchLivePreview();
+  });
+  document.getElementById('benchWorkspace').addEventListener('keydown', e=>{
+    if(e.key !== 'Enter') return;
+    const cur = e.target.closest('input[data-res-code], select[data-res-code]');
+    if(!cur) return;
+    e.preventDefault();
+    const all = Array.from(document.querySelectorAll('#benchWorkspace [data-res-code]')).filter(el => el.offsetParent !== null && !el.disabled);
+    const idx = all.indexOf(cur);
+    if(idx >= 0 && idx + 1 < all.length){
+      all[idx + 1].focus();
+      if(typeof all[idx + 1].select === 'function') all[idx + 1].select();
+    }
   });
   document.getElementById('benchWorkspace').addEventListener('change', e=>{
     const sel = e.target.closest('[data-struct-code]');
@@ -6468,6 +6594,7 @@
       if(visit.status==='pending') visit.status='review';
       visit.updatedAt = new Date().toISOString();
       saveState();
+      scheduleBenchLivePreview();
       return;
     }
     const qSel = e.target.closest('select[data-res-code]');
@@ -6477,6 +6604,7 @@
       if(visit.status==='pending') visit.status='review';
       visit.updatedAt = new Date().toISOString();
       saveState();
+      scheduleBenchLivePreview();
     }
   });
 
@@ -7112,7 +7240,9 @@
   }
 
   function applyThemeAndLang(){
+    const isAr = ui.lang === 'ar';
     document.body.classList.toggle('dark-mode', !!ui.darkMode);
+    document.body.classList.toggle('compact-mode', !!ui.compactMode);
     document.body.classList.remove('theme-purple','theme-blue');
     if(ui.accent === 'purple') document.body.classList.add('theme-purple');
     if(ui.accent === 'blue') document.body.classList.add('theme-blue');
@@ -7120,8 +7250,21 @@
     if(dmBtn) dmBtn.innerHTML = ui.darkMode ? '<svg class="aahl-ico" width="16" height="16" aria-hidden="true"><use href="#ico-sun"/></svg>' : '<svg class="aahl-ico" width="16" height="16" aria-hidden="true"><use href="#ico-moon"/></svg>';
     document.querySelectorAll('.t-dot').forEach(d=>d.classList.toggle('active', d.dataset.accent===ui.accent));
     const langBtn = document.getElementById('btnLangToggle');
-    if(langBtn) langBtn.textContent = ui.lang === 'ar' ? 'EN' : 'AR';
-    document.documentElement.dir = ui.lang === 'ar' ? 'rtl' : 'ltr';
+    if(langBtn) langBtn.textContent = isAr ? 'EN' : 'AR';
+    const densBtn = document.getElementById('btnDensityToggle');
+    if(densBtn){
+      densBtn.classList.toggle('active', !!ui.compactMode);
+      densBtn.textContent = ui.compactMode ? (isAr ? 'مضغوط ✓' : 'Compact ✓') : (isAr ? 'مريح' : 'Comfy');
+    }
+    const cmdLbl = document.querySelector('#btnOpenCmdPalette .tb-cmd-lbl');
+    if(cmdLbl) cmdLbl.textContent = isAr ? 'بحث سريع' : 'Quick';
+    document.querySelectorAll('[data-i18n-pop="appearance"]').forEach(el=>el.textContent = isAr ? 'المظهر والعرض' : 'Appearance & Display');
+    document.querySelectorAll('[data-i18n-pop="security"]').forEach(el=>el.textContent = isAr ? 'الأمان والجلسة' : 'Security & Session');
+    document.querySelectorAll('[data-i18n-rs="tests"]').forEach(el=>el.textContent = isAr ? 'تحليل' : 'Tests');
+    document.querySelectorAll('[data-i18n-rs="net"]').forEach(el=>el.textContent = isAr ? 'الصافي' : 'Net');
+    document.querySelectorAll('[data-i18n-rs="due"]').forEach(el=>el.textContent = isAr ? 'المتبقي' : 'Due');
+    document.documentElement.lang = isAr ? 'ar' : 'en';
+    document.documentElement.dir = isAr ? 'rtl' : 'ltr';
     const arLabels = {
       visits:'قائمة الحالات', register:'حجز جديد (الاستقبال)', bench:'إدخال النتائج',
       fasttext:'الإدخال السريع', ai:'المساعد الطبي الذكي', homeoutlab:'السحب المنزلي والخارجي',
@@ -7139,7 +7282,6 @@
       const sp = btn.querySelector('.sb-text');
       if(sp && arLabels[v]) sp.textContent = ui.lang === 'ar' ? arLabels[v] : enLabels[v];
     });
-    const isAr = ui.lang === 'ar';
     // Quick Action Strip
     const qMap = {
       register: isAr ? '➕ زيارة جديدة' : '➕ New Visit',
@@ -8133,10 +8275,253 @@
     toast(`Active role: ${ui.activeRole}`);
   });
 
-  // Global Keyboard Shortcuts (F2 = New Visit, F3 = Barcode/Search Focus)
+  // Global Keyboard Shortcuts (F2 = New Visit, F3 = Barcode/Search Focus, Ctrl+K = Command Palette)
   document.addEventListener('keydown', e=>{
+    if((e.ctrlKey || e.metaKey) && String(e.key).toLowerCase() === 'k'){
+      e.preventDefault();
+      toggleCommandPalette();
+      return;
+    }
     if(e.key === 'F2'){ e.preventDefault(); switchView('register'); }
     if(e.key === 'F3'){ e.preventDefault(); const inp = document.getElementById('topBarcodeInput') || document.getElementById('visitSearch'); if(inp){ inp.focus(); inp.select(); } }
+    if(e.key === 'Escape'){
+      closeTopbarMenuPopover();
+      closeVisitActionSheet();
+      closeCommandPalette();
+    }
+  });
+
+  /* ==================== LIS v4.31: TOPBAR POPOVER, DENSITY, STICKY REG BAR, ZEN SPLIT, ACTION SHEET & COMMAND PALETTE ==================== */
+  function closeTopbarMenuPopover(){
+    const pop = document.getElementById('tbMenuPopover');
+    const btn = document.getElementById('tbMenuBtn');
+    if(pop) pop.classList.remove('open');
+    if(btn) btn.setAttribute('aria-expanded', 'false');
+  }
+  document.getElementById('tbMenuBtn')?.addEventListener('click', e=>{
+    e.stopPropagation();
+    const pop = document.getElementById('tbMenuPopover');
+    const btn = document.getElementById('tbMenuBtn');
+    if(!pop) return;
+    const willOpen = !pop.classList.contains('open');
+    pop.classList.toggle('open', willOpen);
+    if(btn) btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+  });
+  document.addEventListener('click', e=>{
+    if(!e.target.closest('#tbMenuWrap')) closeTopbarMenuPopover();
+  });
+
+  // Density Switch (#8)
+  function toggleDensityMode(){
+    ui.compactMode = !ui.compactMode;
+    lsSet('aahl_lis_density', ui.compactMode ? 'compact' : 'comfortable');
+    applyThemeAndLang();
+    toast(ui.compactMode ? tUI('Compact Density ON', 'تم تفعيل الوضع المضغوط (Compact)') : tUI('Comfortable Density ON', 'تم تفعيل الوضع المريح (Comfortable)'));
+  }
+  document.getElementById('btnDensityToggle')?.addEventListener('click', toggleDensityMode);
+
+  // Reception Sticky Bar Forwarding (#5)
+  document.getElementById('regStickySaveNext')?.addEventListener('click', ()=>document.getElementById('saveAndNextBtn')?.click());
+  document.getElementById('regStickySaveBench')?.addEventListener('click', ()=>document.getElementById('saveAndBenchBtn')?.click());
+  document.getElementById('regStickySaveReceipt')?.addEventListener('click', ()=>document.getElementById('saveVisitBtn')?.click());
+
+  // Bench Zen Split-View Controls (#4)
+  document.addEventListener('click', e=>{
+    if(e.target.closest('#benchZenToggleBtn')){ toggleBenchZenMode(); return; }
+  });
+  document.getElementById('blpRefreshBtn')?.addEventListener('click', renderBenchLivePreview);
+  document.getElementById('blpExitZenBtn')?.addEventListener('click', ()=>toggleBenchZenMode(false));
+  document.getElementById('blpFullReportBtn')?.addEventListener('click', ()=>{
+    if(ui.benchVisitId) openReportModal(ui.benchVisitId);
+  });
+
+  // Visit Card Overflow Action Sheet (#2)
+  function closeVisitActionSheet(){
+    document.getElementById('visitActionSheetBackdrop')?.classList.remove('open');
+    document.getElementById('visitActionSheet')?.classList.remove('open');
+  }
+  function openVisitActionSheet(visitId){
+    const v = state.visits.find(x=>x.id===visitId);
+    if(!v) return;
+    const p = getPatient(v.patientId);
+    const titleEl = document.getElementById('visitActionSheetTitle');
+    const subEl = document.getElementById('visitActionSheetSub');
+    const gridEl = document.getElementById('visitActionSheetGrid');
+    if(!gridEl) return;
+    if(titleEl) titleEl.textContent = p.name || v.id;
+    if(subEl) subEl.textContent = `${v.id} • ${p.id}${p.phone ? ' • ' + p.phone : ''} • ${v.tests.length} ${tUI('tests','تحليل')}`;
+    const items = [
+      { act:'send-wa-pdf', cls:'vas-wa', icon:'📲', label:tUI('WhatsApp PDF','إرسال PDF واتساب'), id:v.id },
+      { act:'print-preview', cls:'vas-prev', icon:'👁️', label:tUI('Print Preview','معاينة التقرير'), id:v.id },
+      { act:'open-report', cls:'vas-rep', icon:'📄', label:tUI('A4 Report / Layout','التقرير A4 والترتيب'), id:v.id },
+      { act:'open-receipt', cls:'', icon:'🧾', label:tUI('Print Receipt','إيصال الاستلام'), id:v.id },
+      { act:'open-label', cls:'', icon:'🏷️', label:tUI('Tube Barcode','باركود الأنبوبة'), id:v.id },
+      { act:'edit-patient', cls:'', icon:'👤', label:tUI('Patient Info','بيانات المريض'), id:v.id },
+      { act:'edit-visit', cls:'', icon:'✏️', label:tUI('Edit Visit / Tests','تعديل الحالة والتحاليل'), id:v.id },
+      { act:'open-history', cls:'', icon:'📈', label:tUI('Patient History','سجل التحاليل السابقة'), pid:p.id }
+    ];
+    if(visitHasCulture(v)){
+      items.splice(3, 0, { act:'open-in-micro', cls:'vas-micro', icon:'🧫', label:tUI('Microbiology Culture','المزرعة (Micro)'), id:v.id });
+    }
+    gridEl.innerHTML = items.map(it => `
+      <button type="button" class="vas-item ${it.cls}" data-action="${it.act}" ${it.id?`data-id="${esc(it.id)}"`:''} ${it.pid?`data-pid="${esc(it.pid)}"`:''}>
+        <span class="vas-ic">${it.icon}</span>
+        <span class="vas-lbl">${esc(it.label)}</span>
+      </button>
+    `).join('');
+    document.getElementById('visitActionSheetBackdrop')?.classList.add('open');
+    document.getElementById('visitActionSheet')?.classList.add('open');
+  }
+  document.addEventListener('click', e=>{
+    const sheetBtn = e.target.closest('[data-visit-sheet]');
+    if(sheetBtn){
+      e.preventDefault();
+      e.stopPropagation();
+      openVisitActionSheet(sheetBtn.dataset.visitSheet);
+      return;
+    }
+    if(e.target.closest('#visitActionSheetGrid [data-action]')){
+      // Let global data-action listener run, then close sheet cleanly
+      setTimeout(closeVisitActionSheet, 10);
+    }
+  });
+  document.getElementById('visitActionSheetBackdrop')?.addEventListener('click', closeVisitActionSheet);
+  document.getElementById('visitActionSheetClose')?.addEventListener('click', closeVisitActionSheet);
+
+  // Floating Command Palette (Ctrl+K) (#1)
+  let _cmdIdx = 0;
+  let _cmdCurrentItems = [];
+  function openCommandPalette(){
+    const ov = document.getElementById('cmdPaletteOverlay');
+    const inp = document.getElementById('cmdPaletteInput');
+    if(!ov || !inp) return;
+    closeTopbarMenuPopover();
+    ov.classList.add('open');
+    inp.value = '';
+    _cmdIdx = 0;
+    renderCommandPaletteResults('');
+    setTimeout(()=>{ inp.focus(); }, 20);
+  }
+  function closeCommandPalette(){
+    document.getElementById('cmdPaletteOverlay')?.classList.remove('open');
+  }
+  function toggleCommandPalette(){
+    const ov = document.getElementById('cmdPaletteOverlay');
+    if(ov && ov.classList.contains('open')) closeCommandPalette();
+    else openCommandPalette();
+  }
+  function buildCommandPaletteItems(query){
+    const q = String(query || '').trim().toLowerCase();
+    const isAr = ui.lang === 'ar';
+    const items = [];
+    const views = [
+      { id:'v-visits', group:isAr?'الشاشات':'Views', icon:'🏠', title:isAr?'قائمة الحالات (الرئيسية)':'Visits & Queue (Home)', sub:'visits queue dashboard', run:()=>switchView('visits') },
+      { id:'v-register', group:isAr?'الشاشات':'Views', icon:'➕', title:isAr?'حجز زيارة جديدة (الاستقبال)':'New Visit / Reception', sub:'register new patient F2', run:()=>switchView('register') },
+      { id:'v-bench', group:isAr?'الشاشات':'Views', icon:'🧪', title:isAr?'إدخال النتائج (Lab Bench)':'Results Entry (Lab Bench)', sub:'bench results entry', run:()=>switchView('bench') },
+      { id:'v-fasttext', group:isAr?'الشاشات':'Views', icon:'📷', title:isAr?'الإدخال السريع وقراءة الصور AI':'Fast Text & AI Photo Scan', sub:'fasttext ocr ai scan', run:()=>switchView('fasttext') },
+      { id:'v-micro', group:isAr?'الشاشات':'Views', icon:'🧫', title:isAr?'قسم الميكروبيولوجي والمزارع':'Microbiology & Cultures', sub:'micro culture antibiogram', run:()=>switchView('micro') },
+      { id:'v-lab2lab', group:isAr?'الشاشات':'Views', icon:'🤝', title:isAr?'الشركاء والرحمة (Lab-to-Lab)':'Lab-to-Lab Partners', sub:'lab2lab partners elrahma blockchain', run:()=>switchView('lab2lab') },
+      { id:'v-finance', group:isAr?'الشاشات':'Views', icon:'💰', title:isAr?'الخزنة والمالية':'Daily Close & Finance', sub:'finance revenue expenses cash', run:()=>switchView('finance') },
+      { id:'v-patients', group:isAr?'الشاشات':'Views', icon:'👥', title:isAr?'سجل المرضى':'Patients Directory', sub:'patients directory history', run:()=>switchView('patients') },
+      { id:'v-catalog', group:isAr?'الشاشات':'Views', icon:'📋', title:isAr?'كتالوج التحاليل والأسعار':'Test Catalog & Pricing', sub:'catalog tests ranges prices', run:()=>switchView('catalog') },
+      { id:'v-qcinv', group:isAr?'الشاشات':'Views', icon:'📦', title:isAr?'مراقبة الجودة والمخزون':'QC & Reagent Inventory', sub:'qc westgard inventory reagents', run:()=>switchView('qcinv') },
+      { id:'v-homeoutlab', group:isAr?'الشاشات':'Views', icon:'🚑', title:isAr?'السحب المنزلي والخارجي':'Home Visits & Outlab', sub:'homeoutlab home visit outlab', run:()=>switchView('homeoutlab') },
+      { id:'v-settings', group:isAr?'الشاشات':'Views', icon:'⚙️', title:isAr?'الإعدادات والنسخ الاحتياطي':'Settings & Backup', sub:'settings backup firebase security', run:()=>switchView('settings') }
+    ];
+    const actions = [
+      { id:'a-dark', group:isAr?'إجراءات سريعة':'Quick Actions', icon:ui.darkMode?'☀️':'🌙', title:isAr?'تبديل الوضع الليلي / النهاري':'Toggle Dark / Light Mode', sub:'theme dark light mode', run:()=>document.getElementById('btnDarkMode')?.click() },
+      { id:'a-lang', group:isAr?'إجراءات سريعة':'Quick Actions', icon:'🌐', title:isAr?'التبديل للإنجليزية (EN)':'Switch to Arabic RTL (AR)', sub:'language arabic english rtl', run:()=>document.getElementById('btnLangToggle')?.click() },
+      { id:'a-dens', group:isAr?'إجراءات سريعة':'Quick Actions', icon:'📐', title:isAr?'تبديل الكثافة (مضغوط / مريح)':'Toggle Density (Compact / Comfortable)', sub:'density compact comfortable', run:()=>toggleDensityMode() },
+      { id:'a-zen', group:isAr?'إجراءات سريعة':'Quick Actions', icon:'🧘', title:isAr?'وضع التركيز في النتائج (Zen Split-View)':'Bench Zen Split-View (Live A4 Preview)', sub:'zen split preview bench', run:()=>{ switchView('bench'); toggleBenchZenMode(true); } },
+      { id:'a-sync', group:isAr?'إجراءات سريعة':'Quick Actions', icon:'☁️', title:isAr?'مزامنة السحابة الآن':'Sync Cloud Now', sub:'cloud sync firebase', run:()=>document.getElementById('cloudBtn')?.click() },
+      { id:'a-lock', group:isAr?'إجراءات سريعة':'Quick Actions', icon:'🔒', title:isAr?'قفل شاشة المعمل':'Lock Lab Session', sub:'lock security password', run:()=>document.getElementById('btnAahlLockNow')?.click() }
+    ];
+
+    // Live visits / patients search
+    const visitMatches = [];
+    const sortedV = [...(state.visits || [])].sort((a,b)=>new Date(b.createdAt||0)-new Date(a.createdAt||0));
+    for(const v of sortedV){
+      const p = getPatient(v.patientId);
+      const hay = `${p.name||''} ${p.phone||''} ${p.id||''} ${v.id||''} ${v.refDoc||''}`.toLowerCase();
+      if(!q || hay.includes(q)){
+        visitMatches.push({
+          id: 'visit-' + v.id,
+          group: isAr ? 'الزيارات والمرضى' : 'Visits & Patients',
+          icon: v.status === 'approved' ? '✅' : (v.status === 'review' ? '🔵' : '⏳'),
+          title: `${p.name || 'Patient'} — ${v.id}`,
+          sub: `${p.phone || p.id} • ${v.tests.length} ${isAr?'تحليل':'tests'} • ${v.status.toUpperCase()}`,
+          run: ()=>{ ui.benchVisitId = v.id; switchView('bench'); }
+        });
+        if(visitMatches.length >= (q ? 8 : 4)) break;
+      }
+    }
+
+    const filterFn = (x)=> !q || `${x.title} ${x.sub} ${x.group}`.toLowerCase().includes(q);
+    if(q){
+      items.push(...visitMatches, ...views.filter(filterFn), ...actions.filter(filterFn));
+    }else{
+      items.push(...views.slice(0, 6), ...actions.slice(0, 4), ...visitMatches);
+    }
+    return items.slice(0, 16);
+  }
+  function renderCommandPaletteResults(query){
+    const listEl = document.getElementById('cmdPaletteList');
+    if(!listEl) return;
+    _cmdCurrentItems = buildCommandPaletteItems(query);
+    if(_cmdIdx >= _cmdCurrentItems.length) _cmdIdx = 0;
+    if(!_cmdCurrentItems.length){
+      listEl.innerHTML = `<div class="cmd-empty">${tUI('No matching commands or patients','لا توجد نتائج مطابقة')}</div>`;
+      return;
+    }
+    let lastGrp = '';
+    listEl.innerHTML = _cmdCurrentItems.map((it, idx)=>{
+      let hdr = '';
+      if(it.group !== lastGrp){
+        lastGrp = it.group;
+        hdr = `<div class="cmd-grp">${esc(it.group)}</div>`;
+      }
+      return `${hdr}<button type="button" class="cmd-item ${idx===_cmdIdx?'active':''}" data-cmd-idx="${idx}">
+        <span class="cmd-item-ic">${it.icon}</span>
+        <span class="cmd-item-txt">
+          <strong>${esc(it.title)}</strong>
+          <small>${esc(it.sub)}</small>
+        </span>
+      </button>`;
+    }).join('');
+  }
+  document.getElementById('btnOpenCmdPalette')?.addEventListener('click', openCommandPalette);
+  document.getElementById('cmdPaletteOverlay')?.addEventListener('click', e=>{
+    if(e.target.id === 'cmdPaletteOverlay') closeCommandPalette();
+  });
+  document.getElementById('cmdPaletteInput')?.addEventListener('input', e=>{
+    _cmdIdx = 0;
+    renderCommandPaletteResults(e.target.value);
+  });
+  document.getElementById('cmdPaletteInput')?.addEventListener('keydown', e=>{
+    if(!_cmdCurrentItems.length) return;
+    if(e.key === 'ArrowDown'){
+      e.preventDefault();
+      _cmdIdx = (_cmdIdx + 1) % _cmdCurrentItems.length;
+      renderCommandPaletteResults(e.target.value);
+      document.querySelector('#cmdPaletteList .cmd-item.active')?.scrollIntoView({ block:'nearest' });
+    }else if(e.key === 'ArrowUp'){
+      e.preventDefault();
+      _cmdIdx = (_cmdIdx - 1 + _cmdCurrentItems.length) % _cmdCurrentItems.length;
+      renderCommandPaletteResults(e.target.value);
+      document.querySelector('#cmdPaletteList .cmd-item.active')?.scrollIntoView({ block:'nearest' });
+    }else if(e.key === 'Enter'){
+      e.preventDefault();
+      const sel = _cmdCurrentItems[_cmdIdx];
+      closeCommandPalette();
+      if(sel && typeof sel.run === 'function') sel.run();
+    }
+  });
+  document.getElementById('cmdPaletteList')?.addEventListener('click', e=>{
+    const btn = e.target.closest('[data-cmd-idx]');
+    if(!btn) return;
+    const sel = _cmdCurrentItems[Number(btn.dataset.cmdIdx)];
+    closeCommandPalette();
+    if(sel && typeof sel.run === 'function') sel.run();
   });
   document.getElementById('topBarcodeInput')?.addEventListener('keydown', e=>{
     if(e.key !== 'Enter') return;

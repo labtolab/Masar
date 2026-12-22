@@ -3,12 +3,15 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>AAHL Lab — Clinical Laboratory Information System (LIS v4.23)</title>
+<title>AAHL Lab — Clinical Laboratory Information System (LIS v4.31)</title>
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
-<link rel="stylesheet" href="styles.css?v=4.30">
-<script src="catalog.js?v=4.30"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css?v=4.31">
+<script src="catalog.js?v=4.31"></script>
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#0f172a">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -235,7 +238,7 @@
         <div class="sb-brand-info sb-text">
           <div class="sb-brand-row">
             <h1 id="hdrLabName">AAHL Lab</h1>
-            <span class="badge-lis">LIS v4.30</span>
+            <span class="badge-lis">LIS v4.31</span>
           </div>
           <div class="sb-brand-sub">Command Pro · Live Sync</div>
         </div>
@@ -440,17 +443,43 @@
           <span class="tb-scan-kbd">F2 New</span>
           <div class="smart-search-dd" id="smartSearchDD"></div>
         </div>
-        <div class="tb-tools-row">
-          <button type="button" id="btnAahlChangePwd" class="tb-pill-btn" title="تغيير كلمة مرور دخول المعمل"><svg class="aahl-ico" width="14" height="14" aria-hidden="true"><use href="#ico-key"/></svg><span>كلمة المرور</span></button>
-          <button type="button" id="btnAahlLockNow" class="tb-pill-btn tb-pill-danger" title="قفل برنامج المعمل"><svg class="aahl-ico" width="14" height="14" aria-hidden="true"><use href="#ico-lock"/></svg><span>قفل</span></button>
-          <div class="tb-theme-dots" title="Accent Theme">
-            <button type="button" class="t-dot active" data-accent="teal" style="background:#0d9488" aria-label="Teal theme"></button>
-            <button type="button" class="t-dot" data-accent="purple" style="background:#7c3aed" aria-label="Purple theme"></button>
-            <button type="button" class="t-dot" data-accent="blue" style="background:#2563eb" aria-label="Blue theme"></button>
+        <button type="button" class="tb-cmd-btn" id="btnOpenCmdPalette" title="Command Palette — بحث سريع وانتقال فوري (Ctrl+K)">
+          <svg class="aahl-ico" width="15" height="15" aria-hidden="true"><use href="#ico-search"/></svg>
+          <span class="tb-cmd-lbl">Quick</span>
+          <kbd class="tb-cmd-kbd">Ctrl K</kbd>
+        </button>
+        <div class="tb-menu-wrap" id="tbMenuWrap">
+          <button type="button" class="tb-menu-btn" id="tbMenuBtn" aria-haspopup="true" aria-expanded="false" title="المظهر، اللغة، الكثافة، والأمان">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            <span class="tb-menu-caret">▾</span>
+          </button>
+          <div class="tb-menu-popover" id="tbMenuPopover" role="menu">
+            <div class="tb-pop-sec">
+              <div class="tb-pop-lbl" data-i18n-pop="appearance">Appearance &amp; Display</div>
+              <div class="tb-pop-row">
+                <span class="tb-pop-txt">Accent</span>
+                <div class="tb-theme-dots" title="Accent Theme">
+                  <button type="button" class="t-dot active" data-accent="teal" style="background:#0d9488" aria-label="Teal theme"></button>
+                  <button type="button" class="t-dot" data-accent="purple" style="background:#7c3aed" aria-label="Purple theme"></button>
+                  <button type="button" class="t-dot" data-accent="blue" style="background:#2563eb" aria-label="Blue theme"></button>
+                </div>
+              </div>
+              <div class="tb-pop-grid">
+                <button type="button" class="tb-pop-chip" id="btnDarkMode" title="Toggle Dark / Light Mode"><svg class="aahl-ico" width="16" height="16" aria-hidden="true"><use href="#ico-moon"/></svg></button>
+                <button type="button" class="tb-pop-chip" id="btnLangToggle" title="Switch UI Language (EN / AR)">AR</button>
+                <button type="button" class="tb-pop-chip" id="btnDensityToggle" title="تبديل الكثافة (مضغوط / مريح)">Compact</button>
+                <button type="button" class="tb-pop-chip" id="btnMobileMode" title="تبديل وضع الموبايل / الديسكتوب (Mobile / Desktop View)"><svg class="aahl-ico" width="16" height="16" aria-hidden="true"><use href="#ico-phone"/></svg></button>
+              </div>
+            </div>
+            <div class="tb-pop-div"></div>
+            <div class="tb-pop-sec">
+              <div class="tb-pop-lbl" data-i18n-pop="security">Security &amp; Session</div>
+              <div class="tb-pop-actions">
+                <button type="button" id="btnAahlChangePwd" class="tb-pill-btn" title="تغيير كلمة مرور دخول المعمل"><svg class="aahl-ico" width="14" height="14" aria-hidden="true"><use href="#ico-key"/></svg><span>كلمة المرور</span></button>
+                <button type="button" id="btnAahlLockNow" class="tb-pill-btn tb-pill-danger" title="قفل برنامج المعمل"><svg class="aahl-ico" width="14" height="14" aria-hidden="true"><use href="#ico-lock"/></svg><span>قفل</span></button>
+              </div>
+            </div>
           </div>
-          <button type="button" class="tb-mini-btn" id="btnMobileMode" title="تبديل وضع الموبايل / الديسكتوب (Mobile / Desktop View)"><svg class="aahl-ico" width="16" height="16" aria-hidden="true"><use href="#ico-phone"/></svg></button>
-          <button type="button" class="tb-mini-btn" id="btnDarkMode" title="Toggle Dark / Light Mode"><svg class="aahl-ico" width="16" height="16" aria-hidden="true"><use href="#ico-moon"/></svg></button>
-          <button type="button" class="tb-mini-btn" id="btnLangToggle" title="Switch UI Language (EN / AR)">AR</button>
         </div>
         <button type="button" class="cloud-btn" id="cloudBtn" title="Sync with isolated Firebase path">
           <span class="pulse-dot"></span>
@@ -628,6 +657,19 @@
             <div class="cat-pick-list" id="catPickList"></div>
           </div>
         </div>
+        <!-- Sticky Floating Order Summary Bar (#5) -->
+        <div class="reg-sticky-bar no-print" id="regStickyBar" style="display:none">
+          <div class="reg-sb-stats">
+            <span class="reg-sb-pill"><strong id="regStickyCount">0</strong> <span data-i18n-rs="tests">Tests</span></span>
+            <span class="reg-sb-metric"><span data-i18n-rs="net">Net</span>: <strong id="regStickyNet">0 EGP</strong></span>
+            <span class="reg-sb-metric"><span data-i18n-rs="due">Due</span>: <strong id="regStickyDue" style="color:var(--red)">0 EGP</strong></span>
+          </div>
+          <div class="reg-sb-actions">
+            <button type="button" class="btn-teal btn-sm" id="regStickySaveNext">💾 حفظ والتالي</button>
+            <button type="button" class="btn-primary btn-sm" id="regStickySaveBench">🧪 النتائج</button>
+            <button type="button" class="btn-outline btn-sm" id="regStickySaveReceipt">🧾 إيصال</button>
+          </div>
+        </div>
       </section>
 
       <!-- VIEW 3: LAB BENCH & RESULTS -->
@@ -636,7 +678,7 @@
           <span style="font-size:16px">👤</span>
           <select id="benchMobileSelect" aria-label="Switch Patient"></select>
         </div>
-        <div class="bench-layout">
+        <div class="bench-layout" id="benchLayout">
           <div class="card bench-queue-card" style="padding:13px">
             <div style="font-weight:800;color:var(--navy);margin-bottom:8px;font-size:14.5px">Worklist Queue</div>
             <select id="benchDeptFilter" style="margin-bottom:10px">
@@ -650,6 +692,18 @@
             <div class="bench-queue" id="benchQueue"></div>
           </div>
           <div id="benchWorkspace"></div>
+          <!-- Live A4 Preview Pane for Zen Split-View (#4) -->
+          <div class="bench-live-preview-pane no-print" id="benchLivePreviewPane">
+            <div class="blp-hdr">
+              <div class="blp-title">👁️ <span>Live A4 Preview</span> <span class="blp-live-dot"></span></div>
+              <div class="blp-tools">
+                <button type="button" class="btn-outline btn-sm" id="blpRefreshBtn" title="تحديث المعاينة الآن">↻</button>
+                <button type="button" class="btn-primary btn-sm" id="blpFullReportBtn">📄 Full A4</button>
+                <button type="button" class="btn-outline btn-sm" id="blpExitZenBtn" title="إغلاق وضع التركيز">✕ Zen</button>
+              </div>
+            </div>
+            <div class="blp-viewport" id="benchLivePreviewHost"></div>
+          </div>
         </div>
       </section>
 
@@ -2574,10 +2628,41 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
   <div id="bcPreviewPages"></div>
 </div>
 <div id="bcPrintHost" class="bc-report-scope"></div>
-<script src="js/cloud-auth.js?v=4.30"></script>
-<script src="js/qr-code.js?v=4.30"></script>
-<script src="js/lis-core.js?v=4.30"></script>
+<!-- Floating Command Palette (Ctrl+K) (#1) -->
+<div class="cmd-palette-overlay no-print" id="cmdPaletteOverlay" role="dialog" aria-modal="true" aria-label="Command Palette">
+  <div class="cmd-palette-box">
+    <div class="cmd-input-row">
+      <svg class="aahl-ico cmd-ic" width="18" height="18" aria-hidden="true"><use href="#ico-search"/></svg>
+      <input type="text" id="cmdPaletteInput" placeholder="ابحث عن مريض، رقم زيارة، أو أمر سريع... (Search patients, views, actions)" autocomplete="off">
+      <kbd class="cmd-esc">ESC</kbd>
+    </div>
+    <div class="cmd-results" id="cmdPaletteList"></div>
+    <div class="cmd-foot">
+      <span><kbd>↑</kbd><kbd>↓</kbd> تنقل</span>
+      <span><kbd>Enter</kbd> فتح</span>
+      <span><kbd>Ctrl</kbd>+<kbd>K</kbd> تبديل</span>
+    </div>
+  </div>
+</div>
+
+<!-- Visit Card Overflow Action Sheet / Dropdown (#2) -->
+<div class="vas-backdrop no-print" id="visitActionSheetBackdrop"></div>
+<div class="vas-sheet no-print" id="visitActionSheet" role="dialog" aria-modal="true" aria-label="Visit Actions">
+  <div class="vas-handle"></div>
+  <div class="vas-hdr">
+    <div>
+      <div class="vas-title" id="visitActionSheetTitle">Visit Actions</div>
+      <div class="vas-sub" id="visitActionSheetSub"></div>
+    </div>
+    <button type="button" class="vas-close" id="visitActionSheetClose" aria-label="Close">&times;</button>
+  </div>
+  <div class="vas-grid" id="visitActionSheetGrid"></div>
+</div>
+
+<script src="js/cloud-auth.js?v=4.31"></script>
+<script src="js/qr-code.js?v=4.31"></script>
+<script src="js/lis-core.js?v=4.31"></script>
 <div id="microPrintHost"></div>
-<script src="js/auth-gate.js?v=4.30"></script>
+<script src="js/auth-gate.js?v=4.31"></script>
 </body>
 </html>
