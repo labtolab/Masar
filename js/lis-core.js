@@ -581,6 +581,15 @@
       seedDemoData();
       saveState();
     }
+    if(state && Array.isArray(state.visits)){
+      state.visits.forEach(v => {
+        if(!v || typeof v !== 'object') return;
+        const resolvedNet = Number(v.net ?? v.netTotal ?? v.total ?? v.subtotal ?? 0) || 0;
+        if(v.net === undefined || v.net === null || Number.isNaN(Number(v.net))) v.net = resolvedNet;
+        if(v.subtotal === undefined || v.subtotal === null) v.subtotal = resolvedNet;
+        if(v.paid === undefined || v.paid === null || Number.isNaN(Number(v.paid))) v.paid = 0;
+      });
+    }
 
     // Sync newly added DEFAULT_CATALOG items (Cultures, Stains, PCR, UPCR) & ACR formula metadata into saved catalog
     if(state && Array.isArray(state.catalog)){
@@ -1678,6 +1687,7 @@
     document.getElementById('topbarTitle').textContent = meta.title;
     document.getElementById('topbarSub').textContent = meta.sub;
     closeMobileSidebar();
+    try{ window.scrollTo({ top: 0, behavior: 'instant' }); }catch(_){ window.scrollTo(0, 0); }
     renderAll();
     if(viewName==='lab2lab' && typeof window.rhRefreshLab2Lab==='function') try{ window.rhRefreshLab2Lab(); }catch(_){}
   }
@@ -2105,7 +2115,9 @@
     }
     wrap.innerHTML = list.map(v=>{
       const p = getPatient(v.patientId);
-      const due = Math.max(0,(Number(v.net)||0)-(Number(v.paid)||0));
+      const netVal = Number(v.net ?? v.netTotal ?? v.total ?? 0) || 0;
+      const paidVal = Number(v.paid) || 0;
+      const due = Math.max(0, netVal - paidVal);
       const stBadge = v.status==='approved'
         ? `<span class="chip chip-green">${tUI('✓ Approved &amp; Ready','✓ معتمد وجاهز')}</span>`
         : v.status==='review'
@@ -2180,8 +2192,8 @@
           })()}</div>
           <div class="vc-foot">
             <div class="vc-finance">
-              <span>Net: <strong>${v.net}</strong></span>
-              <span>Paid: <strong style="color:var(--green)">${v.paid}</strong></span>
+              <span>Net: <strong>${netVal}</strong></span>
+              <span>Paid: <strong style="color:var(--green)">${paidVal}</strong></span>
               ${due>0
                 ? `<span class="chip chip-red">Due: ${due} EGP</span> <button type="button" class="btn-soft btn-sm" data-action="pay-due" data-id="${v.id}">Pay</button>`
                 : `<span class="chip chip-green">✓ Paid</span>`}
@@ -4322,7 +4334,7 @@
     if(!dummy.tests.includes('LDLHDL') && (dummy.tests.includes('LDL') || (dummy.results.CHOL!==undefined && dummy.results.TG!==undefined)) && dummy.results.HDL!==undefined) dummy.tests.push('LDLHDL');
     maybeAdd('TGHDL', ['TG','HDL']);
     maybeAdd('FAI', ['TEST','SHBG']);
-    const ftPat = { age: document.getElementById('ftNewAge')?.value || 30, ageUnit:'Years', sex: document.getElementById('ftNewSex')?.value || 'Male' };
+    const ftPat = { age: document.getElementById('ftAge')?.value || 30, ageUnit: document.getElementById('ftAgeUnit')?.value || 'Years', sex: document.getElementById('ftSex')?.value || 'Male' };
     runAutoFormulas(dummy, ftPat);
     return { tests: dummy.tests, results: dummy.results };
   }
@@ -4619,15 +4631,17 @@
 
     document.getElementById('finLedgerBody').innerHTML = rows.map(v=>{
       const p = getPatient(v.patientId);
-      const vDue = Math.max(0,(Number(v.net)||0)-(Number(v.paid)||0));
+      const vNet = Number(v.net ?? v.netTotal ?? v.total ?? 0) || 0;
+      const vPaid = Number(v.paid) || 0;
+      const vDue = Math.max(0, vNet - vPaid);
       return `
         <tr>
           <td><strong>${esc(v.id)}</strong></td>
           <td dir="auto">${esc(p.name)}</td>
           <td>${esc(v.refDoc||'Self')}</td>
-          <td><span class="chip chip-slate">${esc(v.payMethod||'Cash')}</span></td>
-          <td><strong>${v.net}</strong></td>
-          <td style="color:var(--green);font-weight:700">${v.paid}</td>
+          <td><span class="chip chip-slate">${esc(v.payMethod||v.paymentMethod||'Cash')}</span></td>
+          <td><strong>${vNet}</strong></td>
+          <td style="color:var(--green);font-weight:700">${vPaid}</td>
           <td style="color:${vDue>0?'var(--red)':'var(--muted)'};font-weight:700">${vDue}</td>
           <td><span class="chip ${v.status==='approved'?'chip-green':'chip-amber'}">${v.status.toUpperCase()}</span></td>
         </tr>
@@ -4859,14 +4873,16 @@
     document.getElementById('finL2LDetailTitle').textContent = `Visits in ${selMonth} (${monthL2L.length})`;
     document.getElementById('finL2LDetailBody').innerHTML = monthL2L.length ? monthL2L.map(v=>{
       const p = getPatient(v.patientId);
-      const due = Math.max(0,(Number(v.net)||0)-(Number(v.paid)||0));
+      const vNet = Number(v.net ?? v.netTotal ?? v.total ?? 0) || 0;
+      const vPaid = Number(v.paid) || 0;
+      const due = Math.max(0, vNet - vPaid);
       return `
         <tr>
           <td><strong>${esc(v.id)}</strong></td>
           <td>${fmtShortDate(v.createdAt)}</td>
           <td dir="auto">${esc(p.name)}</td>
-          <td><strong>${v.net}</strong></td>
-          <td style="color:var(--green);font-weight:700">${v.paid}</td>
+          <td><strong>${vNet}</strong></td>
+          <td style="color:var(--green);font-weight:700">${vPaid}</td>
           <td style="color:${due>0?'var(--red)':'var(--muted)'};font-weight:700">${due}</td>
         </tr>
       `;
@@ -8329,6 +8345,7 @@
     ui.lang = ui.lang === 'ar' ? 'en' : 'ar';
     lsSet('aahl_lis_lang', ui.lang);
     applyThemeAndLang();
+    if(typeof closeTopbarMenuPopover === 'function') closeTopbarMenuPopover();
   });
   document.querySelectorAll('.t-dot').forEach(btn=>btn.addEventListener('click', ()=>{
     ui.accent = btn.dataset.accent;
@@ -13869,12 +13886,13 @@
     const pending = rhInboxOrders.filter(o => o.status === 'pending');
     if(badge){
       badge.textContent = pending.length + ' معلّقة';
-      badge.style.background = pending.length > 0 ? 'rgba(245,158,11,0.28)' : 'rgba(100,116,139,0.2)';
-      badge.style.color = pending.length > 0 ? '#fde68a' : '#cbd5e1';
+      badge.style.background = pending.length > 0 ? 'rgba(245,158,11,0.2)' : 'rgba(13,148,136,0.14)';
+      badge.style.color = pending.length > 0 ? '#b45309' : 'var(--teal-dark,#0f766e)';
+      badge.style.border = pending.length > 0 ? '1px solid rgba(245,158,11,0.45)' : '1px solid rgba(13,148,136,0.3)';
     }
     if(!wrap) return;
     if(!pending.length){
-      wrap.innerHTML = '<div style="padding:10px 12px;border-radius:10px;background:rgba(15,23,42,0.5);color:#94a3b8;font-size:12.5px">لا توجد حالات جديدة بانتظار الاستلام من بوابة الرحمة حالياً.</div>';
+      wrap.innerHTML = '<div class="rh-inbox-empty" style="padding:11px 14px;border-radius:10px;background:var(--bg,#f1f5f9);border:1px dashed var(--border,#cbd5e1);color:var(--muted,#475569);font-size:12.5px;font-weight:600">لا توجد حالات جديدة بانتظار الاستلام من بوابة الرحمة حالياً.</div>';
       return;
     }
     wrap.innerHTML = pending.map(o => {
@@ -15433,7 +15451,7 @@
               <td style="padding:8px 9px;color:var(--muted,#64748b);font-family:var(--font-mono,monospace);font-size:11.5px;white-space:nowrap">${bcEsc(vDay)}</td>
               <td style="padding:8px 9px;color:var(--text,#0f172a);font-weight:700">${bcEsc(pat.name || '—')}<div style="font-size:10.5px;color:var(--muted,#64748b);font-family:var(--font-mono,monospace)">${bcEsc(v.id)}</div></td>
               <td style="padding:8px 9px;color:var(--text,#334155);font-size:12px;font-weight:600">${bcEsc(tNames)}</td>
-              <td style="padding:8px 9px;text-align:center"><span style="background:${resCnt > 0 ? 'rgba(13,148,136,.15)' : 'rgba(148,163,184,.16)'};color:${resCnt > 0 ? 'var(--teal-dark,#0f766e)' : 'var(--muted,#64748b)'};padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700">${resCnt > 0 ? `✅ ${resCnt} نتيجة` : 'قيد العمل'}</span></td>
+              <td style="padding:8px 9px;text-align:center"><span style="display:inline-flex;align-items:center;gap:4px;white-space:nowrap;background:${resCnt > 0 ? 'rgba(13,148,136,.15)' : 'rgba(148,163,184,.16)'};color:${resCnt > 0 ? 'var(--teal-dark,#0f766e)' : 'var(--muted,#64748b)'};padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700">${resCnt > 0 ? `✅ ${resCnt} نتيجة` : 'قيد العمل'}</span></td>
               <td style="padding:8px 9px;text-align:center">${payBadge}</td>
               <td style="padding:8px 9px;text-align:center;white-space:nowrap">
                 ${due > 0 ? `<button type="button" class="bc-btn mini" data-rh-pay="${bcEsc(v.id)}" style="background:#059669;color:#fff;margin-left:4px" title="تسديد كامل المبلغ فوراً">💵 تسديد</button>` : ''}
@@ -15613,8 +15631,8 @@
         const p = getActiveL2LPartner();
         switchView('register');
         renderDynamicL2LNav();
-        const modeSel = document.getElementById('regPricingMode');
-        if(modeSel){ modeSel.value = 'l2l'; modeSel.dispatchEvent(new Event('change')); }
+        const partnerModeBtn = document.querySelector('#regLabModeSeg [data-l2l-mode="partner"]');
+        if(partnerModeBtn) partnerModeBtn.click();
         const pSel = document.getElementById('regPartnerId');
         if(pSel && p){
           pSel.value = p.id;

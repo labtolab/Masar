@@ -5273,6 +5273,150 @@ body.dark-mode .res-ineq-btn:hover{border-color:#14b8a6;color:#5eead4;background
 body.dark-mode .res-ineq-btn.active{background:#0d9488;border-color:#14b8a6;color:#fff}
 body.compact-mode .res-ineq-btn{width:23px;height:27px;font-size:12px}
 
+/* --- LIS v4.35: Live QA Fixes (Contrast, Mobile Popover, RTL Ranges/Pipeline, Search Width, Checkboxes) --- */
+input[type="checkbox"], input[type="radio"]{
+  width:auto !important;
+  flex-shrink:0;
+}
+#aahlAuthGate label input[type="checkbox"]{
+  width:17px !important;height:17px !important;margin:0;
+}
+
+/* Desktop Visit Search Bar min-width (prevent pill row squashing on 1366px) */
+@media (min-width: 901px){
+  #view-visits .search-wrap{
+    flex:1 1 260px !important;
+    min-width:240px !important;
+    width:auto !important;
+  }
+}
+
+/* Mobile Topbar Utility Popover: fixed centered inside viewport (0 clipping in LTR & RTL) */
+@media (max-width: 720px){
+  .tb-menu-popover,
+  html[dir="rtl"] .tb-menu-popover{
+    position:fixed !important;
+    top:62px !important;
+    left:12px !important;
+    right:12px !important;
+    width:auto !important;
+    max-width:360px !important;
+    margin:0 auto !important;
+  }
+}
+body.mobile-mode .tb-menu-popover,
+html[dir="rtl"] body.mobile-mode .tb-menu-popover{
+  position:fixed !important;
+  top:62px !important;
+  left:12px !important;
+  right:12px !important;
+  width:auto !important;
+  max-width:360px !important;
+  margin:0 auto !important;
+}
+
+/* Popover Security Buttons High Contrast (Light & Dark) */
+.tb-pop-actions .tb-pill-btn{
+  background:#f1f5f9 !important;
+  color:#0f2942 !important;
+  border:1.5px solid #cbd5e1 !important;
+  font-weight:700 !important;
+}
+.tb-pop-actions .tb-pill-btn:hover{
+  background:#e2e8f0 !important;border-color:#0d9488 !important;color:#0f766e !important;
+}
+.tb-pop-actions .tb-pill-btn.tb-pill-danger{
+  background:#fef2f2 !important;
+  color:#b91c1c !important;
+  border:1.5px solid #fca5a5 !important;
+}
+.tb-pop-actions .tb-pill-btn.tb-pill-danger:hover{
+  background:#fee2e2 !important;border-color:#ef4444 !important;
+}
+body.dark-mode .tb-pop-actions .tb-pill-btn{
+  background:#1e293b !important;color:#f1f5f9 !important;border-color:#334155 !important;
+}
+body.dark-mode .tb-pop-actions .tb-pill-btn.tb-pill-danger{
+  background:rgba(220,38,38,.2) !important;color:#fca5a5 !important;border-color:rgba(248,113,113,.45) !important;
+}
+
+/* Dark Mode Toast High Contrast */
+body.dark-mode .toast{
+  background:#1e293b !important;
+  color:#f8fafc !important;
+  border:1.5px solid #334155 !important;
+  box-shadow:0 12px 32px rgba(0,0,0,.55) !important;
+}
+body.dark-mode .toast.ok{
+  background:#064e3b !important;color:#ecfdf5 !important;border-color:#10b981 !important;
+}
+body.dark-mode .toast.err{
+  background:#7f1d1d !important;color:#fef2f2 !important;border-color:#f87171 !important;
+}
+body.dark-mode .toast.warn{
+  background:#78350f !important;color:#fffbeb !important;border-color:#fbbf24 !important;
+}
+
+/* Saturated Button High Contrast (Quick Strip, WhatsApp PDF, El-Rahma Hero/Settle) */
+.masar-q-btn.q-new,
+.masar-q-btn.q-ai,
+.masar-q-btn.q-micro,
+.btn-wa-pdf,
+#rhBtnNewVisit,
+#rhBtnSettleDay,
+#rhBtnSettleAllInline,
+#rhBtnSettleAllLedger{
+  color:#ffffff !important;
+}
+#rhBtnSettleDay:disabled,
+#rhBtnSettleAllInline:disabled{
+  background:#0f766e !important;
+  color:#ecfdf5 !important;
+  opacity:.82 !important;
+}
+.reg-sticky-bar #regStickyDue{
+  color:#fca5a5 !important;
+}
+
+/* RTL Visit Progress Pipeline Connector & Mobile Table Accent Border */
+html[dir="rtl"] .cp-step::after{
+  left:auto !important;
+  right:50% !important;
+}
+@media (max-width: 780px){
+  html[dir="rtl"] .visits-tbl tbody tr.vt-row{
+    border-left:1.5px solid var(--border) !important;
+    border-right:4px solid var(--teal) !important;
+  }
+  html[dir="rtl"] .visits-tbl tbody tr.vt-row.st-pending{border-right-color:var(--amber) !important}
+  html[dir="rtl"] .visits-tbl tbody tr.vt-row.st-review{border-right-color:var(--blue) !important}
+  html[dir="rtl"] .visits-tbl tbody tr.vt-row.st-approved{border-right-color:var(--green) !important}
+}
+
+/* Prevent RTL bidi from reversing numeric reference ranges (41 - 53) and scientific units (10^6/uL) */
+.res-table td:nth-child(4),
+.res-table td:nth-child(5),
+.ref-edit-btn,
+.ref-edit-btn span{
+  direction:ltr !important;
+  unicode-bidi:isolate;
+}
+
+/* Extra Mobile Bottom Clearance above Center + FAB */
+@media (max-width: 900px){
+  .reg-sticky-bar{bottom:96px !important}
+  body.in-bench-view .bench-sticky-bar{bottom:94px !important}
+}
+body.mobile-mode .reg-sticky-bar{bottom:96px !important}
+body.mobile-mode.in-bench-view .bench-sticky-bar{bottom:94px !important}
+
+/* Dark-mode support for El-Rahma Portal Inbox empty state */
+body.dark-mode .rh-inbox-empty{
+  background:#111c2e !important;
+  border-color:#334155 !important;
+  color:#cbd5e1 !important;
+}
+
 @media print{
   html[dir="rtl"] .content-wrap{margin-right:0 !important;margin-left:0 !important}
   .reg-sticky-bar, .bench-live-preview-pane, .cmd-palette-overlay,
