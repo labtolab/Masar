@@ -3,15 +3,15 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>AAHL Lab — Clinical Laboratory Information System (LIS v4.32)</title>
+<title>AAHL Lab — Clinical Laboratory Information System (LIS v4.33)</title>
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=4.32">
-<script src="catalog.js?v=4.32"></script>
+<link rel="stylesheet" href="styles.css?v=4.33">
+<script src="catalog.js?v=4.33"></script>
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#0f172a">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -238,7 +238,7 @@
         <div class="sb-brand-info sb-text">
           <div class="sb-brand-row">
             <h1 id="hdrLabName">AAHL Lab</h1>
-            <span class="badge-lis">LIS v4.32</span>
+            <span class="badge-lis">LIS v4.33</span>
           </div>
           <div class="sb-brand-sub">Command Pro · Live Sync</div>
         </div>
@@ -1314,6 +1314,7 @@
                       <option value="Cash">💵 كاش (Cash)</option>
                       <option value="InstaPay">📱 انستاباي (InstaPay)</option>
                     </select>
+                    <button type="button" class="bc-btn mini l2l-btn-settle" id="rhBtnSettleAllInline" style="background:linear-gradient(135deg,#059669,#047857);color:#fff;font-weight:800;white-space:nowrap" title="تسديد كل الحالات غير المسددة المعروضة دفعة واحدة">💵 تسديد الكل دفعة واحدة</button>
                   </div>
                 </div>
 
@@ -1341,9 +1342,12 @@
                 <div class="l2l-card-head">
                   <div>
                     <h3 style="margin:0">📅 دفتر الحساب اليومي (اليوم بيومه)</h3>
-                    <div class="l2l-muted-sub" style="margin-top:3px">اضغط «فتح اليوم» على أي تاريخ للانتقال فوراً إلى حالات ذلك اليوم وتسويتها.</div>
+                    <div class="l2l-muted-sub" style="margin-top:3px">اضغط «فتح اليوم» على أي تاريخ للانتقال فوراً إلى حالات ذلك اليوم، أو سدّد اليوم/الكل دفعة واحدة.</div>
                   </div>
-                  <span id="rhUnpaidDaysBadge" class="l2l-amber-badge"></span>
+                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                    <span id="rhUnpaidDaysBadge" class="l2l-amber-badge"></span>
+                    <button type="button" class="bc-btn mini l2l-btn-settle" id="rhBtnSettleAllLedger" style="display:none;background:linear-gradient(135deg,#059669,#047857);color:#fff;font-weight:800">💵 تسديد كل الأيام دفعة واحدة</button>
+                  </div>
                 </div>
                 <div id="rhDailyLedgerWrap" class="l2l-table-scroll"></div>
               </div>
@@ -2659,10 +2663,10 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
   <div class="vas-grid" id="visitActionSheetGrid"></div>
 </div>
 
-<script src="js/cloud-auth.js?v=4.32"></script>
-<script src="js/qr-code.js?v=4.32"></script>
-<script src="js/lis-core.js?v=4.32"></script>
+<script src="js/cloud-auth.js?v=4.33"></script>
+<script src="js/qr-code.js?v=4.33"></script>
+<script src="js/lis-core.js?v=4.33"></script>
 <div id="microPrintHost"></div>
-<script src="js/auth-gate.js?v=4.32"></script>
+<script src="js/auth-gate.js?v=4.33"></script>
 </body>
 </html>

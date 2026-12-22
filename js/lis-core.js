@@ -15257,32 +15257,58 @@
 
       const list = getActivePartnerVisitsFiltered();
       const map = getCatalogMap();
-      let doneCnt = 0, totalAmt = 0, paidAmt = 0, dueAmt = 0;
+      let doneCnt = 0, totalAmt = 0, paidAmt = 0, dueAmt = 0, unpaidCnt = 0;
       list.forEach(v => {
         const isDone = (v.status === 'approved' || v.status === 'verified' || v.status === 'completed' || v.status === 'printed');
         if(isDone) doneCnt++;
         const net = Number(v.net ?? v.netTotal ?? v.total ?? 0);
         const paid = Number(v.paid ?? 0);
+        const due = Math.max(0, net - paid);
         totalAmt += net;
         paidAmt += Math.min(net, paid);
-        dueAmt += Math.max(0, net - paid);
+        dueAmt += due;
+        if(due > 0) unpaidCnt++;
       });
 
+      const allPartnerVisits = getPartnerVisitsAll(activeDynamicPartnerId);
+      const allUnpaidVisits = allPartnerVisits.filter(v => Math.max(0, Number(v.net ?? v.netTotal ?? v.total ?? 0) - Number(v.paid ?? 0)) > 0);
+      const allDueAmt = allUnpaidVisits.reduce((a, v) => a + Math.max(0, Number(v.net ?? v.netTotal ?? v.total ?? 0) - Number(v.paid ?? 0)), 0);
+
       const modeLabel = rhFilterMode === 'today' ? 'اليوم' : rhFilterMode === 'yesterday' ? 'أمس' : rhFilterMode === 'unpaid' ? 'غير المسدد' : rhFilterMode === 'date' ? (dateInp ? dateInp.value : '') : 'كل الأيام';
+
+      // Sync Hero & Inline Bulk Settle buttons dynamically
+      const syncSettleBtn = (btn) => {
+        if(!btn) return;
+        if(dueAmt > 0){
+          btn.disabled = false;
+          btn.style.opacity = '1';
+          btn.textContent = `💵 تسديد الكل (${unpaidCnt} · ${dueAmt.toLocaleString('en-US')} ج.م)`;
+        }else if(allDueAmt > 0){
+          btn.disabled = false;
+          btn.style.opacity = '1';
+          btn.textContent = `💵 تسديد كل غير المسدد (${allUnpaidVisits.length} · ${allDueAmt.toLocaleString('en-US')} ج.م)`;
+        }else{
+          btn.disabled = true;
+          btn.style.opacity = '.65';
+          btn.textContent = '✅ الكل مسدد';
+        }
+      };
+      syncSettleBtn(document.getElementById('rhBtnSettleDay'));
+      syncSettleBtn(document.getElementById('rhBtnSettleAllInline'));
 
       if(kpiRow){
         kpiRow.innerHTML =
           `<div style="background:#0f172a;border:1px solid #1e293b;border-radius:12px;padding:12px"><div style="font-size:11.5px;color:#94a3b8;font-weight:700">حالات (${bcEsc(modeLabel)})</div><div style="font-size:22px;font-weight:900;color:#2dd4bf">${list.length} <span style="font-size:12px;color:#4ade80;font-weight:700">(${doneCnt} جاهزة)</span></div></div>` +
           `<div style="background:#0f172a;border:1px solid #1e293b;border-radius:12px;padding:12px"><div style="font-size:11.5px;color:#94a3b8;font-weight:700">الإجمالي المطلوب</div><div style="font-size:22px;font-weight:900;color:#f8fafc">${totalAmt.toLocaleString('en-US')} <span style="font-size:12px">ج.م</span></div></div>` +
           `<div style="background:#0f172a;border:1px solid #1e293b;border-radius:12px;padding:12px"><div style="font-size:11.5px;color:#94a3b8;font-weight:700">المدفوع فوراً</div><div style="font-size:22px;font-weight:900;color:#4ade80">${paidAmt.toLocaleString('en-US')} <span style="font-size:12px">ج.م</span></div></div>` +
-          `<div style="background:#0f172a;border:1px solid ${dueAmt > 0 ? '#f59e0b' : '#10b981'};border-radius:12px;padding:12px"><div style="font-size:11.5px;color:#94a3b8;font-weight:700">المتبقي (لم يُسدّد)</div><div style="font-size:22px;font-weight:900;color:${dueAmt > 0 ? '#fbbf24' : '#4ade80'}">${dueAmt > 0 ? (dueAmt.toLocaleString('en-US') + ' ج.م') : '✅ خالص'}</div></div>`;
+          `<div style="background:#0f172a;border:1px solid ${dueAmt > 0 ? '#f59e0b' : '#10b981'};border-radius:12px;padding:12px;display:flex;flex-direction:column;justify-content:space-between;gap:8px"><div><div style="font-size:11.5px;color:#94a3b8;font-weight:700">المتبقي (لم يُسدّد)</div><div style="font-size:22px;font-weight:900;color:${dueAmt > 0 ? '#fbbf24' : '#4ade80'}">${dueAmt > 0 ? (dueAmt.toLocaleString('en-US') + ' ج.م') : '✅ خالص'}</div></div>${dueAmt > 0 ? `<button type="button" class="bc-btn mini" data-rh-settle-scope="filtered" style="background:linear-gradient(135deg,#059669,#047857);color:#fff;font-weight:800;width:100%;justify-content:center">💵 تسديد الكل دفعة واحدة (${unpaidCnt})</button>` : (allDueAmt > 0 ? `<button type="button" class="bc-btn mini" data-rh-settle-scope="all" style="background:linear-gradient(135deg,#059669,#047857);color:#fff;font-weight:800;width:100%;justify-content:center">💵 تسديد كل الأيام (${allDueAmt.toLocaleString('en-US')} ج.م)</button>` : '')}</div>`;
       }
 
       if(!list.length){
-        wrap.innerHTML = `<div style="text-align:center;padding:24px;color:#94a3b8;border:1px dashed #334155;border-radius:12px">لا توجد زيارات لشريك «${bcEsc(pName)}» في (${bcEsc(modeLabel)}).<br><small>اضغط <b>كل الأيام</b> أو اختر تاريخاً آخر من دفتر الأيام بالأسفل.</small></div>`;
+        wrap.innerHTML = `<div style="text-align:center;padding:24px;color:var(--muted,#94a3b8);border:1px dashed var(--border,#334155);border-radius:12px">لا توجد زيارات لشريك «${bcEsc(pName)}» في (${bcEsc(modeLabel)}).<br><small>اضغط <b>كل الأيام</b> أو اختر تاريخاً آخر من دفتر الأيام بالأسفل.</small></div>`;
       }else{
         wrap.innerHTML = `<table style="width:100%;border-collapse:collapse;font-size:12.5px">
-          <thead><tr style="background:#0f172a;color:#94a3b8">
+          <thead><tr style="background:#0f172a;color:#e2e8f0">
             <th style="padding:9px;text-align:right;border-bottom:1px solid #1e293b">التاريخ</th>
             <th style="padding:9px;text-align:right;border-bottom:1px solid #1e293b">المريض</th>
             <th style="padding:9px;text-align:right;border-bottom:1px solid #1e293b">التحاليل</th>
@@ -15299,16 +15325,16 @@
             const paid = Number(v.paid ?? 0);
             const due = Math.max(0, net - paid);
             const payBadge = due <= 0
-              ? `<span style="background:rgba(16,185,129,.18);color:#4ade80;padding:3px 8px;border-radius:999px;font-size:11px;font-weight:800">✅ مدفوع (${net} ج.م)</span>`
+              ? `<span style="background:rgba(16,185,129,.16);color:#059669;padding:3px 8px;border-radius:999px;font-size:11px;font-weight:800">✅ مدفوع (${net} ج.م)</span>`
               : (paid > 0
-                ? `<span style="background:rgba(245,158,11,.18);color:#fbbf24;padding:3px 8px;border-radius:999px;font-size:11px;font-weight:800">دفع ${paid} · متبقي ${due} ج.م</span>`
-                : `<span style="background:rgba(239,68,68,.18);color:#f87171;padding:3px 8px;border-radius:999px;font-size:11px;font-weight:800">⏳ غير مدفوع (${net} ج.م)</span>`);
+                ? `<span style="background:rgba(245,158,11,.18);color:#d97706;padding:3px 8px;border-radius:999px;font-size:11px;font-weight:800">دفع ${paid} · متبقي ${due} ج.م</span>`
+                : `<span style="background:rgba(239,68,68,.15);color:#dc2626;padding:3px 8px;border-radius:999px;font-size:11px;font-weight:800">⏳ غير مدفوع (${net} ج.م)</span>`);
 
-            return `<tr style="border-bottom:1px solid #1e293b">
-              <td style="padding:8px 9px;color:#94a3b8;font-family:monospace;font-size:11.5px">${bcEsc(vDay)}</td>
-              <td style="padding:8px 9px;color:#f8fafc;font-weight:700">${bcEsc(pat.name || '—')}<div style="font-size:10.5px;color:#64748b;font-family:monospace">${bcEsc(v.id)}</div></td>
-              <td style="padding:8px 9px;color:#cbd5e1;font-size:12px">${bcEsc(tNames)}</td>
-              <td style="padding:8px 9px;text-align:center"><span style="background:${resCnt > 0 ? 'rgba(14,159,142,.18)' : 'rgba(148,163,184,.12)'};color:${resCnt > 0 ? '#2dd4bf' : '#94a3b8'};padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700">${resCnt > 0 ? `✅ ${resCnt} نتيجة` : 'قيد العمل'}</span></td>
+            return `<tr style="border-bottom:1px solid var(--border,#1e293b)">
+              <td style="padding:8px 9px;color:var(--muted,#64748b);font-family:var(--font-mono,monospace);font-size:11.5px;white-space:nowrap">${bcEsc(vDay)}</td>
+              <td style="padding:8px 9px;color:var(--text,#0f172a);font-weight:700">${bcEsc(pat.name || '—')}<div style="font-size:10.5px;color:var(--muted,#64748b);font-family:var(--font-mono,monospace)">${bcEsc(v.id)}</div></td>
+              <td style="padding:8px 9px;color:var(--text,#334155);font-size:12px;font-weight:600">${bcEsc(tNames)}</td>
+              <td style="padding:8px 9px;text-align:center"><span style="background:${resCnt > 0 ? 'rgba(13,148,136,.15)' : 'rgba(148,163,184,.16)'};color:${resCnt > 0 ? 'var(--teal-dark,#0f766e)' : 'var(--muted,#64748b)'};padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700">${resCnt > 0 ? `✅ ${resCnt} نتيجة` : 'قيد العمل'}</span></td>
               <td style="padding:8px 9px;text-align:center">${payBadge}</td>
               <td style="padding:8px 9px;text-align:center;white-space:nowrap">
                 ${due > 0 ? `<button type="button" class="bc-btn mini" data-rh-pay="${bcEsc(v.id)}" style="background:#059669;color:#fff;margin-left:4px" title="تسديد كامل المبلغ فوراً">💵 تسديد</button>` : ''}
@@ -15322,9 +15348,8 @@
 
       // Render Day-by-Day Ledger Summary
       if(ledgerWrap){
-        const allP = getPartnerVisitsAll(activeDynamicPartnerId);
         const byDay = new Map();
-        allP.forEach(v => {
+        allPartnerVisits.forEach(v => {
           const d = String(v.date || v.createdAt || '').slice(0, 10) || '—';
           if(!byDay.has(d)) byDay.set(d, { day: d, count: 0, net: 0, paid: 0, due: 0 });
           const g = byDay.get(d);
@@ -15339,48 +15364,102 @@
         const unpaidDays = daysArr.filter(x => x.due > 0).length;
         const ub = document.getElementById('rhUnpaidDaysBadge');
         if(ub) ub.innerHTML = unpaidDays > 0
-          ? `<span style="color:#fbbf24;font-weight:800">⚠️ يوجد ${unpaidDays} يوم به رصيد غير مسدد</span>`
-          : `<span style="color:#4ade80;font-weight:800">✅ جميع الأيام مسددة بالكامل</span>`;
+          ? `<span style="color:#d97706;font-weight:800">⚠️ يوجد ${unpaidDays} يوم به رصيد غير مسدد (${allDueAmt.toLocaleString('en-US')} ج.م)</span>`
+          : `<span style="color:#059669;font-weight:800">✅ جميع الأيام مسددة بالكامل</span>`;
+        const ledgerAllBtn = document.getElementById('rhBtnSettleAllLedger');
+        if(ledgerAllBtn){
+          ledgerAllBtn.style.display = allDueAmt > 0 ? 'inline-flex' : 'none';
+          ledgerAllBtn.textContent = `💵 تسديد كل الأيام دفعة واحدة (${allDueAmt.toLocaleString('en-US')} ج.م)`;
+        }
 
         if(!daysArr.length){
-          ledgerWrap.innerHTML = '<div style="font-size:12px;color:#64748b;padding:8px">لا توجد أيام مسجلة بعد.</div>';
+          ledgerWrap.innerHTML = '<div style="font-size:12px;color:var(--muted,#64748b);padding:8px">لا توجد أيام مسجلة بعد.</div>';
         }else{
           ledgerWrap.innerHTML = `<table style="width:100%;border-collapse:collapse;font-size:12px">
-            <thead><tr style="background:#070d19;color:#94a3b8">
+            <thead><tr style="background:#0f172a;color:#e2e8f0">
               <th style="padding:7px 9px;text-align:right">اليوم</th>
               <th style="padding:7px 9px;text-align:center">الحالات</th>
               <th style="padding:7px 9px;text-align:center">إجمالي اليوم</th>
               <th style="padding:7px 9px;text-align:center">المدفوع</th>
               <th style="padding:7px 9px;text-align:center">المتبقي</th>
               <th style="padding:7px 9px;text-align:center">الحالة</th>
-              <th style="padding:7px 9px;text-align:center">عرض</th>
+              <th style="padding:7px 9px;text-align:center">إجراءات</th>
             </tr></thead>
-            <tbody>` + daysArr.map(d => `<tr style="border-top:1px solid #1e293b">
-              <td style="padding:7px 9px;font-family:monospace;color:#f8fafc;font-weight:700">${bcEsc(d.day)}</td>
-              <td style="padding:7px 9px;text-align:center;color:#cbd5e1">${d.count}</td>
-              <td style="padding:7px 9px;text-align:center;color:#f8fafc;font-weight:700">${d.net.toLocaleString('en-US')} ج.م</td>
-              <td style="padding:7px 9px;text-align:center;color:#4ade80;font-weight:700">${d.paid.toLocaleString('en-US')} ج.م</td>
-              <td style="padding:7px 9px;text-align:center;color:${d.due > 0 ? '#fbbf24' : '#4ade80'};font-weight:800">${d.due.toLocaleString('en-US')} ج.م</td>
-              <td style="padding:7px 9px;text-align:center">${d.due <= 0 ? '<span style="color:#4ade80;font-weight:800">✅ خالص</span>' : '<span style="color:#fbbf24;font-weight:800">⏳ متبقي</span>'}</td>
-              <td style="padding:7px 9px;text-align:center"><button type="button" class="bc-btn mini sec" data-rh-openday="${bcEsc(d.day)}">فتح اليوم</button></td>
+            <tbody>` + daysArr.map(d => `<tr style="border-top:1px solid var(--border,#1e293b)">
+              <td style="padding:7px 9px;font-family:var(--font-mono,monospace);color:var(--text,#0f172a);font-weight:700">${bcEsc(d.day)}</td>
+              <td style="padding:7px 9px;text-align:center;color:var(--muted,#64748b);font-weight:700">${d.count}</td>
+              <td style="padding:7px 9px;text-align:center;color:var(--text,#0f172a);font-weight:700">${d.net.toLocaleString('en-US')} ج.م</td>
+              <td style="padding:7px 9px;text-align:center;color:#059669;font-weight:700">${d.paid.toLocaleString('en-US')} ج.م</td>
+              <td style="padding:7px 9px;text-align:center;color:${d.due > 0 ? '#d97706' : '#059669'};font-weight:800">${d.due.toLocaleString('en-US')} ج.م</td>
+              <td style="padding:7px 9px;text-align:center">${d.due <= 0 ? '<span style="color:#059669;font-weight:800">✅ خالص</span>' : '<span style="color:#d97706;font-weight:800">⏳ متبقي</span>'}</td>
+              <td style="padding:7px 9px;text-align:center;white-space:nowrap">
+                ${d.due > 0 ? `<button type="button" class="bc-btn mini" data-rh-settleday="${bcEsc(d.day)}" style="background:#059669;color:#fff;margin-left:4px" title="تسديد كل حالات يوم ${bcEsc(d.day)} دفعة واحدة">💵 تسديد اليوم</button>` : ''}
+                <button type="button" class="bc-btn mini sec" data-rh-openday="${bcEsc(d.day)}">فتح اليوم</button>
+              </td>
             </tr>`).join('') + `</tbody></table>`;
         }
       }
     };
 
-    // Instant Per-Visit Payment, Edit Paid, Open Day, & Batch Settle Today
+    function settlePartnerVisitsBatch(targetVisits, scopeLabel){
+      const unpaid = (targetVisits || []).filter(v => Math.max(0, Number(v.net ?? v.netTotal ?? v.total ?? 0) - Number(v.paid ?? 0)) > 0);
+      if(!unpaid.length){
+        if(typeof toast === 'function') toast('كل الحالات مسددة بالفعل ✅', 'ok');
+        return;
+      }
+      const method = document.getElementById('rhPayMethodBatch')?.value || 'Cash';
+      const totalDue = unpaid.reduce((a, v) => a + Math.max(0, Number(v.net ?? v.netTotal ?? v.total ?? 0) - Number(v.paid ?? 0)), 0);
+      const pName = (getActiveL2LPartner()?.name) || 'الرحمة';
+      if(!confirm(`تأكيد تسديد ${unpaid.length} حالة لـ «${pName}» (${scopeLabel})\nالإجمالي المطلوب سداده: ${totalDue.toLocaleString('en-US')} ج.م\nطريقة الدفع: ${method}`)) return;
+      const nowIso = new Date().toISOString();
+      unpaid.forEach(v => {
+        const net = Number(v.net ?? v.netTotal ?? v.total ?? 0);
+        v.net = net;
+        v.netTotal = net;
+        v.paid = net;
+        v.paymentMethod = method;
+        v.paidAt = nowIso;
+        v.updatedAt = nowIso;
+      });
+      saveState();
+      rhRenderVisits();
+      if(typeof renderAll === 'function') renderAll();
+      if(typeof rhScheduleAutoSync === 'function') rhScheduleAutoSync();
+      if(typeof logAudit === 'function') logAudit('Partner Batch Settle', `${pName} (${scopeLabel}): ${unpaid.length} visits, ${totalDue} EGP (${method})`);
+      if(typeof toast === 'function') toast(`✅ تم تسديد ${unpaid.length} حالة دفعة واحدة (${totalDue.toLocaleString('en-US')} ج.م — ${method})`, 'ok');
+    }
+
+    function runRhSettleCurrentOrAll(forceAll){
+      const filtered = getActivePartnerVisitsFiltered();
+      const filteredUnpaid = filtered.filter(v => Math.max(0, Number(v.net ?? v.netTotal ?? v.total ?? 0) - Number(v.paid ?? 0)) > 0);
+      if(!forceAll && filteredUnpaid.length){
+        const dateInp = document.getElementById('rhDayDate');
+        const lbl = rhFilterMode === 'today' ? 'حالات اليوم' : rhFilterMode === 'yesterday' ? 'حالات أمس' : rhFilterMode === 'unpaid' ? 'الحالات غير المسددة' : rhFilterMode === 'date' ? ('يوم ' + (dateInp ? dateInp.value : '')) : 'كل الأيام';
+        settlePartnerVisitsBatch(filteredUnpaid, lbl);
+        return;
+      }
+      const allVisits = getPartnerVisitsAll(activeDynamicPartnerId);
+      settlePartnerVisitsBatch(allVisits, 'كل الأيام غير المسددة');
+    }
+
+    // Instant Per-Visit Payment, Edit Paid, Open Day, Settle Day, & Batch Settle All
     document.addEventListener('click', e => {
       const payBtn = e.target.closest('[data-rh-pay]');
       if(payBtn){
         const v = (state.visits || []).find(x => x.id === payBtn.dataset.rhPay);
         if(v){
           const net = Number(v.net ?? v.netTotal ?? v.total ?? 0);
+          v.net = net;
+          v.netTotal = net;
           v.paid = net;
           v.paymentMethod = document.getElementById('rhPayMethodBatch')?.value || 'Cash';
           v.paidAt = new Date().toISOString();
+          v.updatedAt = v.paidAt;
           saveState();
           rhRenderVisits();
-          if(typeof toast === 'function') toast(`تم التسديد الفوري (${net} ج.م — ${v.paymentMethod})`);
+          if(typeof renderAll === 'function') renderAll();
+          if(typeof rhScheduleAutoSync === 'function') rhScheduleAutoSync();
+          if(typeof toast === 'function') toast(`تم التسديد الفوري (${net} ج.م — ${v.paymentMethod})`, 'ok');
         }
         return;
       }
@@ -15394,11 +15473,26 @@
             const num = Math.max(0, Math.min(net, parseFloat(ans) || 0));
             v.paid = num;
             v.paymentMethod = document.getElementById('rhPayMethodBatch')?.value || v.paymentMethod || 'Cash';
+            v.updatedAt = new Date().toISOString();
             saveState();
             rhRenderVisits();
-            if(typeof toast === 'function') toast(`تم تحديث المدفوع إلى ${num} ج.م`);
+            if(typeof renderAll === 'function') renderAll();
+            if(typeof rhScheduleAutoSync === 'function') rhScheduleAutoSync();
+            if(typeof toast === 'function') toast(`تم تحديث المدفوع إلى ${num} ج.م`, 'ok');
           }
         }
+        return;
+      }
+      const settleScopeBtn = e.target.closest('[data-rh-settle-scope]');
+      if(settleScopeBtn){
+        runRhSettleCurrentOrAll(settleScopeBtn.dataset.rhSettleScope === 'all');
+        return;
+      }
+      const settleDayBtn = e.target.closest('[data-rh-settleday]');
+      if(settleDayBtn){
+        const targetDay = settleDayBtn.dataset.rhSettleday;
+        const dayVisits = getPartnerVisitsAll(activeDynamicPartnerId).filter(v => String(v.date || v.createdAt || '').slice(0, 10) === targetDay);
+        settlePartnerVisitsBatch(dayVisits, 'يوم ' + targetDay);
         return;
       }
       const odBtn = e.target.closest('[data-rh-openday]');
@@ -15407,26 +15501,9 @@
       }
     });
 
-    document.getElementById('rhBtnSettleDay')?.addEventListener('click', () => {
-      const list = getActivePartnerVisitsFiltered();
-      const unpaid = list.filter(v => Math.max(0, Number(v.net ?? v.netTotal ?? v.total ?? 0) - Number(v.paid ?? 0)) > 0);
-      if(!unpaid.length){
-        if(typeof toast === 'function') toast('كل الحالات المعروضة مسددة بالفعل ✅');
-        return;
-      }
-      const method = document.getElementById('rhPayMethodBatch')?.value || 'Cash';
-      const totalDue = unpaid.reduce((a, v) => a + Math.max(0, Number(v.net ?? v.netTotal ?? v.total ?? 0) - Number(v.paid ?? 0)), 0);
-      if(!confirm(`تأكيد تسديد ${unpaid.length} حالة بإجمالي ${totalDue.toLocaleString('en-US')} ج.م (${method})؟`)) return;
-      const nowIso = new Date().toISOString();
-      unpaid.forEach(v => {
-        v.paid = Number(v.net ?? v.netTotal ?? v.total ?? 0);
-        v.paymentMethod = method;
-        v.paidAt = nowIso;
-      });
-      saveState();
-      rhRenderVisits();
-      if(typeof toast === 'function') toast(`تم تسديد ${unpaid.length} حالة بنجاح (${totalDue.toLocaleString('en-US')} ج.م)`);
-    });
+    document.getElementById('rhBtnSettleDay')?.addEventListener('click', () => runRhSettleCurrentOrAll(false));
+    document.getElementById('rhBtnSettleAllInline')?.addEventListener('click', () => runRhSettleCurrentOrAll(false));
+    document.getElementById('rhBtnSettleAllLedger')?.addEventListener('click', () => runRhSettleCurrentOrAll(true));
 
     // Update New Visit button to pre-select the active dynamic partner (and default to Cash for daily partners!)
     const _rhNewBtn = document.getElementById('rhBtnNewVisit');
