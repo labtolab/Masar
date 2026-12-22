@@ -2297,6 +2297,7 @@
               <button type="button" class="btn-wa-pdf btn-sm" data-action="send-wa-pdf" data-id="${v.id}" title="${tUI('Send PDF via WhatsApp','إرسال التقرير PDF واتساب')}"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:-2px"><path d="M20.52 3.48A11.86 11.86 0 0 0 12.06 0C5.49 0 .14 5.35.14 11.92c0 2.1.55 4.15 1.59 5.96L0 24l6.29-1.65a11.86 11.86 0 0 0 5.77 1.47h.01c6.57 0 11.92-5.35 11.92-11.92 0-3.18-1.24-6.17-3.47-8.42zm-8.46 18.33h-.01a9.89 9.89 0 0 1-5.04-1.38l-.36-.21-3.73.98 1-3.64-.24-.37a9.87 9.87 0 0 1-1.52-5.27c0-5.46 4.44-9.9 9.91-9.9 2.64 0 5.13 1.03 7 2.9a9.85 9.85 0 0 1 2.9 7.01c0 5.46-4.45 9.88-9.91 9.88zm5.43-7.41c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.07-.15-.67-1.61-.92-2.2-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.22 3.08c.15.2 2.1 3.21 5.09 4.5.71.31 1.27.49 1.7.63.71.23 1.36.2 1.87.12.57-.09 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.41-.07-.12-.27-.2-.57-.35z"/></svg></button>
               <button type="button" class="btn-edit-pt btn-sm" data-action="edit-patient" data-id="${v.id}" title="${tUI('Patient Info','بيانات المريض')}">👤</button>
               <button type="button" class="btn-outline btn-sm" data-action="edit-visit" data-id="${v.id}" title="${tUI('Edit Visit','تعديل الحالة')}">✏️</button>
+              <button type="button" class="btn-danger-soft btn-sm" data-action="delete-visit" data-id="${v.id}" title="${tUI('Delete Visit','حذف الحالة بالكامل')}">🗑️</button>
             </div></td>
           </tr>`;
         }).join('')}</tbody>
@@ -2395,6 +2396,7 @@
                 : `<button type="button" class="btn-primary btn-sm" data-action="open-report" data-id="${v.id}">${tUI('📄 Report','📄 التقرير')}</button>`}
               ${visitHasCulture(v) ? `<button type="button" class="btn-outline btn-sm" style="border-color:#c4b5fd;color:#6d28d9;background:#f5f3ff" data-action="open-in-micro" data-id="${v.id}">${tUI('🧫 Culture','🧫 مزرعة')}</button>` : ""}
               <button type="button" class="btn-outline btn-sm vc-more-btn" data-visit-sheet="${v.id}" title="${tUI('More actions: WhatsApp, Preview, Receipt, Barcode, Edit, History','المزيد: واتساب، معاينة، إيصال، باركود، تعديل، سجل')}" aria-label="More actions">⋯</button>
+              <button type="button" class="btn-danger-soft btn-sm vc-del-btn" data-action="delete-visit" data-id="${v.id}" title="${tUI('Delete Visit','حذف الحالة بالكامل')}" aria-label="Delete Visit">🗑️</button>
             </div>
           </div>
         </div>
@@ -6031,6 +6033,7 @@
     }
       else if(act==='open-history'){ openHistoryModal(pid); }
       else if(act==='edit-visit'){ openEditVisitModal(id); }
+      else if(act==='delete-visit'){ deleteVisitCompletely(id, false); }
       else if(act==='quick-approve'){
         const v = state.visits.find(x=>x.id===id);
         if(v) approveVisitSafely(v, 'Quick Approved');
@@ -7262,6 +7265,33 @@
     renderAll();
     toast(v.labToLab ? `Converted ${v.id} to Lab-to-Lab (${v.partnerName}) — ${v.net} EGP` : `Updated visit ${v.id}`, 'ok');
   });
+  function deleteVisitCompletely(delId, skipConfirm){
+    if(!delId) return false;
+    const vRef = state.visits.find(x=>x.id===delId);
+    if(!vRef) return false;
+    if(!skipConfirm){
+      const pt = getPatient(vRef.patientId);
+      const ptName = (pt && pt.name) ? pt.name : delId;
+      if(!confirm(`⚠️ هل أنت متأكد من حذف الحالة بالكامل؟\n\nالمريض: ${ptName}\nرقم الزيارة: ${delId}\n\nسيتم حذفها نهائياً من الجهاز والسحابة.`)) return false;
+    }
+    state.deletedVisitIds = Array.isArray(state.deletedVisitIds) ? state.deletedVisitIds : [];
+    if(!state.deletedVisitIds.includes(delId)){
+      state.deletedVisitIds.push(delId);
+      if(state.deletedVisitIds.length > 500) state.deletedVisitIds = state.deletedVisitIds.slice(-500);
+    }
+    state.visits = state.visits.filter(x=>x.id!==delId);
+    if(typeof window.rhSyncVisitToPortalInbox === 'function') window.rhSyncVisitToPortalInbox(vRef, true);
+    if(ui.benchVisitId===delId) ui.benchVisitId = null;
+    if(editingVisitId===delId) editingVisitId = null;
+    deleteVisitFromFirebaseCloud(delId);
+    saveState();
+    logAudit('Visit Deleted', delId);
+    renderAll();
+    if(typeof window.rhRefreshLab2Lab === 'function') try{ window.rhRefreshLab2Lab(); }catch(_){}
+    toast(`🗑️ تم حذف الحالة ${delId} بالكامل`, 'ok');
+    return true;
+  }
+
   document.getElementById('evDeleteBtn').addEventListener('click', ()=>{
     if(!editingVisitId) return;
     if(!evDeleteConfirm){
@@ -7270,21 +7300,8 @@
       return;
     }
     const delId = editingVisitId;
-    state.deletedVisitIds = Array.isArray(state.deletedVisitIds) ? state.deletedVisitIds : [];
-    if(delId && !state.deletedVisitIds.includes(delId)){
-      state.deletedVisitIds.push(delId);
-      if(state.deletedVisitIds.length > 500) state.deletedVisitIds = state.deletedVisitIds.slice(-500);
-    }
-    const _delVisitRef = state.visits.find(x=>x.id===delId);
-    state.visits = state.visits.filter(x=>x.id!==delId);
-    if(_delVisitRef && typeof window.rhSyncVisitToPortalInbox === 'function') window.rhSyncVisitToPortalInbox(_delVisitRef, true);
-    if(ui.benchVisitId===delId) ui.benchVisitId = null;
-    editingVisitId = null;
-    deleteVisitFromFirebaseCloud(delId);
-    saveState();
+    deleteVisitCompletely(delId, true);
     closeModal('editVisitModal');
-    renderAll();
-    toast('Visit deleted', 'ok');
   });
   document.getElementById('finDate').addEventListener('change', renderFinance);
   document.getElementById('finScope').addEventListener('change', renderFinance);
@@ -8740,7 +8757,8 @@
       { act:'open-label', cls:'', icon:'🏷️', label:tUI('Tube Barcode','باركود الأنبوبة'), id:v.id },
       { act:'edit-patient', cls:'', icon:'👤', label:tUI('Patient Info','بيانات المريض'), id:v.id },
       { act:'edit-visit', cls:'', icon:'✏️', label:tUI('Edit Visit / Tests','تعديل الحالة والتحاليل'), id:v.id },
-      { act:'open-history', cls:'', icon:'📈', label:tUI('Patient History','سجل التحاليل السابقة'), pid:p.id }
+      { act:'open-history', cls:'', icon:'📈', label:tUI('Patient History','سجل التحاليل السابقة'), pid:p.id },
+      { act:'delete-visit', cls:'vas-danger', icon:'🗑️', label:tUI('Delete Visit','حذف الحالة بالكامل'), id:v.id }
     ];
     if(visitHasCulture(v)){
       items.splice(3, 0, { act:'open-in-micro', cls:'vas-micro', icon:'🧫', label:tUI('Microbiology Culture','المزرعة (Micro)'), id:v.id });
