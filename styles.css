@@ -5254,6 +5254,25 @@ body.compact-mode .res-input{padding:5px 8px;font-size:13px}
 body.compact-mode .bundle-btn{padding:8px 9px}
 body.compact-mode .cat-pick-row{padding:6px 9px}
 
+/* --- Bench Numeric Inequality (< / >) Controls (v4.34) --- */
+.res-num-wrap{
+  display:flex;align-items:center;gap:4px;max-width:210px;direction:ltr;
+}
+.res-num-wrap .res-input{flex:1;min-width:92px}
+.res-ineq-btn{
+  width:26px;height:32px;border-radius:8px;flex-shrink:0;
+  border:1.5px solid var(--border);background:#f8fafc;color:var(--muted);
+  font-family:var(--font-mono);font-size:13px;font-weight:800;line-height:1;
+  display:inline-flex;align-items:center;justify-content:center;padding:0;
+  transition:background .14s, border-color .14s, color .14s;
+}
+.res-ineq-btn:hover{border-color:var(--teal);color:var(--teal-dark);background:var(--teal-soft)}
+.res-ineq-btn.active{background:var(--teal);border-color:var(--teal);color:#fff;box-shadow:0 2px 6px rgba(13,148,136,.28)}
+body.dark-mode .res-ineq-btn{background:#1e293b;border-color:#334155;color:#94a3b8}
+body.dark-mode .res-ineq-btn:hover{border-color:#14b8a6;color:#5eead4;background:#0f2e2b}
+body.dark-mode .res-ineq-btn.active{background:#0d9488;border-color:#14b8a6;color:#fff}
+body.compact-mode .res-ineq-btn{width:23px;height:27px;font-size:12px}
+
 @media print{
   html[dir="rtl"] .content-wrap{margin-right:0 !important;margin-left:0 !important}
   .reg-sticky-bar, .bench-live-preview-pane, .cmd-palette-overlay,

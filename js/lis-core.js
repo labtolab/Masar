@@ -254,6 +254,52 @@
     return ref[0] + ' – ' + ref[1];
   }
 
+  function parseClinicalNumericResult(val){
+    if(val === undefined || val === null) return null;
+    const raw = String(val).trim();
+    if(!raw) return null;
+    const norm = raw
+      .replace(/،/g, ',')
+      .replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x0660))
+      .replace(/≤/g, '<=')
+      .replace(/≥/g, '>=');
+    const m = norm.match(/^\s*(<=|>=|<|>)?\s*([+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)\s*$/);
+    if(!m) return null;
+    const num = parseFloat(m[2].replace(/,/g, ''));
+    if(!Number.isFinite(num)) return null;
+    return { op: m[1] || '', num };
+  }
+
+  const CBC_COLLAPSE_CODES = new Set(['HB','RBC','HCT','MCV','MCH','MCHC','RDW','PLT','MPV','WBC','NEUT','LYMPH','MONO','EOS','BASO','NRBC','MENTZ']);
+  function collapseCbcTestDisplay(testCodes, map, opts){
+    const codes = Array.isArray(testCodes) ? testCodes : [];
+    const useName = !!(opts && opts.useName);
+    const maxItems = (opts && opts.maxItems) ? opts.maxItems : 0;
+    const sep = (opts && opts.sep !== undefined) ? opts.sep : ', ';
+    const cbcBundle = (typeof BUNDLES !== 'undefined' && Array.isArray(BUNDLES)) ? BUNDLES.find(b => b.id === 'CBC') : null;
+    const cbcSet = new Set(cbcBundle ? cbcBundle.codes : Array.from(CBC_COLLAPSE_CODES));
+    CBC_COLLAPSE_CODES.forEach(c => cbcSet.add(c));
+    const cbcHits = codes.filter(c => cbcSet.has(c));
+    const hasFullCbc = (cbcBundle && cbcBundle.codes.every(c => codes.includes(c))) || cbcHits.length >= 5;
+    const labels = [];
+    let cbcInserted = false;
+    codes.forEach(c => {
+      if(hasFullCbc && cbcSet.has(c)){
+        if(!cbcInserted){
+          labels.push('CBC');
+          cbcInserted = true;
+        }
+        return;
+      }
+      const t = map && map[c];
+      labels.push(useName ? ((t && t.name) || c) : ((t && t.code) || c));
+    });
+    if(maxItems > 0 && labels.length > maxItems){
+      return labels.slice(0, maxItems).join(sep) + ` (+${labels.length - maxItems})`;
+    }
+    return labels.join(sep);
+  }
+
   function evalFlag(val, test, patient, visit){
     if(val==='' || val==null || !test) return '';
     if(test.type !== 'numeric'){
@@ -284,10 +330,24 @@
       if(norm && s !== norm) return 'ABNORMAL';
       return 'OK';
     }
-    const num = parseFloat(val);
-    if(isNaN(num)) return '';
-    if(test.crit && (num <= test.crit[0] || num >= test.crit[1])) return 'CRIT';
+    const parsed = parseClinicalNumericResult(val);
+    if(!parsed) return '';
+    const { op, num } = parsed;
     const spec = resolveTestSpec(test, patient, visit);
+    if(op === '<' || op === '<='){
+      if(test.crit && num <= test.crit[0]) return 'CRIT';
+      if(!spec.refArr) return 'OK';
+      if(op === '<' ? (num <= spec.refArr[0] && spec.refArr[0] > 0) : (num < spec.refArr[0])) return 'LOW';
+      if(num > spec.refArr[1]) return 'OK';
+      return 'OK';
+    }
+    if(op === '>' || op === '>='){
+      if(test.crit && num >= test.crit[1]) return 'CRIT';
+      if(!spec.refArr) return 'OK';
+      if(op === '>' ? num >= spec.refArr[1] : num > spec.refArr[1]) return 'HIGH';
+      return 'OK';
+    }
+    if(test.crit && (num <= test.crit[0] || num >= test.crit[1])) return 'CRIT';
     if(!spec.refArr) return 'OK';
     if(num > spec.refArr[1]) return 'HIGH';
     if(num < spec.refArr[0]) return 'LOW';
@@ -2055,16 +2115,20 @@
       const shownTags = [];
       const usedCodes = new Set();
       BUNDLES.forEach(b=>{
-        if(b.codes.length > 1 && b.codes.every(c=>v.tests.includes(c))){
+        const isCbcPartial = b.id === 'CBC' && b.codes.filter(c=>v.tests.includes(c)).length >= 5;
+        const matchedCodes = (b.codes.length > 1 && b.codes.every(c=>v.tests.includes(c)))
+          ? b.codes
+          : (isCbcPartial ? b.codes.filter(c=>v.tests.includes(c)) : null);
+        if(matchedCodes){
           let filled = 0, abn = false;
-          b.codes.forEach(c=>{
+          matchedCodes.forEach(c=>{
             usedCodes.add(c);
             const val = v.results && v.results[c];
             if(val!==undefined && val!==''){ filled++; }
             const fl = evalFlag(val, map[c], p, v);
             if(fl==='HIGH'||fl==='LOW'||fl==='CRIT'||fl==='ABNORMAL'||fl==='BORDERLINE') abn = true;
           });
-          shownTags.push(`<span class="test-tag ${filled===b.codes.length?'done':''} ${abn?'abn':''}"><span class="dot"></span>${esc(b.name)} (${filled}/${b.codes.length})</span>`);
+          shownTags.push(`<span class="test-tag ${filled===matchedCodes.length?'done':''} ${abn?'abn':''}"><span class="dot"></span>${esc(b.id==='CBC'?'CBC':b.name)} (${filled}/${matchedCodes.length})</span>`);
         }
       });
       v.tests.forEach(c=>{
@@ -2399,8 +2463,9 @@
   }
 
   function calcDeltaInfo(curVal, prevVal){
-    const c = parseFloat(curVal), p = parseFloat(prevVal);
-    if(isNaN(c) || isNaN(p) || p === 0) return null;
+    const cp = parseClinicalNumericResult(curVal), pp = parseClinicalNumericResult(prevVal);
+    if(!cp || !pp || cp.op || pp.op || pp.num === 0) return null;
+    const c = cp.num, p = pp.num;
     const diff = c - p;
     const pct = Math.round((diff / Math.abs(p)) * 100);
     const dir = diff > 0 ? 'up' : diff < 0 ? 'down' : 'eq';
@@ -2412,7 +2477,7 @@
   function runAutoFormulas(visit, optPatient){
     if(state.settings && state.settings.autoRunFormulas === false) return;
     const r = visit.results;
-    const num = c => { const x = parseFloat(r[c]); return isNaN(x)?null:x; };
+    const num = c => { const p = parseClinicalNumericResult(r[c]); return (p && !p.op) ? p.num : null; };
     const pat = optPatient || (visit.patientId ? getPatient(visit.patientId) : null);
     // Hematology CBC indices
     if(visit.tests.includes('MCV') && num('HCT')!==null && num('RBC')>0) r.MCV = ((num('HCT')*10)/num('RBC')).toFixed(1);
@@ -2643,8 +2708,17 @@
                       </select>
                       <input type="text" class="res-input res-num-extra" data-res-num="${t.code}" value="${esc(numExtra)}" placeholder="الرقم / التتر (اختياري)" title="أدخل القيمة الرقمية أو التتر إن وجد (مثل 1/160 أو 2.45)" style="width:128px;font-size:12px">
                     </div>`;
+                  }else if(t.type==='numeric'){
+                    const rawStr = String(val || '').trim();
+                    const isLt = /^<\s*/.test(rawStr) || /^≤/.test(rawStr);
+                    const isGt = /^>\s*/.test(rawStr) || /^≥/.test(rawStr);
+                    inputControl = `<div class="res-num-wrap">
+                      <button type="button" class="res-ineq-btn ${isLt?'active':''}" data-ineq-op="<" data-ineq-for="${t.code}" title="أقل من (<) — مثال: < 0.5">&lt;</button>
+                      <button type="button" class="res-ineq-btn ${isGt?'active':''}" data-ineq-op=">" data-ineq-for="${t.code}" title="أكبر من (>) — مثال: > 100">&gt;</button>
+                      <input type="text" inputmode="decimal" autocomplete="off" dir="ltr" class="res-input ${inpCls}" data-res-code="${t.code}" value="${esc(val)}" placeholder="Enter or < / >">
+                    </div>`;
                   }else{
-                    inputControl = `<input type="${t.type==='numeric'?'number':'text'}" step="any" class="res-input ${inpCls}" data-res-code="${t.code}" value="${esc(val)}" placeholder="Enter...">`;
+                    inputControl = `<input type="text" class="res-input ${inpCls}" data-res-code="${t.code}" value="${esc(val)}" placeholder="Enter...">`;
                   }
                   const isHiddenTest = !!(visit.hiddenTests && visit.hiddenTests[t.code]);
                   const gaugeHTML = (t.type === 'numeric' && Array.isArray(spec.refArr) && spec.refArr.length === 2)
@@ -2823,14 +2897,17 @@
     const hi = Number(spec.refArr[1]);
     if(!Number.isFinite(lo) || !Number.isFinite(hi) || hi <= lo) return '';
     const raw = (val === undefined || val === null) ? '' : String(val).trim();
-    const num = raw === '' ? NaN : parseFloat(raw);
-    const hasNum = Number.isFinite(num);
+    const parsed = parseClinicalNumericResult(raw);
+    const hasNum = !!parsed;
     let pct = 50;
     let stateCls = 'empty';
     if(hasNum){
       const fl = evalFlag(raw, test, patient, visit);
       const span = hi - lo;
       const pad = span * 0.65;
+      let num = parsed.num;
+      if(parsed.op === '<') num = num - span * 0.04;
+      else if(parsed.op === '>') num = num + span * 0.04;
       if(num < lo){
         const ratio = Math.max(0, Math.min(1, (lo - num) / Math.max(pad, 0.0001)));
         pct = 22 - ratio * 19; // 3%..22%
@@ -3801,9 +3878,9 @@
         <div class="receipt-line"><span>Date:</span><span>${fmtDate(visit.createdAt)}</span></div>
         <div class="receipt-line"><span>Patient:</span><strong dir="auto">${esc(patient.name)}</strong></div>
         <div class="receipt-line"><span>Patient ID:</span><span>${esc(patient.id)}</span></div>
-        <div style="margin:10px 0 6px;font-weight:800;color:var(--navy)">Ordered Tests (${visit.tests.length}):</div>
+        <div style="margin:10px 0 6px;font-weight:800;color:var(--navy)">Ordered Tests (${collapseCbcTestDisplay(visit.tests, map, { useName: false }).split(', ').filter(Boolean).length}):</div>
         <div style="font-size:12px;color:var(--muted);margin-bottom:10px;line-height:1.6">
-          ${visit.tests.map(c=>map[c]?esc(resolveTestSpec(map[c],patient,visit).name):c).join(', ')}
+          ${esc(collapseCbcTestDisplay(visit.tests, map, { useName: true }))}
         </div>
         <div class="receipt-line"><span>Total:</span><strong>${visit.subtotal} EGP</strong></div>
         ${visit.discount>0?`<div class="receipt-line"><span>Discount:</span><span>-${visit.discount} EGP</span></div>`:''}
@@ -6568,9 +6645,31 @@
           const spec = resolveTestSpec(t, patient, visit);
           gaugeEl.innerHTML = buildBenchRangeGaugeHTML(visit.results[c], spec, t, patient, visit);
         }
+        const curStr = String(visit.results[c] || '').trim();
+        document.querySelectorAll(`[data-ineq-for="${c}"]`).forEach(b=>{
+          const op = b.dataset.ineqOp;
+          b.classList.toggle('active', op === '<' ? (/^<\s*/.test(curStr) || /^≤/.test(curStr)) : (/^>\s*/.test(curStr) || /^≥/.test(curStr)));
+        });
       }
     });
     scheduleBenchLivePreview();
+  });
+  document.getElementById('benchWorkspace').addEventListener('click', e=>{
+    const ib = e.target.closest('[data-ineq-op]');
+    if(!ib) return;
+    e.preventDefault();
+    const code = ib.dataset.ineqFor;
+    const op = ib.dataset.ineqOp;
+    const inp = document.querySelector(`#benchWorkspace [data-res-code="${code}"]`);
+    if(!inp) return;
+    const cur = String(inp.value || '').trim();
+    const stripped = cur.replace(/^(<=|>=|<|>|≤|≥)\s*/, '');
+    const sameActive = (op === '<' && (/^<\s*/.test(cur) || /^≤/.test(cur))) || (op === '>' && (/^>\s*/.test(cur) || /^≥/.test(cur)));
+    inp.value = sameActive ? stripped : `${op} ${stripped}`;
+    inp.dispatchEvent(new Event('input', { bubbles: true }));
+    inp.focus();
+    const len = inp.value.length;
+    try{ inp.setSelectionRange(len, len); }catch(_){}
   });
   document.getElementById('benchWorkspace').addEventListener('keydown', e=>{
     if(e.key !== 'Enter') return;
@@ -12598,7 +12697,7 @@
           if(st === 'pending' && isDone) return false;
           if(!q) return true;
           const pat = getPatient(v.patientId);
-          const testsStr = (v.tests || []).map(c => (map[c] && map[c].name) || c).join(' ').toLowerCase();
+          const testsStr = (collapseCbcTestDisplay(v.tests, map, { useName: true }) + ' ' + (v.tests || []).map(c => (map[c] && map[c].name) || c).join(' ')).toLowerCase();
           return (pat && (pat.name || '').toLowerCase().includes(q))
             || (v.id || '').toLowerCase().includes(q)
             || testsStr.includes(q);
@@ -12642,7 +12741,7 @@
         <tbody>${list.map(v => {
           const pat = getPatient(v.patientId);
           const dStr = (v.date || (v.createdAt || '').slice(0, 10));
-          const tests = (v.tests || []).map(c => (map[c] && map[c].name) || c).join('، ');
+          const tests = collapseCbcTestDisplay(v.tests, map, { useName: true, sep: '، ' });
           const isDone = (v.status === 'approved' || v.status === 'verified' || v.status === 'completed' || v.status === 'printed');
           const amt = Number(v.net ?? v.netTotal ?? v.total ?? 0);
           return `<tr style="border-bottom:1px solid #1e293b">
@@ -12678,7 +12777,7 @@
       const mo = document.getElementById('rhMonth')?.value || new Date().toISOString().slice(0, 7);
       const rowsHtml = list.map((v, i) => {
         const pat = getPatient(v.patientId);
-        const tests = (v.tests || []).map(c => (map[c] && map[c].name) || c).join(' | ');
+        const tests = collapseCbcTestDisplay(v.tests, map, { useName: true, sep: ' | ' });
         const amt = Number(v.net ?? v.netTotal ?? v.total ?? 0);
         return `<tr><td>${i+1}</td><td style="white-space:nowrap">${bcEsc((v.date || (v.createdAt||'').slice(0,10)))}</td><td style="font-weight:700">${bcEsc(pat ? pat.name : v.patientId)}</td><td style="text-align:left;direction:ltr;font-size:8pt">${bcEsc(tests)}</td><td style="font-weight:800">${amt.toLocaleString('en-US')}</td></tr>`;
       }).join('');
@@ -15227,7 +15326,7 @@
 
         if(!q) return true;
         const pat = getPatient(v.patientId);
-        const testsStr = (v.tests || []).map(c => (map[c] && map[c].name) || c).join(' ').toLowerCase();
+        const testsStr = (collapseCbcTestDisplay(v.tests, map, { useName: true }) + ' ' + (v.tests || []).map(c => (map[c] && map[c].name) || c).join(' ')).toLowerCase();
         return (pat && (pat.name || '').toLowerCase().includes(q))
           || (v.id || '').toLowerCase().includes(q)
           || testsStr.includes(q);
@@ -15319,7 +15418,7 @@
           <tbody>` + list.map(v => {
             const pat = getPatient(v.patientId) || {};
             const vDay = String(v.date || v.createdAt || '').slice(0, 10);
-            const tNames = (v.tests || []).slice(0, 4).map(c => (map[c] && map[c].code) || c).join(', ') + ((v.tests || []).length > 4 ? ` (+${v.tests.length - 4})` : '');
+            const tNames = collapseCbcTestDisplay(v.tests, map, { useName: false, maxItems: 5, sep: ', ' });
             const resCnt = Object.keys(v.results || {}).filter(k => !k.endsWith('__num') && String(v.results[k] || '').trim() !== '').length;
             const net = Number(v.net ?? v.netTotal ?? v.total ?? 0);
             const paid = Number(v.paid ?? 0);
@@ -15729,7 +15828,7 @@
         const dayStr = (rhFilterMode === 'today') ? todayISO() : (rhFilterMode === 'yesterday') ? yesterdayISO() : (rhFilterMode === 'date' ? (document.getElementById('rhDayDate')?.value || todayISO()) : 'كشف شامل');
         const rowsHtml = list.map((v, idx) => {
           const pat = getPatient(v.patientId) || {};
-          const tests = (v.tests || []).map(c => (map[c] && map[c].name) || c).join(' + ');
+          const tests = collapseCbcTestDisplay(v.tests, map, { useName: true, sep: ' + ' });
           const n = Number(v.net ?? v.netTotal ?? v.total ?? 0);
           const p = Math.min(n, Number(v.paid ?? 0));
           const d = Math.max(0, n - p);
