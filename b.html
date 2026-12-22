@@ -668,9 +668,15 @@
               `<td class="rg">${t.k === 'VDRL' ? 'Negative' : (t.k === 'HCVPCR' ? 'Not Detected (&lt; 15 IU/mL)' : RNG)}</td></tr>`;
     });
     const paras = wnvNeg ? PARAS : PARAS.slice(0, 1);
-    const customComment = String(c.comment || '').trim();
-    const customCommentHTML = customComment
-      ? `<p style="margin-top:6px;padding:6px 10px;background:#fffbeb;border-left:3.5px solid #d97706;border-radius:4px;color:#78350f;font-weight:700"><b>Clinical Comment / Recommendation:</b> ${esc(customComment).replace(/\n/g, '<br>')}</p>`
+    const commentLines = String(c.comment || '')
+      .split(/\s*\|\s*|\r?\n/)
+      .map(s => s.trim().replace(/^(?:Recommendation\s*:\s*){2,}/i, 'Recommendation: '))
+      .filter(Boolean);
+    const customCommentHTML = commentLines.length
+      ? `<div style="margin-top:7px;padding:7px 11px;background:#fffbeb;border-left:3.5px solid #d97706;border-radius:4px;color:#78350f">` +
+          `<div style="font-size:8.5pt;font-weight:800;letter-spacing:.4px;text-transform:uppercase;color:#92400e;margin-bottom:3px">Comment</div>` +
+          commentLines.map(ln => `<div style="font-size:8.8pt;font-weight:700;line-height:1.45;margin-top:2px">${commentLines.length > 1 ? '&bull; ' : ''}${esc(ln)}</div>`).join('') +
+        `</div>`
       : '';
     const ageStr = /^\d+$/.test(String(c.age || '').trim()) ? (String(c.age).trim() + ' Years') : esc(c.age);
     return `<div class="bc-page">` +

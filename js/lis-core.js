@@ -10554,16 +10554,16 @@
         if(flaggedTests.includes('HIV')) pcrTargets.push('HIV RNA PCR');
         if(flaggedTests.includes('WNV')) pcrTargets.push('WNV RT-PCR');
         return pcrTargets.length
-          ? `Recommendation: Confirmatory ${pcrTargets.join(' & ')} is recommended.`
-          : 'Recommendation: Confirmatory PCR testing is recommended.';
+          ? `Recommendation: Confirmatory ${pcrTargets.join(' & ')}.`
+          : 'Recommendation: Confirmatory PCR testing.';
       }
       if(kind === 'wb'){
         return flaggedTests.includes('HIV')
-          ? 'Recommendation: Confirmatory HIV Western Blot assay is recommended.'
-          : 'Recommendation: Confirmatory Western Blot assay is recommended.';
+          ? 'Recommendation: Confirmatory HIV Western Blot assay.'
+          : 'Recommendation: Confirmatory Western Blot assay.';
       }
       if(kind === 'repeat'){
-        return 'Recommendation: Repeat testing on a fresh serum sample is recommended.';
+        return 'Recommendation: Repeat testing on a fresh serum sample.';
       }
       return '';
     }
@@ -10609,7 +10609,7 @@
                `<button type="button" class="bc-rec-chip ${hasWbRec?'active':''}" data-act="rec-wb" title="إضافة/إزالة توصية Western Blot">Western Blot</button>` +
                `<button type="button" class="bc-rec-chip ${hasRepRec?'active':''}" data-act="rec-rep" title="إضافة/إزالة توصية إعادة العينة">Repeat</button>` +
              `</div>` +
-             `<input type="text" class="bc-cmt-inp" data-f="comment" value="${bcEsc(cmt)}" placeholder="Comment / Rec...">` +
+             `<textarea class="bc-cmt-inp" rows="2" data-f="comment" placeholder="Comment / Recommendation...">${bcEsc(cmt)}</textarea>` +
              `</td>`;
         h += `<td style="white-space:nowrap">` +
              `<button type="button" class="bc-btn ${allVirOn ? 'vir-on' : 'sec'} mini" data-act="vir" title="Toggle Virology Panel (HBs, HCV, HIV, VDRL)">${allVirOn ? '✓ Viruses' : '+ Viruses'}</button> ` +
@@ -10662,9 +10662,15 @@
                 `<td class="rg">${t.k === 'VDRL' ? 'Negative' : (t.k === 'HCVPCR' ? 'Not Detected (&lt; 15 IU/mL)' : BC_RNG)}</td></tr>`;
       });
       const paras = wnvNeg ? BC_PARAS : BC_PARAS.slice(0, 1);
-      const customComment = String(c.comment || '').trim();
-      const customCommentHTML = customComment
-        ? `<p style="margin-top:6px;padding:6px 10px;background:#fffbeb;border-left:3.5px solid #d97706;border-radius:4px;color:#78350f;font-weight:700"><b>Clinical Comment / Recommendation:</b> ${bcEsc(customComment).replace(/\n/g, '<br>')}</p>`
+      const commentLines = String(c.comment || '')
+        .split(/\s*\|\s*|\r?\n/)
+        .map(s => s.trim().replace(/^(?:Recommendation\s*:\s*){2,}/i, 'Recommendation: '))
+        .filter(Boolean);
+      const customCommentHTML = commentLines.length
+        ? `<div style="margin-top:7px;padding:7px 11px;background:#fffbeb;border-left:3.5px solid #d97706;border-radius:4px;color:#78350f">` +
+            `<div style="font-size:8.5pt;font-weight:800;letter-spacing:.4px;text-transform:uppercase;color:#92400e;margin-bottom:3px">Comment</div>` +
+            commentLines.map(ln => `<div style="font-size:8.8pt;font-weight:700;line-height:1.45;margin-top:2px">${commentLines.length > 1 ? '&bull; ' : ''}${bcEsc(ln)}</div>`).join('') +
+          `</div>`
         : '';
       const ageStr = /^\d+$/.test(String(c.age || '').trim()) ? (String(c.age).trim() + ' Years') : bcEsc(c.age);
       return `<div class="bc-page">` +
@@ -12482,7 +12488,7 @@
       }else if(btn.dataset.act === 'rec-pcr' || btn.dataset.act === 'rec-wb' || btn.dataset.act === 'rec-rep'){
         const kind = btn.dataset.act === 'rec-pcr' ? 'pcr' : (btn.dataset.act === 'rec-wb' ? 'wb' : 'repeat');
         const recLine = bcBuildSmartRecText(c, kind);
-        const curParts = String(c.comment || '').split(/\s*\|\s*|\n+/).map(s => s.trim()).filter(Boolean);
+        const curParts = String(c.comment || '').split(/\s*\|\s*|\r?\n+/).map(s => s.trim()).filter(Boolean);
         const matchRe = kind === 'pcr' ? /\bpcr\b/i : (kind === 'wb' ? /western\s*blot/i : /repeat/i);
         const existingIdx = curParts.findIndex(p => matchRe.test(p));
         if(existingIdx >= 0){
@@ -12490,9 +12496,9 @@
         }else if(recLine){
           curParts.push(recLine);
         }
-        c.comment = curParts.join(' | ');
+        c.comment = curParts.join('\n');
         bcSave();
-        const inp = tr.querySelector('input[data-f="comment"]');
+        const inp = tr.querySelector('textarea[data-f="comment"], input[data-f="comment"]');
         if(inp) inp.value = c.comment;
         btn.classList.toggle('active', existingIdx < 0);
       }
