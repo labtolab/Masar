@@ -2294,11 +2294,14 @@ body.dark-mode .visit-card,body.dark-mode .vc-card{background:#1e293b!important;
 /* Polished Night-Shift Dark Mode */
 body.dark-mode{
   --bg:#0b1220;
+  --card:#111c2e;
   --surface:#111c2e;
   --navy:#f1f5f9;
+  --text:#f1f5f9;
   --ink:#e2e8f0;
   --muted:#94a3b8;
   --border:#23324a;
+  color:#f1f5f9;
 }
 body.dark-mode #view-visits .toolbar{
   background:#111c2e;border-bottom-color:#23324a;
@@ -5548,6 +5551,46 @@ body.dark-mode .bc-rec-chip{background:#1e293b;color:#cbd5e1;border-color:#33415
 body.dark-mode .bc-rec-chip:hover{background:rgba(245,158,11,.2);border-color:#f59e0b;color:#fde68a}
 body.dark-mode .bc-rec-chip.active{background:#d97706;border-color:#f59e0b;color:#ffffff}
 body.dark-mode .bc-cmt-inp{background:#0f172a;color:#f1f5f9;border-color:#334155}
+
+/* --- LIS v4.44: Dark Mode Full Contrast Polish (Patient Names, Primary Buttons & Active Controls) --- */
+body.dark-mode .visits-tbl .vt-pt-name,
+body.dark-mode .vc-pname,
+body.dark-mode .vc-title{color:#f8fafc !important}
+body.dark-mode .visits-tbl .vt-id,
+body.dark-mode .visits-tbl .vt-net{color:#f1f5f9 !important}
+body.dark-mode .visits-tbl .vt-tests-pill.done{
+  background:rgba(20,184,166,.2) !important;color:#5eead4 !important;border-color:rgba(20,184,166,.45) !important;
+}
+body.dark-mode .btn-primary{
+  background:linear-gradient(135deg,#2563eb,#1d4ed8) !important;
+  color:#ffffff !important;
+  border:1px solid rgba(96,165,250,.38) !important;
+  box-shadow:0 3px 10px rgba(37,99,235,.32) !important;
+}
+body.dark-mode .btn-primary:hover{
+  background:linear-gradient(135deg,#3b82f6,#2563eb) !important;
+  color:#ffffff !important;
+}
+body.dark-mode .btn-outline{
+  background:#1e293b !important;color:#f1f5f9 !important;border-color:#334155 !important;
+}
+body.dark-mode .btn-outline:hover{
+  background:#334155 !important;color:#ffffff !important;border-color:#475569 !important;
+}
+body.dark-mode .bento-watch-go,
+body.dark-mode .l2l-seg button.active,
+body.dark-mode .kpi-eye-btn.masked,
+body.dark-mode #view-visits .view-seg button.active{
+  background:#0d9488 !important;color:#ffffff !important;border-color:#14b8a6 !important;
+}
+body.dark-mode .bento-watch-empty{
+  background:rgba(16,185,129,.14);color:#6ee7b7;border-color:rgba(16,185,129,.35);
+}
+body.dark-mode .rl-ord-btn{background:#1e293b;color:#e2e8f0;border-color:#334155}
+body.dark-mode .rl-ord-btn:hover{background:#0d9488;color:#ffffff;border-color:#14b8a6}
+body.dark-mode .toast{background:#1e293b;color:#f8fafc;border:1px solid #334155}
+body.dark-mode .toast.ok{background:#065f46;color:#ecfdf5;border-color:#10b981}
+body.dark-mode .toast.err{background:#991b1b;color:#fef2f2;border-color:#ef4444}
 
 @media print{
   html[dir="rtl"] .content-wrap{margin-right:0 !important;margin-left:0 !important}
