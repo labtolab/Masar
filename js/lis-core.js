@@ -11141,9 +11141,12 @@
         return false;
       }
 
-      bcSave();
+      bcSave(true);
       bcRenderAll();
       bcUpdateProgressAndHero();
+      if(navigator.onLine && bcCloudHydrated && (bcStore.draft.cases || []).some(c => !bcCaseStatus(c).done)){
+        if(typeof bcPullFromFirebase === 'function') bcPullFromFirebase(true);
+      }
       if(!silent && typeof toast === 'function'){
         const cnt = (bcStore.draft.cases || []).length;
         const label = (b && (b.dateAr || b.date)) || (cl && (cl.ref || cl.dateAr)) || bcStore.draft.date;
@@ -13164,9 +13167,73 @@
 
     function bcReconcileLocalBatchesAndClaims(){
       let changed = false;
+      // 1. Deduplicate local batches by canonical dateKey (merging all cases without losing results)
+      if(Array.isArray(bcStore.batches) && bcStore.batches.length > 1){
+        const byDk = new Map();
+        const deduped = [];
+        bcStore.batches.forEach(b => {
+          if(!b) return;
+          const dInfo = bcParseDateParts(b.dateKey || b.date || b.dateAr);
+          const dk = b.dateKey || dInfo.dateKey;
+          if(dk && !b.dateKey){ b.dateKey = dk; changed = true; }
+          if(dk && byDk.has(dk)){
+            const target = byDk.get(dk);
+            const preferB = bcBatchFilledCount(b) > bcBatchFilledCount(target);
+            const merged = bcMergeCaseArrays(target.cases || [], b.cases || [], preferB);
+            target.cases = merged.cases;
+            target.completedCount = target.cases.filter(c => bcCaseStatus(c).done).length;
+            if(!target.dateAr && b.dateAr) target.dateAr = b.dateAr;
+            if(!target.dateEn && b.dateEn) target.dateEn = b.dateEn;
+            changed = true;
+          }else{
+            if(dk) byDk.set(dk, b);
+            deduped.push(b);
+          }
+        });
+        if(deduped.length !== bcStore.batches.length){
+          bcStore.batches = deduped;
+          changed = true;
+        }
+      }
+
+      // 2. Build a lookup of all completed cases by patient code (heals cases saved under a different date string)
+      const filledByCode = new Map();
+      const registerFilled = (arr) => {
+        (arr || []).forEach(c => {
+          if(!c) return;
+          const code = String(c.code || '').trim().toLowerCase();
+          if(!code) return;
+          const cnt = bcCaseFilledCount(c);
+          if(cnt <= 0) return;
+          const prev = filledByCode.get(code);
+          if(!prev || cnt > bcCaseFilledCount(prev)) filledByCode.set(code, c);
+        });
+      };
+      (bcStore.batches || []).forEach(b => registerFilled(b.cases));
+      (bcStore.claims  || []).forEach(cl => registerFilled(cl.cases));
+
+      const healEmptyFromCodeMap = (arr) => {
+        let healed = false;
+        (arr || []).forEach((c, idx) => {
+          if(!c || bcCaseFilledCount(c) > 0) return;
+          const code = String(c.code || '').trim().toLowerCase();
+          if(!code || !filledByCode.has(code)) return;
+          const m = bcMergeCaseRecord(c, filledByCode.get(code), false);
+          if(m.changed){
+            arr[idx] = m.record;
+            healed = true;
+          }
+        });
+        return healed;
+      };
+
       (bcStore.batches || []).forEach(b => {
         const dInfo = bcParseDateParts(b.dateKey || b.date || b.dateAr);
         if(!b.dateKey && dInfo.dateKey){ b.dateKey = dInfo.dateKey; changed = true; }
+        if(healEmptyFromCodeMap(b.cases)){
+          b.completedCount = (b.cases || []).filter(c => bcCaseStatus(c).done).length;
+          changed = true;
+        }
         const linked = bcFindLinkedClaimForDateKey(b.dateKey, dInfo.claimRef);
         if(linked && Array.isArray(linked.cases) && linked.cases.length){
           const mBatch = bcMergeCaseArrays(b.cases || [], linked.cases, false);
@@ -13181,6 +13248,9 @@
             changed = true;
           }
         }
+      });
+      (bcStore.claims || []).forEach(cl => {
+        if(healEmptyFromCodeMap(cl.cases)) changed = true;
       });
       if(Array.isArray(bcStore.batches)){
         bcStore.batches.sort((a, b) => String(b.dateKey || bcParseDateParts(b.date || b.dateAr).dateKey || '').localeCompare(String(a.dateKey || bcParseDateParts(a.date || a.dateAr).dateKey || '')));
@@ -13303,7 +13373,29 @@
       const statusEl = document.getElementById('bcPortalSyncStatus');
       const pushBtn = document.getElementById('bcBtnCloudPush');
       if(pushBtn) pushBtn.textContent = '⏳ جاري المزامنة...';
-      if(statusEl) statusEl.textContent = '⏳ جاري نشر نتائج ومطالبات Blockchain إلى Firebase...';
+      if(statusEl) statusEl.textContent = '⏳ جاري دمج ونشر نتائج ومطالبات Blockchain إلى Firebase...';
+
+      // READ-MERGE-WRITE PROTECTION: Fetch latest cloud doc first so this device NEVER overwrites
+      // completed results entered on another device (e.g. phone vs laptop)!
+      try{
+        const preRes = await fetch(bcGetFirestoreDocUrl() + '?t=' + Date.now(), { cache: 'no-store' });
+        if(preRes.ok){
+          const preDoc = await preRes.json();
+          const preRaw = preDoc && preDoc.fields && preDoc.fields.dataJson && preDoc.fields.dataJson.stringValue;
+          if(preRaw){
+            const preParsed = JSON.parse(preRaw);
+            const preChanged = bcMergeCloudPayload(
+              Array.isArray(preParsed.batches) ? preParsed.batches : [],
+              Array.isArray(preParsed.claims) ? preParsed.claims : [],
+              { preferCloud: false }
+            );
+            if(preChanged){
+              bcSave(true);
+              if(typeof bcRenderQuickBatchSelect === 'function') bcRenderQuickBatchSelect();
+            }
+          }
+        }
+      }catch(_preErr){}
 
       bcReconcileLocalBatchesAndClaims();
 
