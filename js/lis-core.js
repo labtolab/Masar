@@ -1568,6 +1568,9 @@
     try{
       // Always pull & merge first (incremental on silent auto-sync, full on manual sync) so concurrent devices never overwrite each other!
       await pullFromFirebase(!!silent);
+      if(!silent && typeof window.__aahlSyncBlockchain === 'function'){
+        window.__aahlSyncBlockchain(true);
+      }
     }catch(_){}
     // EMPTY-OVERWRITE GUARD: never push 0 real visits over an existing cloud snapshot!
     const realCnt = countRealVisits(state.visits);
@@ -13095,18 +13098,18 @@
       let changed = false;
       BC_TESTS.forEach(t => {
         const k = t.k;
-        const lv = String(out.val[k] || '').trim();
-        const cv = String((cloudC.val && cloudC.val[k]) || '').trim();
+        const lv = (out.val[k] === undefined || out.val[k] === null) ? '' : String(out.val[k]).trim();
+        const cv = (cloudC.val && cloudC.val[k] !== undefined && cloudC.val[k] !== null) ? String(cloudC.val[k]).trim() : '';
         const cSel = !!(cloudC.sel && cloudC.sel[k]);
-        if(cSel && (!out.sel[k] && (cv || out.sel[k] === undefined))){
+        if(cSel && (!out.sel[k] && (cv !== '' || out.sel[k] === undefined))){
           out.sel[k] = true;
           changed = true;
         }
-        if(!lv && cv){
+        if(lv === '' && cv !== ''){
           out.val[k] = cv;
           if(cSel) out.sel[k] = true;
           changed = true;
-        }else if(lv && cv && preferCloud && lv !== cv){
+        }else if(lv !== '' && cv !== '' && preferCloud && lv !== cv){
           out.val[k] = cv;
           changed = true;
         }
@@ -13249,8 +13252,28 @@
           }
         }
       });
+      const batchDateKeys = new Set((bcStore.batches || []).map(b => b.dateKey || bcParseDateParts(b.date || b.dateAr).dateKey).filter(Boolean));
       (bcStore.claims || []).forEach(cl => {
         if(healEmptyFromCodeMap(cl.cases)) changed = true;
+        const dk = bcCanonicalClaimDateKey(cl);
+        if(dk && !batchDateKeys.has(dk) && Array.isArray(cl.cases) && cl.cases.length){
+          const dInfo = bcParseDateParts(dk || cl.dateEn || cl.dateAr);
+          bcStore.batches.push({
+            id: 'BC-' + dk + '-sync',
+            createdAt: cl.createdAt || new Date().toISOString(),
+            updatedAt: cl.updatedAt || cl.createdAt || new Date().toISOString(),
+            dateKey: dk,
+            date: dInfo.reportDate,
+            dateAr: cl.dateAr || dInfo.dateAr,
+            dateEn: cl.dateEn || dInfo.dateEn,
+            ref0: 1827,
+            note: cl.ref || '',
+            cases: JSON.parse(JSON.stringify(cl.cases)),
+            completedCount: cl.cases.filter(c => bcCaseStatus(c).done).length
+          });
+          batchDateKeys.add(dk);
+          changed = true;
+        }
       });
       if(Array.isArray(bcStore.batches)){
         bcStore.batches.sort((a, b) => String(b.dateKey || bcParseDateParts(b.date || b.dateAr).dateKey || '').localeCompare(String(a.dateKey || bcParseDateParts(a.date || a.dateAr).dateKey || '')));
@@ -13472,33 +13495,54 @@
         }
       };
 
+      const bcSummarizeCompletion = (arr) => {
+        let totalCases = 0, doneCases = 0;
+        const pendingDays = [];
+        (arr || []).forEach(b => {
+          const cs = Array.isArray(b.cases) ? b.cases : [];
+          const d = cs.filter(c => bcCaseStatus(c).done).length;
+          totalCases += cs.length;
+          doneCases += d;
+          if(d < cs.length) pendingDays.push(`${b.dateAr || b.date || b.dateKey} (${d}/${cs.length})`);
+        });
+        return { days: (arr || []).length, totalCases, doneCases, pendingDays };
+      };
+
       try{
         const res = await fetch(bcGetFirestoreDocUrl(), {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(body)
         });
-        if(!res.ok) throw new Error('HTTP ' + res.status);
+        if(!res.ok){
+          const errBody = await res.text().catch(() => '');
+          throw new Error('HTTP ' + res.status + (errBody ? ' — ' + errBody.slice(0, 80) : ''));
+        }
+        const sum = bcSummarizeCompletion(mergedBatches);
         if(pushBtn) pushBtn.textContent = '☁️ تم النشر ✓';
         setTimeout(() => { if(pushBtn) pushBtn.textContent = '☁️ مزامنة البوابة'; }, 2500);
-        if(statusEl) statusEl.innerHTML = `<span style="color:#4ade80">✅ تم النشر بنجاح على Firebase (${new Date().toLocaleTimeString('ar-EG')}) — بوابة Blockchain محدّثة الآن.</span>`;
-        if(!silent && typeof toast === 'function') toast('☁️ تم نشر نتائج ومطالبات Blockchain على البوابة بنجاح', 'ok');
+        if(statusEl) statusEl.innerHTML = `<span style="color:#4ade80">✅ تم النشر بنجاح (${new Date().toLocaleTimeString('ar-EG')}): ${sum.days} يوم · ${sum.doneCases}/${sum.totalCases} حالة مكتملة.</span>`;
+        if(!silent && typeof toast === 'function'){
+          toast(`☁️ تم رفع ${sum.days} يوم (${sum.doneCases}/${sum.totalCases} مكتملة ✅) إلى السحابة بنجاح`, 'ok');
+        }
       }catch(err){
         if(pushBtn) pushBtn.textContent = '☁️ مزامنة البوابة';
         if(statusEl) statusEl.innerHTML = `<span style="color:#fca5a5">⚠️ تعذّرت المزامنة (${bcEsc(err.message)}). تأكد من الإنترنت وقواعد Firestore Rules لمشروع aahl-lab.</span>`;
-        if(!silent && typeof toast === 'function') toast('⚠️ تعذّرت المزامنة مع Firebase — تحقق من الإنترنت وFirestore Rules', 'warn');
+        if(!silent && typeof toast === 'function') toast('⚠️ فشل رفع بلوكتشين للسحابة: ' + (err && err.message ? err.message : 'تحقق من الإنترنت'), 'err');
       }
     }
 
     let _bcLastSilentPullTs = 0;
     async function bcPullFromFirebase(silent){
       const statusEl = document.getElementById('bcPortalSyncStatus');
+      const pullBtn = document.getElementById('bcBtnCloudPull');
       if(silent){
         const now = Date.now();
         if(now - _bcLastSilentPullTs < 25000) return;
         _bcLastSilentPullTs = now;
-      }else if(statusEl){
-        statusEl.textContent = '⏳ جاري استرجاع بيانات Blockchain من Firebase...';
+      }else{
+        if(pullBtn) pullBtn.textContent = '⏳ جاري السحب...';
+        if(statusEl) statusEl.textContent = '⏳ جاري استرجاع بيانات Blockchain من Firebase...';
       }
       try{
         const res = await fetch(bcGetFirestoreDocUrl() + '?t=' + Date.now(), { cache: 'no-store' });
@@ -13509,6 +13553,7 @@
         const parsed = JSON.parse(raw);
         const cloudBatches = Array.isArray(parsed.batches) ? parsed.batches : [];
         const cloudClaims  = Array.isArray(parsed.claims)  ? parsed.claims  : [];
+        const beforeDone = (bcStore.batches || []).reduce((acc, b) => acc + (b.cases || []).filter(c => bcCaseStatus(c).done).length, 0);
         const changed = bcMergeCloudPayload(cloudBatches, cloudClaims, { preferCloud: !silent });
         if(parsed.portalPin && !bcStore.portalPin) bcStore.portalPin = parsed.portalPin;
         if(changed || !silent){
@@ -13516,16 +13561,38 @@
           bcRenderAll();
           bcUpdateProgressAndHero();
         }
+        const afterDone = (bcStore.batches || []).reduce((acc, b) => acc + (b.cases || []).filter(c => bcCaseStatus(c).done).length, 0);
+        const totalCases = (bcStore.batches || []).reduce((acc, b) => acc + (b.cases || []).length, 0);
+        const pendingDays = (bcStore.batches || []).filter(b => (b.cases || []).some(c => !bcCaseStatus(c).done)).map(b => {
+          const d = (b.cases || []).filter(c => bcCaseStatus(c).done).length;
+          return `${b.dateAr || b.date} (${d}/${(b.cases || []).length})`;
+        });
         if(!silent){
-          if(statusEl) statusEl.innerHTML = `<span style="color:#4ade80">✅ تم استرجاع ودمج ${bcStore.batches.length} يوم و${bcStore.claims.length} مطالبة من السحابة بنجاح.</span>`;
-          if(typeof toast === 'function') toast('✅ تم استرجاع وتحديث جميع نتائج Blockchain من البوابة بنجاح', 'ok');
+          if(pullBtn) pullBtn.textContent = '⬇️ تم السحب ✓';
+          setTimeout(() => { if(pullBtn) pullBtn.textContent = '⬇️ سحب من السحابة'; }, 2500);
+          const diffTxt = afterDone > beforeDone ? ` (+${afterDone - beforeDone} حالة جديدة مكتملة!)` : '';
+          const pendTxt = pendingDays.length ? ` · ناقص في السحابة: ${pendingDays.slice(0, 3).join('، ')}` : ' · الكل مكتمل ✅';
+          if(statusEl) statusEl.innerHTML = `<span style="color:#4ade80">✅ تم السحب: ${bcStore.batches.length} يوم · ${afterDone}/${totalCases} مكتملة${diffTxt}${bcEsc(pendTxt)}</span>`;
+          if(typeof toast === 'function'){
+            toast(`⬇️ السحابة: ${bcStore.batches.length} يوم · ${afterDone}/${totalCases} مكتملة${diffTxt}${pendTxt}`, afterDone > beforeDone || !pendingDays.length ? 'ok' : '');
+          }
         }
       }catch(err){
-        if(!silent && statusEl) statusEl.innerHTML = `<span style="color:#fca5a5">⚠️ لم يتم الاسترجاع: ${bcEsc(err.message)}</span>`;
+        if(!silent){
+          if(pullBtn) pullBtn.textContent = '⬇️ سحب من السحابة';
+          if(statusEl) statusEl.innerHTML = `<span style="color:#fca5a5">⚠️ لم يتم الاسترجاع: ${bcEsc(err.message)}</span>`;
+          if(typeof toast === 'function') toast('⚠️ فشل السحب من السحابة: ' + (err && err.message ? err.message : ''), 'err');
+        }
       }
     }
 
+    window.__aahlSyncBlockchain = async function(silent){
+      await bcPushToFirebase(!!silent);
+      await bcPullFromFirebase(true);
+    };
+
     document.getElementById('bcBtnCloudPush')?.addEventListener('click', () => bcPushToFirebase(false));
+    document.getElementById('bcBtnCloudPull')?.addEventListener('click', () => bcPullFromFirebase(false));
     document.getElementById('bcBtnPortalModal')?.addEventListener('click', () => {
       const m = document.getElementById('bcPortalModal');
       if(!m) return;
@@ -13550,7 +13617,7 @@
         bcSave();
         bcPushToFirebase(false);
       }else if(e.target.closest('#bcBtnPullNow')){
-        bcPullFromFirebase();
+        bcPullFromFirebase(false);
       }
     });
 
