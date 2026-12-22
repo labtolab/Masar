@@ -5525,6 +5525,29 @@ body.dark-mode .bc-claim-status-pill.linked{
 }
 body.mobile-mode #bcTabEntry{padding-bottom:36px}
 
+/* --- LIS v4.39: Blockchain Virology Comment & Quick Recommendation Chips (PCR / Western Blot) --- */
+.bc-cmt-cell{
+  min-width:195px;max-width:240px;padding:6px 8px !important;vertical-align:middle;
+}
+.bc-rec-chips{
+  display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-bottom:5px;
+}
+.bc-rec-chip{
+  padding:2px 7px;border-radius:999px;font-size:10.5px;font-weight:800;line-height:1.3;
+  background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;white-space:nowrap;
+  transition:background .14s, color .14s, border-color .14s;
+}
+.bc-rec-chip:hover{background:#fef3c7;border-color:#f59e0b;color:#92400e}
+.bc-rec-chip.active{background:#d97706;border-color:#b45309;color:#ffffff}
+.bc-cmt-inp{
+  width:100% !important;min-width:175px;padding:5px 8px !important;font-size:11.5px !important;
+  border-radius:8px !important;background:#ffffff;color:#0f172a;
+}
+body.dark-mode .bc-rec-chip{background:#1e293b;color:#cbd5e1;border-color:#334155}
+body.dark-mode .bc-rec-chip:hover{background:rgba(245,158,11,.2);border-color:#f59e0b;color:#fde68a}
+body.dark-mode .bc-rec-chip.active{background:#d97706;border-color:#f59e0b;color:#ffffff}
+body.dark-mode .bc-cmt-inp{background:#0f172a;color:#f1f5f9;border-color:#334155}
+
 @media print{
   html[dir="rtl"] .content-wrap{margin-right:0 !important;margin-left:0 !important}
   .reg-sticky-bar, .bench-live-preview-pane, .cmd-palette-overlay,

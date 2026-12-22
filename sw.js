@@ -1,14 +1,14 @@
-// AAHL Lab — Smart Offline-Ready Service Worker (v4.38)
-const CACHE_NAME = 'aahl-lab-pwa-v4.38';
+// AAHL Lab — Smart Offline-Ready Service Worker (v4.39)
+const CACHE_NAME = 'aahl-lab-pwa-v4.39';
 const CORE_ASSETS = [
   './',
   './index.html',
-  './styles.css?v=4.38',
-  './catalog.js?v=4.38',
-  './js/cloud-auth.js?v=4.38',
-  './js/qr-code.js?v=4.38',
-  './js/lis-core.js?v=4.38',
-  './js/auth-gate.js?v=4.38',
+  './styles.css?v=4.39',
+  './catalog.js?v=4.39',
+  './js/cloud-auth.js?v=4.39',
+  './js/qr-code.js?v=4.39',
+  './js/lis-core.js?v=4.39',
+  './js/auth-gate.js?v=4.39',
   './micro.html',
   './r.html',
   './b.html',

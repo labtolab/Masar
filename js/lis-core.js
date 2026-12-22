@@ -10539,12 +10539,41 @@
       }
     }
 
+    function bcBuildSmartRecText(c, kind){
+      const flaggedTests = [];
+      ['HBs','HCV','HIV','VDRL','WNV'].forEach(k => {
+        if(c && c.sel && c.sel[k] && c.val && c.val[k]){
+          const r = bcInterpret(k, c.val[k]);
+          if(r && r.kind !== 'neg') flaggedTests.push(k);
+        }
+      });
+      if(kind === 'pcr'){
+        const pcrTargets = [];
+        if(flaggedTests.includes('HCV')) pcrTargets.push('HCV RNA PCR');
+        if(flaggedTests.includes('HBs')) pcrTargets.push('HBV DNA PCR');
+        if(flaggedTests.includes('HIV')) pcrTargets.push('HIV RNA PCR');
+        if(flaggedTests.includes('WNV')) pcrTargets.push('WNV RT-PCR');
+        return pcrTargets.length
+          ? `Recommendation: Confirmatory ${pcrTargets.join(' & ')} is recommended.`
+          : 'Recommendation: Confirmatory PCR testing is recommended.';
+      }
+      if(kind === 'wb'){
+        return flaggedTests.includes('HIV')
+          ? 'Recommendation: Confirmatory HIV Western Blot assay is recommended.'
+          : 'Recommendation: Confirmatory Western Blot assay is recommended.';
+      }
+      if(kind === 'repeat'){
+        return 'Recommendation: Repeat testing on a fresh serum sample is recommended.';
+      }
+      return '';
+    }
+
     function bcRenderGrid(){
       const g = document.getElementById('bcGrid');
       if(!g) return;
       let h = '<thead><tr><th>#</th><th>Patient Code</th><th>Age</th>';
       BC_TESTS.forEach(t => { h += '<th>' + t.h + '</th>'; });
-      h += '<th>Actions</th></tr></thead><tbody>';
+      h += '<th>Comment / Rec.</th><th>Actions</th></tr></thead><tbody>';
       const q = bcGridSearchQuery.trim().toLowerCase();
       let shown = 0;
       bcStore.draft.cases.forEach((c, i) => {
@@ -10554,6 +10583,10 @@
         shown++;
         const rowCls = st.flagged ? 'bc-row-flagged' : (st.done ? 'bc-row-done' : 'bc-row-pending');
         const allVirOn = BC_VIRSET.every(k => c.sel && c.sel[k]);
+        const cmt = String(c.comment || '');
+        const hasPcrRec = /\bpcr\b/i.test(cmt);
+        const hasWbRec  = /western\s*blot/i.test(cmt);
+        const hasRepRec = /repeat/i.test(cmt);
         h += `<tr data-i="${i}" class="${rowCls}"><td><b>${i+1}</b><div style="font-size:10px">${st.flagged?'⚠️':(st.done?'✅':'⏳')}</div></td>` +
              `<td class="code"><input type="text" data-f="code" value="${bcEsc(c.code)}" placeholder="126115588"></td>` +
              `<td class="age"><input type="text" data-f="age" value="${bcEsc(c.age)}" placeholder="30"></td>`;
@@ -10570,6 +10603,14 @@
           }
           h += `<div class="bc-live-slot" data-live="${t.k}">${on ? bcLiveBadgeHTML(t.k, v) : ''}</div></td>`;
         });
+        h += `<td class="bc-cmt-cell">` +
+             `<div class="bc-rec-chips">` +
+               `<button type="button" class="bc-rec-chip ${hasPcrRec?'active':''}" data-act="rec-pcr" title="إضافة/إزالة توصية PCR">Rec. PCR</button>` +
+               `<button type="button" class="bc-rec-chip ${hasWbRec?'active':''}" data-act="rec-wb" title="إضافة/إزالة توصية Western Blot">Western Blot</button>` +
+               `<button type="button" class="bc-rec-chip ${hasRepRec?'active':''}" data-act="rec-rep" title="إضافة/إزالة توصية إعادة العينة">Repeat</button>` +
+             `</div>` +
+             `<input type="text" class="bc-cmt-inp" data-f="comment" value="${bcEsc(cmt)}" placeholder="Comment / Rec...">` +
+             `</td>`;
         h += `<td style="white-space:nowrap">` +
              `<button type="button" class="bc-btn ${allVirOn ? 'vir-on' : 'sec'} mini" data-act="vir" title="Toggle Virology Panel (HBs, HCV, HIV, VDRL)">${allVirOn ? '✓ Viruses' : '+ Viruses'}</button> ` +
              `<button type="button" class="bc-btn teal mini" data-act="print1" title="Preview & Print this case">👁️</button> ` +
@@ -10577,7 +10618,7 @@
              `</td></tr>`;
       });
       if(!shown){
-        h += `<tr><td colspan="10" style="padding:20px;color:#64748b">${bcStore.draft.cases.length ? 'لا توجد حالات مطابقة للفلتر الحالي.' : 'لا توجد حالات في الجدول — ارفع ملف ريكوست PDF أو اضغط «+ حالة جديدة».'}</td></tr>`;
+        h += `<tr><td colspan="11" style="padding:20px;color:#64748b">${bcStore.draft.cases.length ? 'لا توجد حالات مطابقة للفلتر الحالي.' : 'لا توجد حالات في الجدول — ارفع ملف ريكوست PDF أو اضغط «+ حالة جديدة».'}</td></tr>`;
       }
       h += '</tbody>';
       g.innerHTML = h;
@@ -10621,6 +10662,10 @@
                 `<td class="rg">${t.k === 'VDRL' ? 'Negative' : (t.k === 'HCVPCR' ? 'Not Detected (&lt; 15 IU/mL)' : BC_RNG)}</td></tr>`;
       });
       const paras = wnvNeg ? BC_PARAS : BC_PARAS.slice(0, 1);
+      const customComment = String(c.comment || '').trim();
+      const customCommentHTML = customComment
+        ? `<p style="margin-top:6px;padding:6px 10px;background:#fffbeb;border-left:3.5px solid #d97706;border-radius:4px;color:#78350f;font-weight:700"><b>Clinical Comment / Recommendation:</b> ${bcEsc(customComment).replace(/\n/g, '<br>')}</p>`
+        : '';
       const ageStr = /^\d+$/.test(String(c.age || '').trim()) ? (String(c.age).trim() + ' Years') : bcEsc(c.age);
       return `<div class="bc-page">` +
         `<div class="bc-hdr"><div class="bc-brand">Blockchain<small>MEDICAL LABORATORY</small></div>` +
@@ -10636,7 +10681,7 @@
         `<div class="bc-sec">TEST RESULTS</div>` +
         `<table class="bc-rt"><tr><th style="width:46%">TEST</th><th style="width:26%">RESULT</th><th style="width:28%">REFERENCE RANGE</th></tr>${rows}</table>` +
         `<div class="bc-sec">CLINICAL NOTE / REMARKS</div>` +
-        `<div class="bc-rem">${paras.map(p => '<p>' + p + '</p>').join('')}</div>` +
+        `<div class="bc-rem">${paras.map(p => '<p>' + p + '</p>').join('')}${customCommentHTML}</div>` +
         `<div class="bc-sig"><div><b>Medical Virologist</b><span>Quality Control Verified</span></div><div><b>Laboratory Director</b><span>Consultant Pathologist</span></div></div>` +
         `<div class="bc-ftr"><div><b>Blockchain Medical Laboratory</b>This report relates only to the sample tested.</div><div>Page ${pageNum} of ${totalPages}</div></div>` +
         `<div class="bc-band"><i></i></div></div>`;
@@ -11102,6 +11147,7 @@
           labRef: c.labRef || `LAB-${yr}-${bcPad4(ref0 + i)}`,
           sel: Object.assign({}, c.sel),
           val: Object.assign({}, c.val),
+          comment: String(c.comment || '').trim(),
           flagged: resFlags.length > 0,
           flags: resFlags,
           completed: hasAllResults
@@ -12433,6 +12479,22 @@
         const errs = bcValidateCases([c], bcStore.draft.date, bcStore.draft.ref0);
         bcShowErrors(errs);
         if(!errs.length) bcOpenPreview(bcStore.draft.cases, bcStore.draft.date, bcStore.draft.ref0, idx);
+      }else if(btn.dataset.act === 'rec-pcr' || btn.dataset.act === 'rec-wb' || btn.dataset.act === 'rec-rep'){
+        const kind = btn.dataset.act === 'rec-pcr' ? 'pcr' : (btn.dataset.act === 'rec-wb' ? 'wb' : 'repeat');
+        const recLine = bcBuildSmartRecText(c, kind);
+        const curParts = String(c.comment || '').split(/\s*\|\s*|\n+/).map(s => s.trim()).filter(Boolean);
+        const matchRe = kind === 'pcr' ? /\bpcr\b/i : (kind === 'wb' ? /western\s*blot/i : /repeat/i);
+        const existingIdx = curParts.findIndex(p => matchRe.test(p));
+        if(existingIdx >= 0){
+          curParts.splice(existingIdx, 1);
+        }else if(recLine){
+          curParts.push(recLine);
+        }
+        c.comment = curParts.join(' | ');
+        bcSave();
+        const inp = tr.querySelector('input[data-f="comment"]');
+        if(inp) inp.value = c.comment;
+        btn.classList.toggle('active', existingIdx < 0);
       }
     });
 

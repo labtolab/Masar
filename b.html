@@ -668,6 +668,10 @@
               `<td class="rg">${t.k === 'VDRL' ? 'Negative' : (t.k === 'HCVPCR' ? 'Not Detected (&lt; 15 IU/mL)' : RNG)}</td></tr>`;
     });
     const paras = wnvNeg ? PARAS : PARAS.slice(0, 1);
+    const customComment = String(c.comment || '').trim();
+    const customCommentHTML = customComment
+      ? `<p style="margin-top:6px;padding:6px 10px;background:#fffbeb;border-left:3.5px solid #d97706;border-radius:4px;color:#78350f;font-weight:700"><b>Clinical Comment / Recommendation:</b> ${esc(customComment).replace(/\n/g, '<br>')}</p>`
+      : '';
     const ageStr = /^\d+$/.test(String(c.age || '').trim()) ? (String(c.age).trim() + ' Years') : esc(c.age);
     return `<div class="bc-page">` +
       `<div class="bc-hdr"><div class="bc-brand">Blockchain<small>MEDICAL LABORATORY</small></div>` +
@@ -683,7 +687,7 @@
       `<div class="bc-sec">TEST RESULTS</div>` +
       `<table class="bc-rt"><tr><th style="width:46%">TEST</th><th style="width:26%">RESULT</th><th style="width:28%">REFERENCE RANGE</th></tr>${rows}</table>` +
       `<div class="bc-sec">CLINICAL NOTE / REMARKS</div>` +
-      `<div class="bc-rem">${paras.map(p => '<p>' + p + '</p>').join('')}</div>` +
+      `<div class="bc-rem">${paras.map(p => '<p>' + p + '</p>').join('')}${customCommentHTML}</div>` +
       `<div class="bc-sig"><div><b>Medical Virologist</b><span>Quality Control Verified</span></div><div><b>Laboratory Director</b><span>Consultant Pathologist</span></div></div>` +
       `<div class="bc-ftr"><div><b>Blockchain Medical Laboratory</b>This report relates only to the sample tested.</div><div>Page ${pageNum} of ${totalPages}</div></div>` +
       `<div class="bc-band"><i></i></div></div>`;
