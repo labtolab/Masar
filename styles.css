@@ -5417,6 +5417,68 @@ body.dark-mode .rh-inbox-empty{
   color:#cbd5e1 !important;
 }
 
+/* --- LIS v4.36: Batch Auto-Verify (#4), Dept 1-Click Normal (#5), Clinical Note Snippets (#7) --- */
+.batch-verify-btn{
+  white-space:nowrap;
+  color:#ffffff !important;
+  box-shadow:0 3px 10px rgba(5,150,105,.25);
+}
+.dept-hdr-right{
+  display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+}
+.bench-dept-normal-btn{
+  font-weight:800 !important;
+  white-space:nowrap;
+}
+.note-snippets-bar{
+  display:flex;align-items:center;gap:6px;flex-wrap:wrap;
+  margin-top:8px;padding-top:7px;border-top:1px dashed var(--border);
+}
+.note-snip-title{
+  font-size:11.5px;font-weight:800;color:var(--muted);white-space:nowrap;
+}
+.note-snip-chip{
+  display:inline-flex;align-items:center;gap:4px;
+  padding:4px 9px;border-radius:999px;font-size:11.5px;font-weight:700;
+  background:#f1f5f9;border:1px solid #cbd5e1;color:var(--navy);
+  transition:background .14s, border-color .14s, color .14s, transform .12s;
+}
+.note-snip-chip:hover{
+  background:var(--teal-soft);border-color:var(--teal);color:var(--teal-dark);transform:translateY(-1px);
+}
+.note-snip-chip.custom{
+  background:#fef3c7;border-color:#fcd34d;color:#92400e;
+}
+.note-snip-custom-wrap{
+  display:inline-flex;align-items:center;gap:2px;
+}
+.note-snip-del{
+  width:20px;height:20px;border-radius:50%;
+  background:#fee2e2;color:#b91c1c;font-size:13px;font-weight:900;line-height:1;
+  display:inline-flex;align-items:center;justify-content:center;
+}
+.note-snip-del:hover{background:#ef4444;color:#fff}
+.note-snip-add{
+  display:inline-flex;align-items:center;gap:4px;
+  padding:4px 9px;border-radius:999px;font-size:11.5px;font-weight:800;
+  background:transparent;border:1.5px dashed var(--teal);color:var(--teal-dark);
+}
+.note-snip-add:hover{background:var(--teal-soft)}
+
+body.dark-mode .note-snip-chip{
+  background:#1e293b;border-color:#334155;color:#e2e8f0;
+}
+body.dark-mode .note-snip-chip:hover{
+  background:#0f2e2b;border-color:#14b8a6;color:#5eead4;
+}
+body.dark-mode .note-snip-chip.custom{
+  background:rgba(245,158,11,.18);border-color:rgba(251,191,36,.45);color:#fde68a;
+}
+body.dark-mode .note-snip-add{
+  color:#5eead4;border-color:#14b8a6;
+}
+body.dark-mode .note-snip-add:hover{background:rgba(20,184,166,.15)}
+
 @media print{
   html[dir="rtl"] .content-wrap{margin-right:0 !important;margin-left:0 !important}
   .reg-sticky-bar, .bench-live-preview-pane, .cmd-palette-overlay,

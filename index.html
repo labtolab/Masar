@@ -3,15 +3,15 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>AAHL Lab — Clinical Laboratory Information System (LIS v4.35)</title>
+<title>AAHL Lab — Clinical Laboratory Information System (LIS v4.36)</title>
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=4.35">
-<script src="catalog.js?v=4.35"></script>
+<link rel="stylesheet" href="styles.css?v=4.36">
+<script src="catalog.js?v=4.36"></script>
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#0f172a">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -238,7 +238,7 @@
         <div class="sb-brand-info sb-text">
           <div class="sb-brand-row">
             <h1 id="hdrLabName">AAHL Lab</h1>
-            <span class="badge-lis">LIS v4.35</span>
+            <span class="badge-lis">LIS v4.36</span>
           </div>
           <div class="sb-brand-sub">Command Pro · Live Sync</div>
         </div>
@@ -516,6 +516,7 @@
               <button type="button" class="pill" data-st="due">Balance Due</button>
               <button type="button" class="pill" data-st="lab2lab">🏥 Lab-to-Lab</button>
             </div>
+            <button type="button" class="btn-green btn-sm batch-verify-btn" id="btnBatchApproveNormal" style="display:none" title="اعتماد كل الحالات المكتملة والطبيعية 100% دفعة واحدة (بدون أي نتائج غير طبيعية أو حرجة)">✅ <span class="bv-lbl">Auto-Verify Normal</span> (<span id="batchNormalCnt">0</span>)</button>
             <div class="view-seg" id="visitViewToggle" title="Switch between Cards and Compact Table view">
               <button type="button" class="active" data-vmode="cards">▦ Cards</button>
               <button type="button" data-vmode="table">☰ Table</button>
@@ -2663,10 +2664,10 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
   <div class="vas-grid" id="visitActionSheetGrid"></div>
 </div>
 
-<script src="js/cloud-auth.js?v=4.35"></script>
-<script src="js/qr-code.js?v=4.35"></script>
-<script src="js/lis-core.js?v=4.35"></script>
+<script src="js/cloud-auth.js?v=4.36"></script>
+<script src="js/qr-code.js?v=4.36"></script>
+<script src="js/lis-core.js?v=4.36"></script>
 <div id="microPrintHost"></div>
-<script src="js/auth-gate.js?v=4.35"></script>
+<script src="js/auth-gate.js?v=4.36"></script>
 </body>
 </html>

@@ -534,6 +534,195 @@
     return true;
   }
 
+  /* ==================== LIS v4.36: BATCH AUTO-VERIFY (#4), DEPT 1-CLICK NORMAL (#5), CLINICAL NOTE SNIPPETS (#7) ==================== */
+  function isVisitEligibleForBatchAutoVerify(v, map){
+    if(!v || v.status === 'approved' || !Array.isArray(v.tests) || !v.tests.length) return false;
+    const p = getPatient(v.patientId);
+    for(const c of v.tests){
+      const t = map[c];
+      if(!t) continue;
+      const val = v.results && v.results[c];
+      if(t.type === 'structured'){
+        const hasObj = val && typeof val === 'object' && Object.values(val).some(x => String(x || '').trim() !== '');
+        if(!hasObj) return false;
+        // Check structured fields for any obvious abnormal flag
+        if(Array.isArray(t.fields)){
+          for(const f of t.fields){
+            if(f.isComment) continue;
+            const fv = val[f.k];
+            if(!fv || fv === 'Not Done') continue;
+            const s = String(fv).trim();
+            if(f.def && s === String(f.def).trim()) continue;
+            const low = s.toLowerCase();
+            if(/(positive|present|\+|\+\+|\+\+\+|high|abnormal|bacteria|yeast|trichomonas|ova|cyst|trophozoite|blood|mucus|ketone|glucose|protein|nitrite|leukocyte|bilirubin|casts|crystals|pus|rbc)/i.test(low) && !/^(nil|absent|negative|normal|none|0-1|0-2|0-3|few|rare|trace)/i.test(low)){
+              return false;
+            }
+          }
+        }
+        continue;
+      }
+      const extra = v.results && v.results[c + '__num'];
+      if((val === undefined || val === null || String(val).trim() === '') && (!extra || String(extra).trim() === '')) return false;
+      const fl = evalFlag(val, t, p, v);
+      if(fl !== 'OK') return false;
+    }
+    const chk = validateClinicalLogic(v);
+    if(chk.errors.length || chk.warnings.length) return false;
+    return true;
+  }
+
+  function getEligibleNormalVisitsForAutoVerify(map){
+    const m = map || getCatalogMap();
+    return (state.visits || []).filter(v => isVisitEligibleForBatchAutoVerify(v, m));
+  }
+
+  function updateBatchApproveNormalButton(map){
+    const btn = document.getElementById('btnBatchApproveNormal');
+    if(!btn) return;
+    const roleSel = document.getElementById('activeRoleSelect');
+    const curRole = (roleSel && roleSel.value) || ui.activeRole || 'Admin';
+    if(String(curRole).toLowerCase() === 'reception'){
+      btn.style.display = 'none';
+      return;
+    }
+    const eligible = getEligibleNormalVisitsForAutoVerify(map);
+    const cntEl = document.getElementById('batchNormalCnt');
+    const lblEl = btn.querySelector('.bv-lbl');
+    if(cntEl) cntEl.textContent = eligible.length;
+    if(lblEl) lblEl.textContent = tUI('Auto-Verify Normal', 'اعتماد السليم');
+    btn.style.display = eligible.length > 0 ? 'inline-flex' : 'none';
+  }
+
+  function batchApproveNormalVisits(){
+    const roleSel = document.getElementById('activeRoleSelect');
+    const curRole = (roleSel && roleSel.value) || ui.activeRole || (state.settings && state.settings.currentRole) || 'Admin';
+    if(String(curRole).toLowerCase() === 'reception'){
+      toast('⛔ صلاحية الاستقبال (Reception) لا تسمح باعتماد التقارير — يلزم مراجعة الطبيب/الكيميائي', 'err');
+      logAudit('Blocked Batch Approval (Reception)', '');
+      return;
+    }
+    const map = getCatalogMap();
+    const eligible = getEligibleNormalVisitsForAutoVerify(map);
+    if(!eligible.length){
+      toast(tUI('No unapproved 100%-complete & normal visits right now', 'لا توجد حالات غير معتمدة مكتملة وسليمة 100% حالياً'), 'warn');
+      return;
+    }
+    const previewNames = eligible.slice(0, 8).map(v => `• ${getPatient(v.patientId).name} (${v.id})`).join('\n')
+      + (eligible.length > 8 ? `\n... +${eligible.length - 8} أخرى` : '');
+    if(!confirm(`✅ تأكيد الاعتماد الجماعي لـ ${eligible.length} حالة مكتملة وسليمة 100% (بدون أي نتائج غير طبيعية أو حرجة)؟\n\n${previewNames}`)) return;
+
+    const nowIso = new Date().toISOString();
+    const approver = (state.settings && state.settings.doctor) || curRole || 'Doctor';
+    const partnerIdsToSync = new Set();
+    eligible.forEach(v => {
+      v.status = 'approved';
+      v.approvedAt = nowIso;
+      v.updatedAt = nowIso;
+      v.approvedBy = approver;
+      v.reportVersion = (Number(v.reportVersion) || 0) + 1;
+      if(typeof ensureVisitVerifyToken === 'function') ensureVisitVerifyToken(v);
+      if(typeof deductReagentsForVisit === 'function') deductReagentsForVisit(v);
+      if(typeof publishVisitVerificationToCloud === 'function') publishVisitVerificationToCloud(v);
+      if(v.partnerId || (typeof isElrahmaVisit === 'function' && isElrahmaVisit(v))){
+        partnerIdsToSync.add(v.partnerId || 'AL_RAHMA');
+      }
+    });
+    saveState();
+    logAudit('Batch Auto-Verify Normal', `${eligible.length} visits approved by ${approver}`);
+    partnerIdsToSync.forEach(pid => {
+      if(typeof partnerPushToFirebase === 'function') partnerPushToFirebase(pid, true, true);
+    });
+    renderAll();
+    toast(`✅ تم اعتماد ${eligible.length} حالة مكتملة وسليمة بنجاح!`, 'ok');
+  }
+
+  function getDefaultNormalForQualTest(t, spec){
+    if(!t || t.type === 'numeric' || t.type === 'structured') return '';
+    if(t.normal && String(t.normal).trim()) return String(t.normal).trim();
+    const opts = (spec && Array.isArray(spec.options) && spec.options.length) ? spec.options : (Array.isArray(t.options) ? t.options : []);
+    const hit = opts.find(o => /^(negative|non[-\s]?reactive|not\s*detected|undetected|normal|absent|nil|none|no\s*growth|no\s*pathogenic|سالب|سلبي|طبيعي)/i.test(String(o || '').trim()));
+    return hit ? String(hit).trim() : '';
+  }
+
+  function fillDepartmentNormalTests(visit, dept){
+    if(!visit) return;
+    const patient = getPatient(visit.patientId);
+    const map = getCatalogMap();
+    const deptTests = (visit.tests || []).map(c => map[c]).filter(t => t && t.dept === dept);
+    const fillable = [];
+    deptTests.forEach(t => {
+      if(t.type === 'structured' && Array.isArray(t.fields)){
+        const cur = visit.results && visit.results[t.code];
+        const isEmpty = !(cur && typeof cur === 'object' && Object.values(cur).some(x => String(x || '').trim() !== ''));
+        fillable.push({ t, kind: 'structured', isEmpty });
+      }else if(t.type !== 'numeric'){
+        const spec = resolveTestSpec(t, patient, visit);
+        const defVal = getDefaultNormalForQualTest(t, spec);
+        if(defVal){
+          const cur = visit.results && visit.results[t.code];
+          const isEmpty = (cur === undefined || cur === null || String(cur).trim() === '');
+          fillable.push({ t, kind: 'qual', defVal, isEmpty });
+        }
+      }
+    });
+    if(!fillable.length) return;
+    const emptyItems = fillable.filter(x => x.isEmpty);
+    let targets = emptyItems;
+    if(!targets.length){
+      if(!confirm(`جميع تحاليل قسم «${dept}» مملوءة بالفعل (${fillable.length}) — هل تريد إعادة تعيينها كلها إلى سلبي / طبيعي؟`)) return;
+      targets = fillable;
+    }
+    targets.forEach(item => {
+      if(item.kind === 'structured'){
+        const obj = {};
+        item.t.fields.forEach(f => { obj[f.k] = f.def || ''; });
+        visit.results[item.t.code] = obj;
+      }else{
+        visit.results[item.t.code] = item.defVal;
+      }
+    });
+    if(visit.status === 'pending') visit.status = 'review';
+    visit.updatedAt = new Date().toISOString();
+    saveState();
+    renderBench();
+    scheduleBenchLivePreview();
+    toast(`⚡ تم تعبئة ${targets.length} تحليل في «${dept}» بالقيمة الطبيعية/السلبية`, 'ok');
+  }
+
+  const DEFAULT_CLINICAL_NOTE_SNIPPETS = [
+    { lbl: 'Correlate clinically', txt: 'Please correlate clinically with patient history and physical findings.' },
+    { lbl: 'Follow-up 3m', txt: 'Follow-up testing is recommended after 3 months.' },
+    { lbl: 'Fasting confirmed', txt: 'Fasting sample confirmed.' },
+    { lbl: 'Repeat verified', txt: 'Result verified by repeat analysis.' },
+    { lbl: 'Hemolyzed', txt: 'Slightly hemolyzed sample — interpret with clinical caution.' },
+    { lbl: 'Lipemic', txt: 'Slightly lipemic sample — repeat fasting if clinically indicated.' }
+  ];
+
+  function getCustomClinicalNoteSnippets(){
+    const arr = (state.settings && Array.isArray(state.settings.customNoteSnippets)) ? state.settings.customNoteSnippets : [];
+    return arr.filter(s => typeof s === 'string' && s.trim());
+  }
+
+  function buildNoteSnippetsBarHTML(dept){
+    const custom = getCustomClinicalNoteSnippets();
+    const builtInHtml = DEFAULT_CLINICAL_NOTE_SNIPPETS.map(s =>
+      `<button type="button" class="note-snip-chip" data-note-snippet="${esc(s.txt)}" data-snippet-dept="${esc(dept)}" title="${esc(s.txt)}">+ ${esc(s.lbl)}</button>`
+    ).join('');
+    const customHtml = custom.map((txt, idx) => {
+      const shortLbl = txt.length > 26 ? (txt.slice(0, 26) + '…') : txt;
+      return `<span class="note-snip-custom-wrap">
+        <button type="button" class="note-snip-chip custom" data-note-snippet="${esc(txt)}" data-snippet-dept="${esc(dept)}" title="${esc(txt)}">★ ${esc(shortLbl)}</button>
+        <button type="button" class="note-snip-del" data-del-snippet-idx="${idx}" title="حذف الجملة المحفوظة">&times;</button>
+      </span>`;
+    }).join('');
+    return `<div class="note-snippets-bar no-print">
+      <span class="note-snip-title">📝 ${tUI('Quick Notes:','جُمل جاهزة:')}</span>
+      ${builtInHtml}
+      ${customHtml}
+      <button type="button" class="note-snip-add" data-add-snippet="1" title="${tUI('Save your own recurring clinical note','احفظ جملة طبية خاصة بك لتظهر دائماً')}">+ ${tUI('New Macro','جملة جديدة')}</button>
+    </div>`;
+  }
+
   function loadState(){
     let loadedFromStorage = false;
     const raw = lsGet(STORAGE_KEY);
@@ -2054,6 +2243,7 @@
     if(clrBtn) clrBtn.classList.toggle('show', !!ui.visitSearch.trim());
     const q = ui.visitSearch.trim().toLowerCase();
     const map = getCatalogMap();
+    updateBatchApproveNormalButton(map);
     const list = state.visits.filter(v=>{
       const p = getPatient(v.patientId);
       const due = Math.max(0,(Number(v.net)||0)-(Number(v.paid)||0));
@@ -2830,11 +3020,22 @@
       });
 
       const curNote = (visit.deptNotes && visit.deptNotes[dept]) ? visit.deptNotes[dept] : '';
+      const fillableNormalCnt = tests.filter(t => {
+        if(t.type === 'structured' && Array.isArray(t.fields)) return true;
+        if(t.type !== 'numeric'){
+          const sp = resolveTestSpec(t, patient, visit);
+          return !!getDefaultNormalForQualTest(t, sp);
+        }
+        return false;
+      }).length;
       return `
         <div class="dept-block">
           <div class="dept-hdr">
             <h3>${esc(dept)}</h3>
-            <span class="chip chip-slate">${tests.length} test(s)</span>
+            <div class="dept-hdr-right">
+              ${fillableNormalCnt > 0 ? `<button type="button" class="btn-soft btn-sm bench-dept-normal-btn" data-fill-dept-normal="${esc(dept)}" title="تعبئة كل التحاليل السلبية/الطبيعية في هذا القسم بنقرة واحدة">${tUI('⚡ All Negative / Normal','⚡ الكل سلبي / طبيعي')} (${fillableNormalCnt})</button>` : ''}
+              <span class="chip chip-slate">${tests.length} test(s)</span>
+            </div>
           </div>
           ${body}
           <div class="bench-note-box">
@@ -2843,6 +3044,7 @@
               <button type="button" class="btn-soft btn-sm" data-auto-note="${esc(dept)}">⚡ Auto-Generate Clinical Note</button>
             </div>
             <textarea rows="2" data-dept-note="${esc(dept)}" placeholder="Optional clinical assessment / comment for ${esc(dept)}...">${esc(curNote)}</textarea>
+            ${buildNoteSnippetsBarHTML(dept)}
           </div>
         </div>
       `;
@@ -5970,7 +6172,69 @@
         visit.updatedAt = new Date().toISOString();
         saveState();
         renderBench();
+        scheduleBenchLivePreview();
         toast('Clinical note generated for ' + dept, 'ok');
+      }
+      return;
+    }
+
+    // 1-Click All Negative / Normal for entire department (#5)
+    const deptNormBtn = e.target.closest('[data-fill-dept-normal]');
+    if(deptNormBtn && ui.benchVisitId){
+      const visit = state.visits.find(v=>v.id===ui.benchVisitId);
+      if(visit) fillDepartmentNormalTests(visit, deptNormBtn.dataset.fillDeptNormal);
+      return;
+    }
+
+    // Quick Clinical Note Snippets / Macros (#7)
+    const snipBtn = e.target.closest('[data-note-snippet]');
+    if(snipBtn && ui.benchVisitId){
+      const visit = state.visits.find(v=>v.id===ui.benchVisitId);
+      const dept = snipBtn.dataset.snippetDept;
+      const snippet = snipBtn.dataset.noteSnippet || '';
+      if(visit && dept && snippet){
+        if(!visit.deptNotes) visit.deptNotes = {};
+        const cur = String(visit.deptNotes[dept] || '').trim();
+        if(!cur.includes(snippet)){
+          visit.deptNotes[dept] = cur ? (cur + '\n' + snippet) : snippet;
+          visit.updatedAt = new Date().toISOString();
+          saveState();
+          const ta = document.querySelector(`#benchWorkspace textarea[data-dept-note="${CSS.escape(dept)}"]`);
+          if(ta) ta.value = visit.deptNotes[dept];
+          scheduleBenchLivePreview();
+          toast(tUI('Snippet added to clinical notes', '✅ تمت إضافة الجملة للملاحظات'), 'ok');
+        }else{
+          toast(tUI('Snippet already included', 'الجملة مضافة بالفعل'), 'warn');
+        }
+      }
+      return;
+    }
+
+    const addSnipBtn = e.target.closest('[data-add-snippet]');
+    if(addSnipBtn){
+      const typed = window.prompt(tUI('Enter a recurring clinical note macro to save:', 'اكتب الجملة الطبية المتكررة لحفظها كاختصار دائم:'));
+      if(typed && typed.trim()){
+        if(!state.settings) state.settings = {};
+        if(!Array.isArray(state.settings.customNoteSnippets)) state.settings.customNoteSnippets = [];
+        const clean = typed.trim();
+        if(!state.settings.customNoteSnippets.includes(clean)){
+          state.settings.customNoteSnippets.push(clean);
+          saveState();
+          renderBench();
+          toast(tUI('Custom note macro saved!', '✅ تم حفظ الجملة المخصصة'), 'ok');
+        }
+      }
+      return;
+    }
+
+    const delSnipBtn = e.target.closest('[data-del-snippet-idx]');
+    if(delSnipBtn){
+      const idx = Number(delSnipBtn.dataset.delSnippetIdx);
+      if(state.settings && Array.isArray(state.settings.customNoteSnippets) && idx >= 0 && idx < state.settings.customNoteSnippets.length){
+        state.settings.customNoteSnippets.splice(idx, 1);
+        saveState();
+        renderBench();
+        toast(tUI('Custom macro removed', 'تم حذف الجملة المخصصة'), 'ok');
       }
       return;
     }
@@ -8388,8 +8652,10 @@
     if(state && state.settings) state.settings.currentRole = ui.activeRole;
     lsSet('aahl_lis_role', ui.activeRole);
     logAudit('Role Changed', `Switched ${prevRole} -> ${ui.activeRole}`);
+    updateBatchApproveNormalButton();
     toast(`Active role: ${ui.activeRole}`);
   });
+  document.getElementById('btnBatchApproveNormal')?.addEventListener('click', batchApproveNormalVisits);
 
   // Global Keyboard Shortcuts (F2 = New Visit, F3 = Barcode/Search Focus, Ctrl+K = Command Palette)
   document.addEventListener('keydown', e=>{
@@ -8545,6 +8811,7 @@
       { id:'v-settings', group:isAr?'الشاشات':'Views', icon:'⚙️', title:isAr?'الإعدادات والنسخ الاحتياطي':'Settings & Backup', sub:'settings backup firebase security', run:()=>switchView('settings') }
     ];
     const actions = [
+      { id:'a-batch-verify', group:isAr?'إجراءات سريعة':'Quick Actions', icon:'✅', title:isAr?'اعتماد كل الحالات المكتملة والطبيعية دفعة واحدة':'Batch Auto-Verify Complete Normal Visits', sub:'approve verify batch normal auto', run:()=>batchApproveNormalVisits() },
       { id:'a-dark', group:isAr?'إجراءات سريعة':'Quick Actions', icon:ui.darkMode?'☀️':'🌙', title:isAr?'تبديل الوضع الليلي / النهاري':'Toggle Dark / Light Mode', sub:'theme dark light mode', run:()=>document.getElementById('btnDarkMode')?.click() },
       { id:'a-lang', group:isAr?'إجراءات سريعة':'Quick Actions', icon:'🌐', title:isAr?'التبديل للإنجليزية (EN)':'Switch to Arabic RTL (AR)', sub:'language arabic english rtl', run:()=>document.getElementById('btnLangToggle')?.click() },
       { id:'a-dens', group:isAr?'إجراءات سريعة':'Quick Actions', icon:'📐', title:isAr?'تبديل الكثافة (مضغوط / مريح)':'Toggle Density (Compact / Comfortable)', sub:'density compact comfortable', run:()=>toggleDensityMode() },
