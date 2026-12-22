@@ -10340,22 +10340,39 @@
       }
       if(key === 'VDRL'){
         const s = String(raw || '').trim().toLowerCase();
-        if(s === 'negative') return {label:'Negative', num:'', color:'#16794C', kind:'neg'};
-        if(s === 'positive' || s === 'reactive') return {label:'Reactive', num:'', color:'#C0392B', kind:'pos'};
+        if(/^(negative|neg|non[\s-]*reactive|nr|not\s*detected|nil)$/i.test(s)) return {label:'Negative', num:'', color:'#16794C', kind:'neg'};
+        if(/^(positive|pos|reactive|detected)$/i.test(s)) return {label:'Reactive', num:'', color:'#C0392B', kind:'pos'};
         return null;
       }
       const lowTxt = String(raw || '').trim().toLowerCase();
-      if(/^(non[\s-]*reactive|negative|neg|nr)$/i.test(lowTxt)){
+      if(/^(non[\s-]*reactive|negative|neg|nr|not\s*detected|undetected)$/i.test(lowTxt)){
         return {label:'Non-Reactive', num:'', color:'#16794C', kind:'neg'};
       }
       if(/^(equivocal|borderline|eq)$/i.test(lowTxt)){
         return {label:'Equivocal', num:'', color:'#B7791F', kind:'eq'};
       }
-      if(/^(reactive|positive|pos)$/i.test(lowTxt)){
+      if(/^(reactive|positive|pos|detected)$/i.test(lowTxt)){
         return {label:'Reactive', num:'', color:'#C0392B', kind:'pos'};
       }
       const t = bcNormDigits(raw);
-      if(t === '' || isNaN(Number(t))) return null;
+      if(!t) return null;
+      const ineq = t.match(/^([<>]=?|[≤≥])\s*([0-9]+(?:\.[0-9]+)?)$/);
+      if(ineq){
+        const op = ineq[1];
+        const x = Number(ineq[2]);
+        if(isNaN(x) || x < 0) return null;
+        const numStr = `${op} ${bcFmt(x)}`;
+        if(op.startsWith('<') || op === '≤'){
+          if(x <= 0.90) return {label:'Non-Reactive', num:numStr, color:'#16794C', kind:'neg'};
+          if(x <= 1.10) return {label:'Equivocal', num:numStr, color:'#B7791F', kind:'eq'};
+          return {label:'Reactive', num:numStr, color:'#C0392B', kind:'pos'};
+        }else{
+          if(x >= 1.10) return {label:'Reactive', num:numStr, color:'#C0392B', kind:'pos'};
+          if(x >= 0.90) return {label:'Equivocal', num:numStr, color:'#B7791F', kind:'eq'};
+          return {label:'Non-Reactive', num:numStr, color:'#16794C', kind:'neg'};
+        }
+      }
+      if(isNaN(Number(t))) return null;
       const x = Number(t);
       if(x < 0) return null;
       if(x < 0.90) return {label:'Non-Reactive', num:bcFmt(x), color:'#16794C', kind:'neg'};
@@ -10794,10 +10811,18 @@
           return buildDateObj(y, mIdx, d);
         }
       }
+      // Match Arabic date e.g. "19 ديسمبر 2026"
+      const normS = bcNormDigits(s);
+      for(let mi = 0; mi < BC_AR_MONTHS.length; mi++){
+        const arM = BC_AR_MONTHS[mi];
+        const rx = new RegExp('(\\d{1,2})\\s+' + arM + '\\s+(20\\d{2})');
+        const am = normS.match(rx);
+        if(am) return buildDateObj(parseInt(am[2], 10), mi, parseInt(am[1], 10));
+      }
       // Match "2026-12-03" or "3-12-2026" or "3/12/2026"
-      m = s.match(/(20\d{2})[-\/](\d{1,2})[-\/](\d{1,2})/);
+      m = normS.match(/(20\d{2})[-\/](\d{1,2})[-\/](\d{1,2})/);
       if(m) return buildDateObj(parseInt(m[1],10), parseInt(m[2],10)-1, parseInt(m[3],10));
-      m = s.match(/(\d{1,2})[-\/](\d{1,2})[-\/](20\d{2})/);
+      m = normS.match(/(\d{1,2})[-\/](\d{1,2})[-\/](20\d{2})/);
       if(m) return buildDateObj(parseInt(m[3],10), parseInt(m[2],10)-1, parseInt(m[1],10));
       const now = new Date();
       return buildDateObj(now.getFullYear(), now.getMonth(), now.getDate());
@@ -11024,22 +11049,29 @@
       const sel = document.getElementById('bcQuickBatchSelect');
       if(!sel) return;
       const curKey = bcStore.draft && bcStore.draft.date ? bcParseDateParts(bcStore.draft.date).dateKey : '';
-      let opts = '<option value="">✨ دفعة جديدة / الجدول الحالي</option>';
+      const items = [];
       const seenDateKeys = new Set();
 
       // 1. All saved batches (linked with their saved claim ref if present)
       (bcStore.batches || []).forEach(b => {
-        const dk = b.dateKey || bcParseDateParts(b.date).dateKey;
+        const dInfo = bcParseDateParts(b.dateKey || b.date || b.dateAr);
+        const dk = b.dateKey || dInfo.dateKey;
         if(dk) seenDateKeys.add(dk);
-        const cases = b.cases || [];
+        const linkedCl = bcFindLinkedClaimForDateKey(dk, dInfo.claimRef);
+        // Prefer whichever case list has more filled results (batch vs linked claim)
+        let cases = Array.isArray(b.cases) ? b.cases : [];
+        if(linkedCl && Array.isArray(linkedCl.cases) && linkedCl.cases.length){
+          const bDone = cases.filter(c => bcCaseStatus(c).done).length;
+          const clDone = linkedCl.cases.filter(c => bcCaseStatus(c).done).length;
+          if(clDone > bDone && linkedCl.cases.length >= cases.length) cases = linkedCl.cases;
+        }
         const doneCnt = cases.filter(c => bcCaseStatus(c).done).length;
         const pendCnt = Math.max(0, cases.length - doneCnt);
-        const linkedCl = bcFindLinkedClaimForDateKey(dk, bcParseDateParts(b.date).claimRef);
         const grandTot = linkedCl ? Number(linkedCl.grandTotal || 0) : bcCalcClaimStats(cases, bcStore.prices).grandTotal;
         const clPrefix = linkedCl ? `📄 ${linkedCl.ref} · ` : '';
         const pendTag = pendCnt > 0 ? `متبقي ${pendCnt}` : 'مكتمل ✅';
-        const label = `${clPrefix}${b.dateAr || b.date} · ${cases.length} حالة (${pendTag}) · ${grandTot.toLocaleString('en-US')} ج.م`;
-        opts += `<option value="batch:${b.id}"${dk === curKey ? ' selected' : ''}>${label}</option>`;
+        const label = `${clPrefix}${b.dateAr || dInfo.dateAr || b.date} · ${cases.length} حالة (${pendTag}) · ${grandTot.toLocaleString('en-US')} ج.م`;
+        items.push({ dk: dk || '', val: `batch:${b.id}`, label, selected: dk === curKey });
       });
 
       // 2. Also include any saved Claims in bcStore.claims that don't yet have a batch entry
@@ -11052,7 +11084,14 @@
         const pendCnt = Math.max(0, cases.length - doneCnt);
         const pendTag = pendCnt > 0 ? `متبقي ${pendCnt}` : 'مكتمل ✅';
         const label = `📄 ${cl.ref || cl.id} · ${cl.dateAr || cl.dateEn || dk} · ${cases.length} حالة (${pendTag}) · ${Number(cl.grandTotal || 0).toLocaleString('en-US')} ج.م`;
-        opts += `<option value="claim:${cl.id}"${dk && dk === curKey ? ' selected' : ''}>${label}</option>`;
+        items.push({ dk: dk || '', val: `claim:${cl.id}`, label, selected: !!(dk && dk === curKey) });
+      });
+
+      items.sort((a, b) => String(b.dk || '').localeCompare(String(a.dk || '')));
+
+      let opts = '<option value="">✨ دفعة جديدة / الجدول الحالي</option>';
+      items.forEach(it => {
+        opts += `<option value="${bcEsc(it.val)}"${it.selected ? ' selected' : ''}>${bcEsc(it.label)}</option>`;
       });
 
       sel.innerHTML = opts;
@@ -13028,41 +13067,289 @@
       return 'https://chema7med22-dev.github.io/Masar/b';
     }
 
+    function bcCaseFilledCount(c){
+      if(!c || !c.val) return 0;
+      let n = 0;
+      BC_TESTS.forEach(t => {
+        if((!c.sel || c.sel[t.k]) && c.val[t.k] !== undefined && String(c.val[t.k]).trim() !== '') n++;
+      });
+      return n;
+    }
+
+    function bcBatchFilledCount(b){
+      return ((b && Array.isArray(b.cases)) ? b.cases : []).reduce((acc, c) => acc + bcCaseFilledCount(c), 0);
+    }
+
+    function bcMergeCaseRecord(localC, cloudC, preferCloud){
+      if(!localC) return { record: JSON.parse(JSON.stringify(cloudC)), changed: !!cloudC };
+      if(!cloudC) return { record: JSON.parse(JSON.stringify(localC)), changed: false };
+      const out = JSON.parse(JSON.stringify(localC));
+      out.sel = Object.assign({}, out.sel || {});
+      out.val = Object.assign({}, out.val || {});
+      if(!String(out.age || '').trim() && String(cloudC.age || '').trim()) out.age = cloudC.age;
+      if(!String(out.labRef || '').trim() && String(cloudC.labRef || '').trim()) out.labRef = cloudC.labRef;
+
+      let changed = false;
+      BC_TESTS.forEach(t => {
+        const k = t.k;
+        const lv = String(out.val[k] || '').trim();
+        const cv = String((cloudC.val && cloudC.val[k]) || '').trim();
+        const cSel = !!(cloudC.sel && cloudC.sel[k]);
+        if(cSel && (!out.sel[k] && (cv || out.sel[k] === undefined))){
+          out.sel[k] = true;
+          changed = true;
+        }
+        if(!lv && cv){
+          out.val[k] = cv;
+          if(cSel) out.sel[k] = true;
+          changed = true;
+        }else if(lv && cv && preferCloud && lv !== cv){
+          out.val[k] = cv;
+          changed = true;
+        }
+      });
+
+      const lCmt = String(out.comment || '').trim();
+      const cCmt = String(cloudC.comment || '').trim();
+      if((!lCmt && cCmt) || (cCmt && preferCloud && lCmt !== cCmt)){
+        out.comment = cCmt;
+        changed = true;
+      }
+
+      const st = bcCaseStatus(out);
+      const resFlags = [];
+      BC_TESTS.forEach(t => {
+        if(out.sel[t.k] && out.val[t.k]){
+          const r = bcInterpret(t.k, out.val[t.k]);
+          if(r && r.kind !== 'neg') resFlags.push(t.k + ':' + r.label);
+        }
+      });
+      if(Boolean(out.completed) !== st.done) changed = true;
+      out.completed = st.done;
+      out.flagged = resFlags.length > 0;
+      out.flags = resFlags;
+      return { record: out, changed };
+    }
+
+    function bcMergeCaseArrays(localCases, cloudCases, preferCloud){
+      const lArr = Array.isArray(localCases) ? localCases : [];
+      const cArr = Array.isArray(cloudCases) ? cloudCases : [];
+      if(!lArr.length) return { cases: JSON.parse(JSON.stringify(cArr)), changed: cArr.length > 0 };
+      if(!cArr.length) return { cases: JSON.parse(JSON.stringify(lArr)), changed: false };
+
+      let changed = false;
+      const out = JSON.parse(JSON.stringify(lArr));
+      const idxByCode = new Map();
+      out.forEach((c, idx) => {
+        const key = String((c && c.code) || '').trim().toLowerCase();
+        if(key) idxByCode.set(key, idx);
+      });
+
+      cArr.forEach(cc => {
+        if(!cc) return;
+        const key = String(cc.code || '').trim().toLowerCase();
+        if(key && idxByCode.has(key)){
+          const idx = idxByCode.get(key);
+          const merged = bcMergeCaseRecord(out[idx], cc, preferCloud);
+          out[idx] = merged.record;
+          if(merged.changed) changed = true;
+        }else if(key){
+          idxByCode.set(key, out.length);
+          out.push(JSON.parse(JSON.stringify(cc)));
+          changed = true;
+        }
+      });
+      return { cases: out, changed };
+    }
+
+    function bcReconcileLocalBatchesAndClaims(){
+      let changed = false;
+      (bcStore.batches || []).forEach(b => {
+        const dInfo = bcParseDateParts(b.dateKey || b.date || b.dateAr);
+        if(!b.dateKey && dInfo.dateKey){ b.dateKey = dInfo.dateKey; changed = true; }
+        const linked = bcFindLinkedClaimForDateKey(b.dateKey, dInfo.claimRef);
+        if(linked && Array.isArray(linked.cases) && linked.cases.length){
+          const mBatch = bcMergeCaseArrays(b.cases || [], linked.cases, false);
+          if(mBatch.changed){
+            b.cases = mBatch.cases;
+            b.completedCount = b.cases.filter(c => bcCaseStatus(c).done).length;
+            changed = true;
+          }
+          const mClaim = bcMergeCaseArrays(linked.cases, b.cases || [], true);
+          if(mClaim.changed){
+            linked.cases = mClaim.cases;
+            changed = true;
+          }
+        }
+      });
+      if(Array.isArray(bcStore.batches)){
+        bcStore.batches.sort((a, b) => String(b.dateKey || bcParseDateParts(b.date || b.dateAr).dateKey || '').localeCompare(String(a.dateKey || bcParseDateParts(a.date || a.dateAr).dateKey || '')));
+      }
+      if(Array.isArray(bcStore.claims)){
+        bcStore.claims.sort((a, b) => String(bcCanonicalClaimDateKey(b) || '').localeCompare(String(bcCanonicalClaimDateKey(a) || '')));
+      }
+      return changed;
+    }
+
+    function bcMergeCloudPayload(cloudBatches, cloudClaims, opts){
+      const preferCloud = !!(opts && opts.preferCloud);
+      let changed = false;
+      const cBatches = Array.isArray(cloudBatches) ? cloudBatches : [];
+      const cClaims  = Array.isArray(cloudClaims)  ? cloudClaims  : [];
+
+      if(!Array.isArray(bcStore.batches)) bcStore.batches = [];
+      if(!Array.isArray(bcStore.claims))  bcStore.claims  = [];
+
+      // 1. Deep-merge cloud batches into local batches by canonical dateKey
+      const localBatchByDk = new Map();
+      bcStore.batches.forEach((b, idx) => {
+        const dk = b.dateKey || bcParseDateParts(b.date || b.dateAr).dateKey;
+        if(dk){
+          if(!b.dateKey) b.dateKey = dk;
+          localBatchByDk.set(dk, idx);
+        }
+      });
+
+      cBatches.forEach(cb => {
+        if(!cb) return;
+        const dInfo = bcParseDateParts(cb.dateKey || cb.date || cb.dateAr);
+        const dk = cb.dateKey || dInfo.dateKey;
+        if(!dk) return;
+        if(!localBatchByDk.has(dk)){
+          const copy = JSON.parse(JSON.stringify(cb));
+          copy.dateKey = dk;
+          bcStore.batches.push(copy);
+          localBatchByDk.set(dk, bcStore.batches.length - 1);
+          changed = true;
+        }else{
+          const lb = bcStore.batches[localBatchByDk.get(dk)];
+          const cTs = Date.parse(cb.updatedAt || cb.createdAt || '') || 0;
+          const lTs = Date.parse(lb.updatedAt || lb.createdAt || '') || 0;
+          const cloudWins = preferCloud || bcBatchFilledCount(cb) > bcBatchFilledCount(lb) || cTs > lTs;
+          const merged = bcMergeCaseArrays(lb.cases || [], cb.cases || [], cloudWins);
+          if(merged.changed){
+            lb.cases = merged.cases;
+            lb.completedCount = lb.cases.filter(c => bcCaseStatus(c).done).length;
+            if(cTs > lTs && cb.updatedAt) lb.updatedAt = cb.updatedAt;
+            changed = true;
+          }
+          if(!lb.dateAr && (cb.dateAr || dInfo.dateAr)){ lb.dateAr = cb.dateAr || dInfo.dateAr; changed = true; }
+          if(!lb.dateEn && (cb.dateEn || dInfo.dateEn)){ lb.dateEn = cb.dateEn || dInfo.dateEn; changed = true; }
+        }
+      });
+
+      // 2. Deep-merge cloud claims into local claims (preserving paid status & completed cases)
+      const localClaimByKey = new Map();
+      bcStore.claims.forEach((cl, idx) => {
+        const dk = bcCanonicalClaimDateKey(cl);
+        const k = dk || String(cl.ref || cl.id || '').trim().toUpperCase();
+        if(k) localClaimByKey.set(k, idx);
+      });
+
+      cClaims.forEach(cc => {
+        if(!cc) return;
+        const dk = bcCanonicalClaimDateKey(cc);
+        const k = dk || String(cc.ref || cc.id || '').trim().toUpperCase();
+        if(!k) return;
+        if(!localClaimByKey.has(k)){
+          const copy = JSON.parse(JSON.stringify(cc));
+          if(dk && !copy.dateKey) copy.dateKey = dk;
+          bcStore.claims.push(copy);
+          localClaimByKey.set(k, bcStore.claims.length - 1);
+          changed = true;
+        }else{
+          const lc = bcStore.claims[localClaimByKey.get(k)];
+          if(cc.paid && !lc.paid){
+            lc.paid = true;
+            lc.paidAt = cc.paidAt || lc.paidAt || '';
+            changed = true;
+          }
+          if(Array.isArray(cc.cases) && cc.cases.length){
+            const cTs = Date.parse(cc.updatedAt || cc.createdAt || '') || 0;
+            const lTs = Date.parse(lc.updatedAt || lc.createdAt || '') || 0;
+            const merged = bcMergeCaseArrays(lc.cases || [], cc.cases, preferCloud || cTs > lTs);
+            if(merged.changed){
+              lc.cases = merged.cases;
+              changed = true;
+            }
+          }
+          if(Number(cc.grandTotal || 0) > 0 && !Number(lc.grandTotal || 0)){
+            lc.grandTotal = Number(cc.grandTotal);
+            changed = true;
+          }
+        }
+      });
+
+      if(bcDeduplicateClaims()) changed = true;
+      if(bcReconcileLocalBatchesAndClaims()) changed = true;
+
+      // 3. Also fill empty cells in active draft if its dateKey now has completed results from cloud
+      if(bcStore.draft && bcStore.draft.date && Array.isArray(bcStore.draft.cases) && bcStore.draft.cases.length){
+        const draftDk = bcParseDateParts(bcStore.draft.date).dateKey;
+        const matchB = bcStore.batches.find(b => (b.dateKey || bcParseDateParts(b.date || b.dateAr).dateKey) === draftDk);
+        if(matchB && Array.isArray(matchB.cases) && matchB.cases.length){
+          const mDraft = bcMergeCaseArrays(bcStore.draft.cases, matchB.cases, false);
+          if(mDraft.changed){
+            bcStore.draft.cases = mDraft.cases;
+            changed = true;
+          }
+        }
+      }
+
+      return changed;
+    }
+
     async function bcPushToFirebase(silent){
       const statusEl = document.getElementById('bcPortalSyncStatus');
       const pushBtn = document.getElementById('bcBtnCloudPush');
       if(pushBtn) pushBtn.textContent = '⏳ جاري المزامنة...';
       if(statusEl) statusEl.textContent = '⏳ جاري نشر نتائج ومطالبات Blockchain إلى Firebase...';
 
+      bcReconcileLocalBatchesAndClaims();
+
       // STRICT PRIVACY: Only publish batches (results), claims (with paid status), and portalPin.
       // NEVER publish internal lab economics (400 EGP cost / 400 EGP net profit)!
-      // Merge active working grid (draft) with archived batches so edits & new cases appear immediately on portal
+      // Merge active working grid (draft) with archived batches AND keep local bcStore.batches in sync!
       const mergedBatches = JSON.parse(JSON.stringify(bcStore.batches || []));
       const draftCases = (bcStore.draft && Array.isArray(bcStore.draft.cases) ? bcStore.draft.cases : [])
         .filter(c => c && String(c.code || '').trim() !== '');
+      let localSyncedFromDraft = false;
       if(draftCases.length){
         const dInfo = bcParseDateParts((bcStore.draft && bcStore.draft.date) || '');
-        const existingIdx = mergedBatches.findIndex(b => (b.dateKey || bcParseDateParts(b.date).dateKey) === dInfo.dateKey);
+        const existingIdx = mergedBatches.findIndex(b => (b.dateKey || bcParseDateParts(b.date || b.dateAr).dateKey) === dInfo.dateKey);
         if(existingIdx >= 0){
           const target = mergedBatches[existingIdx];
-          const byCode = new Map((target.cases || []).map(c => [String(c.code || '').trim(), c]));
-          draftCases.forEach(dc => {
-            byCode.set(String(dc.code || '').trim(), JSON.parse(JSON.stringify(dc)));
-          });
-          target.cases = Array.from(byCode.values());
+          const merged = bcMergeCaseArrays(target.cases || [], draftCases, true);
+          target.cases = merged.cases;
+          target.completedCount = target.cases.filter(c => bcCaseStatus(c).done).length;
           target.updatedAt = new Date().toISOString();
+          if(merged.changed && bcStore.batches[existingIdx]){
+            bcStore.batches[existingIdx].cases = JSON.parse(JSON.stringify(target.cases));
+            bcStore.batches[existingIdx].completedCount = target.completedCount;
+            bcStore.batches[existingIdx].updatedAt = target.updatedAt;
+            localSyncedFromDraft = true;
+          }
         }else{
-          mergedBatches.unshift({
+          const newBatch = {
             id: 'bc_live_' + dInfo.dateKey,
             dateKey: dInfo.dateKey,
-            date: dInfo.dateEn || (bcStore.draft && bcStore.draft.date) || dInfo.dateKey,
+            date: dInfo.reportDate || (bcStore.draft && bcStore.draft.date) || dInfo.dateKey,
             dateAr: dInfo.dateAr,
             dateEn: dInfo.dateEn,
-            startRef: Number(bcStore.draft && bcStore.draft.startRef) || 1,
+            ref0: Number(bcStore.draft && bcStore.draft.ref0) || 1827,
             createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
             cases: JSON.parse(JSON.stringify(draftCases))
-          });
+          };
+          mergedBatches.unshift(newBatch);
+          bcStore.batches.unshift(JSON.parse(JSON.stringify(newBatch)));
+          localSyncedFromDraft = true;
         }
+      }
+      if(localSyncedFromDraft){
+        bcReconcileLocalBatchesAndClaims();
+        bcSave(true);
+        if(typeof bcRenderQuickBatchSelect === 'function') bcRenderQuickBatchSelect();
       }
 
       const rawPin = String(bcStore.portalPin || '2026').trim();
@@ -13111,26 +13398,38 @@
       }
     }
 
-    async function bcPullFromFirebase(){
+    let _bcLastSilentPullTs = 0;
+    async function bcPullFromFirebase(silent){
       const statusEl = document.getElementById('bcPortalSyncStatus');
-      if(statusEl) statusEl.textContent = '⏳ جاري استرجاع بيانات Blockchain من Firebase...';
+      if(silent){
+        const now = Date.now();
+        if(now - _bcLastSilentPullTs < 25000) return;
+        _bcLastSilentPullTs = now;
+      }else if(statusEl){
+        statusEl.textContent = '⏳ جاري استرجاع بيانات Blockchain من Firebase...';
+      }
       try{
-        const res = await fetch(bcGetFirestoreDocUrl());
+        const res = await fetch(bcGetFirestoreDocUrl() + '?t=' + Date.now(), { cache: 'no-store' });
         if(!res.ok) throw new Error('HTTP ' + res.status);
         const doc = await res.json();
         const raw = doc && doc.fields && doc.fields.dataJson && doc.fields.dataJson.stringValue;
         if(!raw) throw new Error('لا توجد بيانات منشورة بعد');
         const parsed = JSON.parse(raw);
-        if(Array.isArray(parsed.batches)) bcStore.batches = parsed.batches;
-        if(Array.isArray(parsed.claims))  { bcStore.claims = parsed.claims; bcDeduplicateClaims(); }
-        if(parsed.portalPin) bcStore.portalPin = parsed.portalPin;
-        bcSave(true);
-        bcRenderAll();
-        bcUpdateProgressAndHero();
-        if(statusEl) statusEl.innerHTML = `<span style="color:#4ade80">✅ تم استرجاع ${bcStore.batches.length} يوم و${bcStore.claims.length} مطالبة من السحابة بنجاح.</span>`;
-        if(typeof toast === 'function') toast('✅ تم استرجاع بيانات Blockchain من Firebase بنجاح', 'ok');
+        const cloudBatches = Array.isArray(parsed.batches) ? parsed.batches : [];
+        const cloudClaims  = Array.isArray(parsed.claims)  ? parsed.claims  : [];
+        const changed = bcMergeCloudPayload(cloudBatches, cloudClaims, { preferCloud: !silent });
+        if(parsed.portalPin && !bcStore.portalPin) bcStore.portalPin = parsed.portalPin;
+        if(changed || !silent){
+          bcSave(true);
+          bcRenderAll();
+          bcUpdateProgressAndHero();
+        }
+        if(!silent){
+          if(statusEl) statusEl.innerHTML = `<span style="color:#4ade80">✅ تم استرجاع ودمج ${bcStore.batches.length} يوم و${bcStore.claims.length} مطالبة من السحابة بنجاح.</span>`;
+          if(typeof toast === 'function') toast('✅ تم استرجاع وتحديث جميع نتائج Blockchain من البوابة بنجاح', 'ok');
+        }
       }catch(err){
-        if(statusEl) statusEl.innerHTML = `<span style="color:#fca5a5">⚠️ لم يتم الاسترجاع: ${bcEsc(err.message)}</span>`;
+        if(!silent && statusEl) statusEl.innerHTML = `<span style="color:#fca5a5">⚠️ لم يتم الاسترجاع: ${bcEsc(err.message)}</span>`;
       }
     }
 
@@ -16394,11 +16693,11 @@
     });
 
     bcLoad();
-    if(bcHealZeroClaims()) bcSave(true);
+    if(bcReconcileLocalBatchesAndClaims() || bcHealZeroClaims()) bcSave(true);
     updateL2LBadges();
     bcUpdateProgressAndHero();
 
-    // Auto-pull / safe-merge from Firebase on startup (essential when opening on a new GitHub org, new URL, or new device!)
+    // Auto-pull / deep case-level merge from Firebase on startup (syncs completed results from portal & other devices!)
     (async function bcAutoPullOnBoot(){
       try{
         const res = await fetch(bcGetFirestoreDocUrl() + '?t=' + Date.now(), { cache: 'no-store' });
@@ -16410,44 +16709,35 @@
             const cloudBatches = Array.isArray(parsed.batches) ? parsed.batches : [];
             const cloudClaims  = Array.isArray(parsed.claims) ? parsed.claims : [];
             const localEmpty = (!bcStore.batches || bcStore.batches.length === 0) && (!bcStore.claims || bcStore.claims.length === 0);
-            if(localEmpty && (cloudBatches.length || cloudClaims.length)){
-              bcStore.batches = cloudBatches;
-              bcStore.claims  = cloudClaims;
-              if(parsed.portalPin) bcStore.portalPin = parsed.portalPin;
-              bcSave(true);
-              bcRenderAll();
-              bcUpdateProgressAndHero();
-              if(typeof toast === 'function') toast(`☁️ تم استرجاع ${cloudBatches.length} دفعة و${cloudClaims.length} مطالبة تلقائياً من السحابة`, 'ok');
-            }else if(cloudBatches.length || cloudClaims.length){
-              // Safe additive merge: bring in any cloud day/claim missing locally without deleting local work
-              let added = 0;
-              const localDateKeys = new Set((bcStore.batches || []).map(b => b.dateKey || bcParseDateParts(b.date).dateKey));
-              cloudBatches.forEach(cb => {
-                const dk = cb.dateKey || bcParseDateParts(cb.date).dateKey;
-                if(!localDateKeys.has(dk)){ bcStore.batches.push(cb); localDateKeys.add(dk); added++; }
-              });
-              const localClaimKeys = new Set((bcStore.claims || []).map(c => c.ref || c.dateKey || c.id));
-              cloudClaims.forEach(cc => {
-                const ck = cc.ref || cc.dateKey || cc.id;
-                if(!localClaimKeys.has(ck)){ bcStore.claims.push(cc); localClaimKeys.add(ck); added++; }
-              });
-              if(added > 0){
-                bcStore.batches.sort((a, b) => (b.dateKey || '').localeCompare(a.dateKey || ''));
+            if(cloudBatches.length || cloudClaims.length){
+              const changed = bcMergeCloudPayload(cloudBatches, cloudClaims, { preferCloud: localEmpty });
+              if(parsed.portalPin && (!bcStore.portalPin || localEmpty)) bcStore.portalPin = parsed.portalPin;
+              if(changed || localEmpty){
                 bcSave(true);
                 bcRenderAll();
                 bcUpdateProgressAndHero();
+                if(localEmpty && typeof toast === 'function'){
+                  toast(`☁️ تم استرجاع ${bcStore.batches.length} دفعة و${bcStore.claims.length} مطالبة تلقائياً من السحابة`, 'ok');
+                }
               }
             }
           }
         }
       }catch(e){}
       bcCloudHydrated = true;
-      if(bcHealZeroClaims()){
-        bcSave();
+      if(bcReconcileLocalBatchesAndClaims() || bcHealZeroClaims()){
+        bcSave(true);
         bcRenderAll();
         bcUpdateProgressAndHero();
       }
     })();
+
+    // Keep Blockchain batches/claims silently updated from Firebase when returning to tab
+    document.addEventListener('visibilitychange', () => {
+      if(!document.hidden && navigator.onLine && bcCloudHydrated){
+        bcPullFromFirebase(true);
+      }
+    });
   })();
 
 

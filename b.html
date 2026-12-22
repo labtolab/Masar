@@ -477,17 +477,39 @@
     }
     if(key === 'VDRL'){
       const s = String(raw || '').trim().toLowerCase();
-      if(s === 'negative') return {label:'Negative', num:'', color:'#16794C', kind:'neg'};
-      if(s === 'positive' || s === 'reactive') return {label:'Reactive', num:'', color:'#C0392B', kind:'pos'};
+      if(/^(negative|neg|non[\s-]*reactive|nr|not\s*detected|nil)$/i.test(s)) return {label:'Negative', num:'', color:'#16794C', kind:'neg'};
+      if(/^(positive|pos|reactive|detected)$/i.test(s)) return {label:'Reactive', num:'', color:'#C0392B', kind:'pos'};
       return null;
     }
     const lowTxt = String(raw || '').trim().toLowerCase();
-    if(/^(non[\s-]*reactive|negative|neg|nr)$/i.test(lowTxt)) return {label:'Non-Reactive', num:'', color:'#16794C', kind:'neg'};
+    if(/^(non[\s-]*reactive|negative|neg|nr|not\s*detected|undetected)$/i.test(lowTxt)) return {label:'Non-Reactive', num:'', color:'#16794C', kind:'neg'};
     if(/^(equivocal|borderline|eq)$/i.test(lowTxt)) return {label:'Equivocal', num:'', color:'#B7791F', kind:'eq'};
-    if(/^(reactive|positive|pos)$/i.test(lowTxt)) return {label:'Reactive', num:'', color:'#C0392B', kind:'pos'};
-    const t = String(raw || '').trim();
-    if(t === '' || isNaN(Number(t))) return null;
+    if(/^(reactive|positive|pos|detected)$/i.test(lowTxt)) return {label:'Reactive', num:'', color:'#C0392B', kind:'pos'};
+    const t = String(raw || '')
+      .replace(/[\u0660-\u0669]/g, d => String(d.charCodeAt(0) - 0x0660))
+      .replace(/[\u06F0-\u06F9]/g, d => String(d.charCodeAt(0) - 0x06F0))
+      .replace(/[\u066B\u060C,]/g, '.')
+      .trim();
+    if(!t) return null;
+    const ineq = t.match(/^([<>]=?|[≤≥])\s*([0-9]+(?:\.[0-9]+)?)$/);
+    if(ineq){
+      const op = ineq[1];
+      const x = Number(ineq[2]);
+      if(isNaN(x) || x < 0) return null;
+      const numStr = `${op} ${fmt(x)}`;
+      if(op.startsWith('<') || op === '≤'){
+        if(x <= 0.90) return {label:'Non-Reactive', num:numStr, color:'#16794C', kind:'neg'};
+        if(x <= 1.10) return {label:'Equivocal', num:numStr, color:'#B7791F', kind:'eq'};
+        return {label:'Reactive', num:numStr, color:'#C0392B', kind:'pos'};
+      }else{
+        if(x >= 1.10) return {label:'Reactive', num:numStr, color:'#C0392B', kind:'pos'};
+        if(x >= 0.90) return {label:'Equivocal', num:numStr, color:'#B7791F', kind:'eq'};
+        return {label:'Non-Reactive', num:numStr, color:'#16794C', kind:'neg'};
+      }
+    }
+    if(isNaN(Number(t))) return null;
     const x = Number(t);
+    if(x < 0) return null;
     if(x < 0.90) return {label:'Non-Reactive', num:fmt(x), color:'#16794C', kind:'neg'};
     if(x <= 1.10) return {label:'Equivocal', num:fmt(x), color:'#B7791F', kind:'eq'};
     return {label:'Reactive', num:fmt(x), color:'#C0392B', kind:'pos'};
