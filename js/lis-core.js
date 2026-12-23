@@ -11141,7 +11141,18 @@
         clonedCases.forEach(nc => {
           if(byCode.has(nc.code)){
             const idx = byCode.get(nc.code);
-            nc.labRef = existing.cases[idx].labRef || nc.labRef;
+            const prev = existing.cases[idx];
+            nc.labRef = (prev && prev.labRef) || nc.labRef;
+            if(opts && opts.allowEmptyResults && prev){
+              // Keep any results/comments already entered while updating required tests (`sel`)
+              const mergedVal = Object.assign({}, prev.val || {});
+              Object.keys(nc.val || {}).forEach(k => {
+                if(String(nc.val[k] || '').trim() !== '') mergedVal[k] = nc.val[k];
+              });
+              nc.val = mergedVal;
+              if(!nc.comment && prev.comment) nc.comment = prev.comment;
+              nc.completed = BC_TESTS.every(t => !(nc.sel && nc.sel[t.k]) || String((nc.val && nc.val[t.k]) || '').trim() !== '');
+            }
             existing.cases[idx] = nc;
           }else{
             nc.labRef = `LAB-${yr}-${bcPad4((existing.ref0 || ref0) + existing.cases.length)}`;
@@ -11200,59 +11211,12 @@
       return bcSaveCurrentBatch({ resultsOnly: true, silent: false });
     }
 
-    /* ---------- Smart Request Parser (PDF & Image OCR) ---------- */
+    /* ---------- Smart Request Parser (PDF & Image OCR — delegated to AAHL.clinical) ---------- */
     function parseBlockchainRequestText(rawText, fileName){
-      const text = String(rawText || '').replace(/\r/g, '\n');
-      // 1. Extract Date from text or fallback to filename (e.g. "3-12-2026.pdf")
-      let dateStr = '';
-      const dm = text.match(/Date\s*[:\-]?\s*([A-Za-z]+\s+\d{1,2},?\s+20\d{2}|\d{1,2}\s+[A-Za-z]+\s+20\d{2}|\d{1,2}[-\/]\d{1,2}[-\/]20\d{2})/i);
-      if(dm) dateStr = dm[1].trim();
-      else if(fileName){
-        const fm = fileName.match(/(\d{1,2}[-\/]\d{1,2}[-\/]20\d{2}|20\d{2}[-\/]\d{1,2}[-\/]\d{1,2})/);
-        if(fm) dateStr = fm[1];
+      if(window.AAHL && window.AAHL.clinical && typeof window.AAHL.clinical.parseBlockchainRequestText === 'function'){
+        return window.AAHL.clinical.parseBlockchainRequestText(rawText, fileName);
       }
-      const dateInfo = bcParseDateParts(dateStr);
-
-      // 2. Find every case row: optional row# + 6-14 digit patient code + age (1-3 digits)
-      const norm = bcNormDigits(text);
-      const rowRe = /(?:^|\n|\s)(?:\d{1,3}\s+)?(\d{6,14})\s+(\d{1,3})\b/g;
-      const matches = [];
-      let m;
-      while((m = rowRe.exec(norm)) !== null){
-        matches.push({ code: m[1], age: m[2], start: m.index, end: rowRe.lastIndex });
-      }
-      // Also detect named patient lines (e.g. "29 عاشور رجب عبد العليم . 42 HCV RNA by PCR")
-      const namedRe = /(?:^|\n)\s*(\d{1,3})\s+([\u0600-\u06FF][\u0600-\u06FF\s.\-]{2,45}?)\s+(\d{1,3})(?=\s+(?:•|hbs|hcv|hiv|vdrl|west|wnv|pcr))/gi;
-      while((m = namedRe.exec(norm)) !== null){
-        const nm = m[2].replace(/^[\s.\-–—•]+|[\s.\-–—•]+$/g, '').replace(/\s+/g, ' ').trim();
-        if(nm.length >= 2) matches.push({ code: nm, age: m[3], start: m.index, end: namedRe.lastIndex });
-      }
-      matches.sort((a, b) => a.start - b.start);
-
-      const cases = [];
-      const seen = new Set();
-      for(let i = 0; i < matches.length; i++){
-        const cur = matches[i];
-        const nextStart = (i + 1 < matches.length) ? matches[i + 1].start : norm.length;
-        const segment = norm.slice(cur.end, nextStart);
-        if(seen.has(cur.code)) continue;
-        seen.add(cur.code);
-
-        const segNoPcr = segment.replace(/hcv\s*[-–]?\s*(rna|pcr)|hcv\s+rna[^•\n]*/gi, '');
-        const sel = {
-          HBs:    /hbs\s*ag/i.test(segment),
-          HCV:    /hcv\s*ab|hcv\s*anti|\bhcv\b/i.test(segNoPcr),
-          HIV:    /hiv/i.test(segment),
-          VDRL:   /vdrl|syphilis/i.test(segment),
-          WNV:    /west\s*nile|wnv/i.test(segment),
-          HCVPCR: /hcv\s*[-–]?\s*(pcr|rna)|\bpcr\b/i.test(segment)
-        };
-        if(!Object.values(sel).some(Boolean)) sel.WNV = true;
-
-        const val = { HBs:'', HCV:'', HIV:'', VDRL:'', WNV:'', HCVPCR:'' };
-        cases.push({ code: cur.code, age: cur.age, sel, val });
-      }
-      return { dateInfo, cases };
+      return { dateInfo: bcParseDateParts(''), cases: [] };
     }
 
     function loadScriptOnce(url, globalCheck){
@@ -11266,7 +11230,7 @@
       });
     }
 
-    /* ---------- Spatial PDF Table Extractor (handles vertically-centered table cells!) ---------- */
+    /* ---------- Spatial PDF Table Extractor (delegated to AAHL.clinical.parseBlockchainSpatialPages) ---------- */
     async function extractBlockchainCasesFromPdfFile(file){
       await loadScriptOnce(
         'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
@@ -11276,192 +11240,34 @@
         'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
       const buf = await file.arrayBuffer();
       const pdf = await window.pdfjsLib.getDocument({ data: buf }).promise;
-      let allTextForDate = '';
-      const cases = [];
-      const seenCodes = new Set();
-
-      function applyTestsFromSegment(sel, seg){
-        const segNoPcr = seg.replace(/hcv\s*[-–]?\s*(rna|pcr)|hcv\s+rna[^•\n]*/gi, '');
-        if(/hbs\s*ag|hbs/i.test(seg)) sel.HBs = true;
-        if(/hcv\s*ab|hcv\s*anti|\bhcv\b/i.test(segNoPcr)) sel.HCV = true;
-        if(/hiv/i.test(seg)) sel.HIV = true;
-        if(/vdrl|syphilis/i.test(seg)) sel.VDRL = true;
-        if(/west\s*nile|wnv/i.test(seg)) sel.WNV = true;
-        if(/hcv\s*[-–]?\s*(pcr|rna)|\bpcr\b/i.test(seg)) sel.HCVPCR = true;
-      }
-
-      function fixReversedArabicIfNeeded(name){
-        // Detect visually-reversed Arabic extracted by some PDF engines (e.g., "ميلعلا دبع بجر روشاع")
-        const s = String(name || '').trim();
-        if(!/[\u0600-\u06FF]/.test(s)) return s;
-        const words = s.split(/\s+/);
-        const revHints = words.filter(w => /(?:لا|ة)$/.test(w) === false && /^ة/.test(w) || /\Sلا$/.test(w)).length;
-        const normalHints = words.filter(w => /^ال\S/.test(w) || /\Sة$/.test(w)).length;
-        if(revHints > normalHints){
-          return words.reverse().map(w => w.split('').reverse().join('')).join(' ');
-        }
-        return s;
-      }
-
+      const pages = [];
       for(let p = 1; p <= pdf.numPages; p++){
         const page = await pdf.getPage(p);
         const vp = page.getViewport({ scale: 1 });
         const pageH = vp.height || 842;
         const content = await page.getTextContent();
-
-        // Convert PDF y (bottom-up) to top-down yTop so geometry matches visual reading order
-        const rawItems = content.items
+        const items = (content.items || [])
           .filter(it => it && String(it.str || '').trim() !== '')
-          .map(it => ({
-            str: String(it.str).replace(/[\u200E\u200F\u202A-\u202E\u2066-\u2069]/g, ''),
-            x: it.transform[4],
-            yTop: pageH - it.transform[5]
-          }))
-          .filter(it => it.str.trim() !== '');
-
-        // Group items into visual horizontal lines (within 7.0pt to keep Arabic+Latin baselines together)
-        rawItems.sort((a, b) => (Math.abs(a.yTop - b.yTop) > 7.0 ? a.yTop - b.yTop : a.x - b.x));
-        const lines = [];
-        rawItems.forEach(it => {
-          const last = lines[lines.length - 1];
-          if(last && Math.abs(last.y - it.yTop) <= 7.0){
-            last.items.push(it);
-            last.y = (last.y * (last.items.length - 1) + it.yTop) / last.items.length;
-          }else{
-            lines.push({ y: it.yTop, items: [it] });
-          }
-        });
-        lines.forEach(ln => {
-          ln.items.sort((a, b) => a.x - b.x);
-          ln.text = ln.items.map(it => it.str).join(' ').replace(/\s+/g, ' ').trim();
-          allTextForDate += ln.text + '\n';
-        });
-
-        // Detect table header row
-        let headerY = -1e9;
-        for(const ln of lines){
-          if(/patient\s*name/i.test(ln.text) && /age|medical\s*test/i.test(ln.text)){
-            headerY = ln.y;
-            break;
-          }
-        }
-
-        // Separate Patient rows (numeric codes OR Arabic/English names) vs Test-Name lines
-        const pRows = [];
-        const testLines = [];
-        lines.forEach(ln => {
-          if(ln.y <= headerY + 2) return;
-          const norm = bcNormDigits(ln.text);
-          const cm = norm.match(/\b(\d{6,14})\b/);
-          if(cm){
-            const code = cm[1];
-            const after = norm.slice(cm.index + cm[0].length);
-            const am = after.match(/\b(\d{1,3})\b/);
-            pRows.push({ y: ln.y, code, age: am ? am[1] : '' });
-          }else{
-            // Fallback for named patients (Arabic or English name): strip any test portion from right side directly
-            const beforeTests = norm.replace(/(?:•|\b(?:hbs|hcv|hiv|vdrl|syphilis|west\s*nile|wnv|pcr)\b).*$/i, '').trim();
-            const nm = beforeTests.match(/^(\d{1,3})\s+(.+?)\s+(\d{1,3})$/);
-            if(nm){
-              let rawName = nm[2].replace(/^[\s.\-–—•]+|[\s.\-–—•]+$/g, '').replace(/\s+/g, ' ').trim();
-              rawName = fixReversedArabicIfNeeded(rawName);
-              if(rawName.length >= 2 && /[\u0600-\u06FF\uFB50-\uFDFF\uFE70-\uFEFFa-zA-Z]{2,}/.test(rawName) && !/patient|medical|blockchain|date/i.test(rawName)){
-                pRows.push({ y: ln.y, code: rawName, age: nm[3] });
-              }
-            }
-          }
-          if(/hbs|hcv|pcr|hiv|vdrl|syphilis|west\s*nile|wnv/i.test(ln.text)){
-            testLines.push({ y: ln.y, text: ln.text });
-          }
-        });
-
-        // Cluster consecutive test lines inside the same table cell (vertical gap <= 22pt)
-        testLines.sort((a, b) => a.y - b.y);
-        let blocks = [];
-        testLines.forEach(tl => {
-          const prev = blocks[blocks.length - 1];
-          if(prev && (tl.y - prev.yMax) <= 22){
-            prev.yMax = tl.y;
-            prev.lines.push(tl);
-          }else{
-            blocks.push({ yMin: tl.y, yMax: tl.y, lines: [tl] });
-          }
-        });
-
-        pRows.sort((a, b) => a.y - b.y);
-
-        // Merge cross-page spillover test blocks at top of page into the previous page's last patient!
-        if(cases.length > 0 && blocks.length > 0){
-          const firstRowY = pRows.length ? pRows[0].y : 1e9;
-          const firstRowBlock = pRows.length
-            ? blocks.find(b => firstRowY >= b.yMin - 10 && firstRowY <= b.yMax + 10)
-            : null;
-          const orphanBlocks = [];
-          const keepBlocks = [];
-          blocks.forEach(b => {
-            if(b !== firstRowBlock && b.yMax < firstRowY - 10){
-              orphanBlocks.push(b);
-            }else{
-              keepBlocks.push(b);
-            }
+          .map(it => {
+            const tr = it.transform || [10, 0, 0, 10, 0, 0];
+            const fontSize = Math.hypot(tr[0] || 0, tr[1] || 0) || Math.abs(tr[3] || 10) || 10;
+            return {
+              str: String(it.str),
+              x: Number(tr[4]) || 0,
+              yTop: pageH - (Number(tr[5]) || 0),
+              width: Number(it.width) || 0,
+              fontSize
+            };
           });
-          if(orphanBlocks.length){
-            const extraSeg = orphanBlocks.map(b => b.lines.map(tl => tl.text).join(' ')).join(' ');
-            applyTestsFromSegment(cases[cases.length - 1].sel, extraSeg);
-          }
-          blocks = keepBlocks;
-        }
-
-        // Match each patient row to its exact test block (splitting if a block spans >1 patient row)
-        pRows.forEach((pr, idx) => {
-          if(seenCodes.has(pr.code)) return;
-          seenCodes.add(pr.code);
-
-          let chosenBlock = blocks.find(b => pr.y >= b.yMin - 10 && pr.y <= b.yMax + 10);
-          let assignedLines = [];
-          if(chosenBlock){
-            const prevRowY = idx > 0 ? pRows[idx - 1].y : -1e9;
-            const nextRowY = idx + 1 < pRows.length ? pRows[idx + 1].y : 1e9;
-            const othersInBlock = pRows.filter(o => o !== pr && o.y >= chosenBlock.yMin - 10 && o.y <= chosenBlock.yMax + 10);
-            if(othersInBlock.length){
-              const upperBound = (prevRowY + pr.y) / 2;
-              const lowerBound = (pr.y + nextRowY) / 2;
-              assignedLines = chosenBlock.lines.filter(tl => tl.y >= upperBound && tl.y <= lowerBound);
-            }else{
-              assignedLines = chosenBlock.lines;
-            }
-          }else if(blocks.length){
-            let best = null, bestDist = 65;
-            blocks.forEach(b => {
-              const dist = Math.abs(((b.yMin + b.yMax) / 2) - pr.y);
-              if(dist < bestDist){ bestDist = dist; best = b; }
-            });
-            if(best) assignedLines = best.lines;
-          }
-
-          const seg = assignedLines.map(tl => tl.text).join(' ');
-          const sel = { HBs:false, HCV:false, HIV:false, VDRL:false, WNV:false, HCVPCR:false };
-          applyTestsFromSegment(sel, seg);
-          if(!Object.values(sel).some(Boolean)) sel.WNV = true;
-          cases.push({ code: pr.code, age: pr.age, sel, val: { HBs:'', HCV:'', HIV:'', VDRL:'', WNV:'', HCVPCR:'' } });
-        });
+        pages.push({ items });
       }
-
-      // Extract date from collected text or filename
-      let dateStr = '';
-      const dm = allTextForDate.match(/Date\s*[:\-]?\s*([A-Za-z]+\s+\d{1,2},?\s+20\d{2}|\d{1,2}\s+[A-Za-z]+\s+20\d{2}|\d{1,2}[-\/]\d{1,2}[-\/]20\d{2})/i);
-      if(dm) dateStr = dm[1].trim();
-      else if(file && file.name){
-        const fm = file.name.match(/(\d{1,2}[-\/]\d{1,2}[-\/]20\d{2}|20\d{2}[-\/]\d{1,2}[-\/]\d{1,2})/);
-        if(fm) dateStr = fm[1];
+      if(window.AAHL && window.AAHL.clinical && typeof window.AAHL.clinical.parseBlockchainSpatialPages === 'function'){
+        return window.AAHL.clinical.parseBlockchainSpatialPages(pages, file ? file.name : '');
       }
-      const dateInfo = bcParseDateParts(dateStr);
-      // Fallback to text parser if spatial table detection found nothing
-      if(!cases.length) return parseBlockchainRequestText(allTextForDate, file ? file.name : '');
-      return { dateInfo, cases };
+      return { dateInfo: bcParseDateParts(''), cases: [] };
     }
 
-    async function extractTextFromImageFile(file, onProgress){
+    async function extractBlockchainCasesFromImageFile(file, onProgress){
       await loadScriptOnce(
         'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js',
         () => !!window.Tesseract
@@ -11473,7 +11279,22 @@
           }
         }
       });
-      return (res && res.data && res.data.text) ? res.data.text : '';
+      const data = (res && res.data) || {};
+      const words = Array.isArray(data.words) ? data.words : [];
+      if(words.length && window.AAHL && window.AAHL.clinical && typeof window.AAHL.clinical.parseBlockchainSpatialPages === 'function'){
+        const items = words
+          .filter(w => w && String(w.text || '').trim() !== '' && w.bbox)
+          .map(w => ({
+            str: String(w.text),
+            x: Number(w.bbox.x0) || 0,
+            yTop: ((Number(w.bbox.y0) || 0) + (Number(w.bbox.y1) || 0)) / 2,
+            width: Math.max(0, (Number(w.bbox.x1) || 0) - (Number(w.bbox.x0) || 0)),
+            fontSize: Math.max(8, (Number(w.bbox.y1) || 0) - (Number(w.bbox.y0) || 0))
+          }));
+        const spatial = window.AAHL.clinical.parseBlockchainSpatialPages([{ items }], file ? file.name : '');
+        if(spatial && spatial.cases && spatial.cases.length) return spatial;
+      }
+      return parseBlockchainRequestText(data.text || '', file ? file.name : '');
     }
 
     function setImportStatus(kind, htmlMsg){
@@ -11492,10 +11313,9 @@
         if(isPdf){
           parsed = await extractBlockchainCasesFromPdfFile(file);
         }else{
-          const rawText = await extractTextFromImageFile(file, pct => {
+          parsed = await extractBlockchainCasesFromImageFile(file, pct => {
             setImportStatus('loading', `<span>⏳ جاري قراءة الصورة (OCR)... <b>${pct}%</b></span>`);
           });
-          parsed = parseBlockchainRequestText(rawText, file.name);
         }
         if(!parsed.cases.length){
           setImportStatus('err', `<span>⚠️ لم يتم العثور على أكواد حالات داخل <b>${bcEsc(file.name)}</b>. تأكد من وضوح الملف أو جرب النسخ اليدوي.</span>`);

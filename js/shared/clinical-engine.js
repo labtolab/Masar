@@ -377,6 +377,286 @@
     return ch.join(' و') + ' جنيه مصري لا غير';
   }
 
+  /* ==================== BLOCKCHAIN REQUEST PARSERS (SPATIAL PDF/OCR + TEXT) ==================== */
+  const BC_TEST_LINE_RE = /h\s*b\s*s|h\s*c\s*v|p\s*c\s*r|h\s*i\s*v|v\s*d\s*r\s*l|syphilis|west\s*nile|w\s*n\s*v/i;
+
+  function bcApplyTestsFromSegment(sel, seg){
+    const s = String(seg || '');
+    const segNoPcr = s.replace(/h\s*c\s*v\s*[-–]?\s*(r\s*n\s*a|p\s*c\s*r)|h\s*c\s*v\s+r\s*n\s*a[^•\n]*/gi, '');
+    if(/h\s*b\s*s\s*a\s*g|h\s*b\s*s/i.test(s)) sel.HBs = true;
+    if(/h\s*c\s*v\s*a\s*b|h\s*c\s*v\s*anti|\bh\s*c\s*v\b/i.test(segNoPcr)) sel.HCV = true;
+    if(/h\s*i\s*v/i.test(s)) sel.HIV = true;
+    if(/v\s*d\s*r\s*l|syphilis/i.test(s)) sel.VDRL = true;
+    if(/west\s*nile|w\s*n\s*v/i.test(s)) sel.WNV = true;
+    if(/h\s*c\s*v\s*[-–]?\s*(p\s*c\s*r|r\s*n\s*a)|\bp\s*c\s*r\b/i.test(s)) sel.HCVPCR = true;
+  }
+
+  function bcFixReversedArabicIfNeeded(name){
+    const s = String(name || '').trim();
+    if(!/[\u0600-\u06FF]/.test(s)) return s;
+    const words = s.split(/\s+/);
+    const revHints = words.filter(w => /(?:لا|ة)$/.test(w) === false && /^ة/.test(w) || /\Sلا$/.test(w)).length;
+    const normalHints = words.filter(w => /^ال\S/.test(w) || /\Sة$/.test(w)).length;
+    if(revHints > normalHints){
+      return words.reverse().map(w => w.split('').reverse().join('')).join(' ');
+    }
+    return s;
+  }
+
+  function bcExtractDateFromTextOrFile(text, fileName){
+    let dateStr = '';
+    const dm = String(text || '').match(/Date\s*[:\-]?\s*([A-Za-z]+\s+\d{1,2},?\s+20\d{2}|\d{1,2}\s+[A-Za-z]+\s+20\d{2}|\d{1,2}[-\/]\d{1,2}[-\/]20\d{2})/i);
+    if(dm) dateStr = dm[1].trim();
+    else if(fileName){
+      const fm = String(fileName).match(/(\d{1,2}[-\/]\d{1,2}[-\/]20\d{2}|20\d{2}[-\/]\d{1,2}[-\/]\d{1,2})/);
+      if(fm) dateStr = fm[1];
+    }
+    return bcParseDateParts(dateStr);
+  }
+
+  function bcExtractAgeAfterCode(afterText){
+    // Strip test text so "HIV 1&2" never masquerades as patient age
+    const clean = String(afterText || '')
+      .replace(/(?:•|\b(?:h\s*b\s*s|h\s*c\s*v|h\s*i\s*v|v\s*d\s*r\s*l|syphilis|west\s*nile|w\s*n\s*v|p\s*c\s*r)\b).*$/i, '')
+      .replace(/\b([1-9])O\b/g, '$10')
+      .trim();
+    const am = clean.match(/(?:^|[\s|│┃\[\]\/\\:,.\-])(\d{1,3})(?=$|[\s|│┃\[\]\/\\:,.\-])/);
+    if(!am) return '';
+    const n = Number(am[1]);
+    return (n >= 0 && n <= 120) ? am[1] : '';
+  }
+
+  function bcJoinLineItemsSmart(items){
+    const sorted = items.slice().sort((a, b) => a.x - b.x);
+    let out = '';
+    for(let i = 0; i < sorted.length; i++){
+      const cur = sorted[i];
+      const str = String(cur.str || '');
+      if(!str) continue;
+      if(i === 0){
+        out = str;
+      }else{
+        const prev = sorted[i - 1];
+        const prevW = Number(prev.width) || 0;
+        const fs = Number(prev.fontSize) || Number(cur.fontSize) || 10;
+        const gap = prevW > 0 ? (cur.x - (prev.x + prevW)) : 999;
+        const needsSpace = !(prevW > 0 && gap < Math.max(1.2, fs * 0.16)) && !/\s$/.test(out) && !/^\s/.test(str);
+        out += (needsSpace ? ' ' : '') + str;
+      }
+    }
+    return out.replace(/\s+/g, ' ').trim();
+  }
+
+  function parseBlockchainSpatialPages(pages, fileName){
+    let allTextForDate = '';
+    const cases = [];
+    const seenCodes = new Set();
+
+    (pages || []).forEach(pg => {
+      const rawItems = ((pg && pg.items) || [])
+        .filter(it => it && String(it.str || '').trim() !== '')
+        .map(it => ({
+          str: String(it.str).replace(/[\u200E\u200F\u202A-\u202E\u2066-\u2069]/g, ''),
+          x: Number(it.x) || 0,
+          yTop: Number(it.yTop) || 0,
+          width: Number(it.width) || 0,
+          fontSize: Number(it.fontSize) || 10
+        }))
+        .filter(it => it.str.trim() !== '');
+
+      if(!rawItems.length) return;
+
+      // 1. Strictly transitive Y sort + anchor-based clustering (prevents TimSort mis-ordering & chain-drift)
+      rawItems.sort((a, b) => (a.yTop !== b.yTop ? a.yTop - b.yTop : a.x - b.x));
+      const lines = [];
+      rawItems.forEach(it => {
+        const last = lines[lines.length - 1];
+        const tol = Math.max(4.5, Math.min(6.0, (it.fontSize || 10) * 0.45));
+        if(last && Math.abs(last.anchorY - it.yTop) <= tol){
+          last.items.push(it);
+        }else{
+          lines.push({ anchorY: it.yTop, y: it.yTop, items: [it] });
+        }
+      });
+      lines.forEach(ln => {
+        const ys = ln.items.map(it => it.yTop).sort((a, b) => a - b);
+        ln.y = ys[Math.floor(ys.length / 2)];
+        ln.text = bcJoinLineItemsSmart(ln.items);
+        allTextForDate += ln.text + '\n';
+      });
+
+      // 2. Detect table header line without ever suppressing patient codes or test rows
+      let headerLine = null;
+      for(const ln of lines){
+        if(/patient\s*name/i.test(ln.text) && /age|medical\s*test/i.test(ln.text)){
+          headerLine = ln;
+          break;
+        }
+      }
+      const hasHeader = !!headerLine;
+      const headerY = headerLine ? headerLine.y : -1e9;
+
+      // 3. Separate Patient rows vs Test lines
+      const pRows = [];
+      const testLines = [];
+      lines.forEach(ln => {
+        if(ln === headerLine) return;
+        const norm = normDigits(ln.text);
+        const isTestLine = BC_TEST_LINE_RE.test(ln.text);
+        const beforeTests = norm.replace(/(?:•|\b(?:h\s*b\s*s|h\s*c\s*v|h\s*i\s*v|v\s*d\s*r\s*l|syphilis|west\s*nile|w\s*n\s*v|p\s*c\s*r)\b).*$/i, '').trim();
+        const codeMatches = [...(beforeTests || norm).matchAll(/(?<!\d)(\d{6,14})(?!\d)/g)];
+        const isMetaHeader = hasHeader && ln.y < headerY && !codeMatches.length && !isTestLine;
+        if(isMetaHeader) return;
+
+        if(codeMatches.length && !/^(?:tel|phone|mob|fax)\b/i.test(beforeTests)){
+          codeMatches.forEach(cm => {
+            const code = cm[1];
+            const after = (beforeTests || norm).slice(cm.index + cm[0].length);
+            pRows.push({ y: ln.y, code, age: bcExtractAgeAfterCode(after) });
+          });
+        }else if(!hasHeader || ln.y > headerY){
+          // Named patient fallback (Arabic or English name with optional | separators)
+          const cleanedLeft = beforeTests.replace(/[|│┃\[\]]/g, ' ').replace(/\s+/g, ' ').trim();
+          const nm = cleanedLeft.match(/^(\d{1,3})\s+(.+?)\s+(\d{1,3})$/);
+          if(nm){
+            let rawName = nm[2].replace(/^[\s.\-–—•]+|[\s.\-–—•]+$/g, '').replace(/\s+/g, ' ').trim();
+            rawName = bcFixReversedArabicIfNeeded(rawName);
+            if(rawName.length >= 2 && /[\u0600-\u06FF\uFB50-\uFDFF\uFE70-\uFEFFa-zA-Z]{2,}/.test(rawName) && !/patient|medical|blockchain|date/i.test(rawName)){
+              pRows.push({ y: ln.y, code: rawName, age: nm[3] });
+            }
+          }
+        }
+        if(isTestLine){
+          testLines.push({ y: ln.y, text: ln.text });
+        }
+      });
+
+      pRows.sort((a, b) => a.y - b.y);
+      testLines.sort((a, b) => a.y - b.y);
+
+      // Compute typical row pitch on this page (handles both multi-row and 1-row pages like Page 2)
+      let rowPitch = 65;
+      if(pRows.length >= 2){
+        const gaps = [];
+        for(let i = 1; i < pRows.length; i++){
+          const g = pRows[i].y - pRows[i - 1].y;
+          if(g > 10) gaps.push(g);
+        }
+        if(gaps.length){
+          gaps.sort((a, b) => a - b);
+          rowPitch = gaps[Math.floor(gaps.length / 2)];
+        }
+      }
+      const halfCellAllowance = Math.max(55, rowPitch * 0.72);
+
+      // 4. Cross-page spillover ONLY when the new page does NOT have a repeated table header
+      let spilloverCutoffY = hasHeader ? headerY : -1e9;
+      if(cases.length > 0 && !hasHeader && testLines.length > 0){
+        if(pRows.length === 0){
+          const extraSeg = testLines.map(tl => tl.text).join(' ');
+          bcApplyTestsFromSegment(cases[cases.length - 1].sel, extraSeg);
+          return;
+        }
+        spilloverCutoffY = pRows[0].y - halfCellAllowance;
+        const spilloverLines = testLines.filter(tl => tl.y < spilloverCutoffY);
+        if(spilloverLines.length){
+          bcApplyTestsFromSegment(cases[cases.length - 1].sel, spilloverLines.map(tl => tl.text).join(' '));
+        }
+      }
+
+      // 5. Voronoi / midpoint vertical band assignment (handles vertically-centered cells accurately on every page)
+      pRows.forEach((pr, idx) => {
+        if(seenCodes.has(pr.code)) return;
+        seenCodes.add(pr.code);
+
+        const upperBound = idx > 0
+          ? (pRows[idx - 1].y + pr.y) / 2
+          : spilloverCutoffY;
+        const lowerBound = (idx + 1 < pRows.length)
+          ? (pr.y + pRows[idx + 1].y) / 2
+          : (pr.y + Math.max(110, rowPitch * 0.95));
+
+        const assigned = testLines.filter(tl => tl.y >= upperBound && tl.y <= lowerBound);
+        const seg = assigned.map(tl => tl.text).join(' ');
+        const sel = { HBs:false, HCV:false, HIV:false, VDRL:false, WNV:false, HCVPCR:false };
+        bcApplyTestsFromSegment(sel, seg);
+        if(!Object.values(sel).some(Boolean)) sel.WNV = true;
+        cases.push({ code: pr.code, age: pr.age, sel, val: { HBs:'', HCV:'', HIV:'', VDRL:'', WNV:'', HCVPCR:'' } });
+      });
+    });
+
+    const dateInfo = bcExtractDateFromTextOrFile(allTextForDate, fileName);
+    if(!cases.length) return parseBlockchainRequestText(allTextForDate, fileName);
+    return { dateInfo, cases };
+  }
+
+  function parseBlockchainRequestText(rawText, fileName){
+    const text = String(rawText || '').replace(/\r/g, '\n');
+    const dateInfo = bcExtractDateFromTextOrFile(text, fileName);
+    const norm = normDigits(text);
+    const rawLines = norm.split('\n');
+
+    // Locate every patient row line (tolerating OCR pipes |, brackets, missing/OCR-noisy age)
+    const pRows = [];
+    const testLines = [];
+    const seen = new Set();
+
+    rawLines.forEach((line, lineIdx) => {
+      const trimmed = line.trim();
+      if(!trimmed) return;
+      if(/patient\s*name/i.test(trimmed) && /age|medical\s*test/i.test(trimmed)) return;
+      const isTest = BC_TEST_LINE_RE.test(trimmed);
+      if(isTest) testLines.push({ lineIdx, text: trimmed });
+
+      const beforeTests = trimmed.replace(/(?:•|\b(?:h\s*b\s*s|h\s*c\s*v|h\s*i\s*v|v\s*d\s*r\s*l|syphilis|west\s*nile|w\s*n\s*v|p\s*c\s*r)\b).*$/i, '').trim();
+      const codeMatches = [...(beforeTests || trimmed).matchAll(/(?<!\d)(\d{6,14})(?!\d)/g)];
+      if(codeMatches.length && !/^(?:tel|phone|mob|fax)\b/i.test(beforeTests)){
+        codeMatches.forEach(cm => {
+          const code = cm[1];
+          if(seen.has(code)) return;
+          seen.add(code);
+          const after = (beforeTests || trimmed).slice(cm.index + cm[0].length);
+          pRows.push({ lineIdx, code, age: bcExtractAgeAfterCode(after) });
+        });
+      }else{
+        const cleaned = beforeTests.replace(/[|│┃\[\]]/g, ' ').replace(/\s+/g, ' ').trim();
+        const nm = cleaned.match(/^(\d{1,3})\s+([\u0600-\u06FFa-zA-Z][\u0600-\u06FFa-zA-Z\s.\-]{1,45}?)\s+(\d{1,3})$/);
+        if(nm){
+          let rawName = nm[2].replace(/^[\s.\-–—•]+|[\s.\-–—•]+$/g, '').replace(/\s+/g, ' ').trim();
+          rawName = bcFixReversedArabicIfNeeded(rawName);
+          if(rawName.length >= 2 && !/patient|medical|blockchain|date/i.test(rawName) && !seen.has(rawName)){
+            seen.add(rawName);
+            pRows.push({ lineIdx, code: rawName, age: nm[3] });
+          }
+        }
+      }
+    });
+
+    // Detect vertically-centered table layout (a test line appears immediately before the first patient row)
+    const centeredAbove = pRows.length > 0 && testLines.some(tl => tl.lineIdx < pRows[0].lineIdx && tl.lineIdx >= pRows[0].lineIdx - 2);
+
+    const cases = pRows.map((pr, idx) => {
+      const prevIdx = idx > 0 ? pRows[idx - 1].lineIdx : -1e9;
+      const nextIdx = (idx + 1 < pRows.length) ? pRows[idx + 1].lineIdx : 1e9;
+      let assigned;
+      if(centeredAbove){
+        // In vertically-centered rows (e.g. HBs above, Code+HCV middle, HIV below), split by nearest midpoint
+        const upper = idx > 0 ? (prevIdx + pr.lineIdx) / 2 : Math.max(0, pr.lineIdx - 2);
+        const lower = (idx + 1 < pRows.length) ? (pr.lineIdx + nextIdx) / 2 : (pr.lineIdx + 5);
+        assigned = testLines.filter(tl => tl.lineIdx > upper && tl.lineIdx <= lower || (idx === 0 && tl.lineIdx >= upper && tl.lineIdx <= lower));
+      }else{
+        assigned = testLines.filter(tl => tl.lineIdx >= pr.lineIdx && tl.lineIdx < nextIdx);
+      }
+      const seg = assigned.map(tl => tl.text).join(' ');
+      const sel = { HBs:false, HCV:false, HIV:false, VDRL:false, WNV:false, HCVPCR:false };
+      bcApplyTestsFromSegment(sel, seg);
+      if(!Object.values(sel).some(Boolean)) sel.WNV = true;
+      return { code: pr.code, age: pr.age, sel, val: { HBs:'', HCV:'', HIV:'', VDRL:'', WNV:'', HCVPCR:'' } };
+    });
+
+    return { dateInfo, cases };
+  }
+
   AAHL.clinical = Object.freeze({
     BC_TESTS,
     BC_VIRSET,
@@ -397,6 +677,9 @@
     bcBuildCommentBlockHTML,
     bcMergeCaseRecord,
     bcMergeCaseArrays,
+    bcApplyTestsFromSegment,
+    parseBlockchainSpatialPages,
+    parseBlockchainRequestText,
     arabicMoneyWords
   });
 })(typeof globalThis !== 'undefined' ? globalThis : window);

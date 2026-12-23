@@ -628,3 +628,93 @@ test('All standalone portal HTML pages (b, r, p, v, micro) boot cleanly with zer
   }
 });
 
+test('AAHL.clinical.parseBlockchainSpatialPages extracts all 8 cases across 2 pages with split runs & Page-2 header', () => {
+  const { win } = loadSharedModules();
+  const c = win.AAHL.clinical;
+
+  const page1Codes = ['126126141', '126126142', '126126143', '126126144', '126126145', '126126133', '126126134'];
+  const p1Items = [
+    { str: 'Blockchain Labs', x: 200, yTop: 60, width: 120, fontSize: 16 },
+    { str: 'Date: December 23, 2026', x: 210, yTop: 110, width: 140, fontSize: 10 },
+    { str: '#', x: 60, yTop: 150, width: 10, fontSize: 11 },
+    { str: 'Patient Name', x: 120, yTop: 150, width: 80, fontSize: 11 },
+    { str: 'Age', x: 270, yTop: 150, width: 25, fontSize: 11 },
+    { str: 'Medical Tests', x: 350, yTop: 150, width: 90, fontSize: 11 }
+  ];
+
+  page1Codes.forEach((code, i) => {
+    const midY = 200 + i * 70;
+    p1Items.push({ str: String(i + 1), x: 60, yTop: midY, width: 8, fontSize: 11 });
+    if(code === '126126142'){
+      // Simulate PDF.js splitting the patient code into 2 adjacent runs with tiny gap
+      p1Items.push({ str: '12612', x: 120, yTop: midY, width: 30, fontSize: 11 });
+      p1Items.push({ str: '6142', x: 150.4, yTop: midY, width: 24, fontSize: 11 });
+    }else{
+      p1Items.push({ str: code, x: 120, yTop: midY, width: 55, fontSize: 11 });
+    }
+    p1Items.push({ str: '30', x: 270, yTop: midY, width: 14, fontSize: 11 });
+    p1Items.push({ str: '• HBs Ag.', x: 350, yTop: midY - 16, width: 55, fontSize: 10 });
+    p1Items.push({ str: '• HCV AB', x: 350, yTop: midY, width: 55, fontSize: 10 });
+    p1Items.push({ str: '• HIV 1&2 Ag/Ab Combo', x: 350, yTop: midY + 16, width: 120, fontSize: 10 });
+  });
+
+  // Page 2: repeated table header + row #8 (126126135) with split "HB" + "s Ag."
+  const p2Items = [
+    { str: '#', x: 60, yTop: 90, width: 10, fontSize: 11 },
+    { str: 'Patient Name', x: 120, yTop: 90, width: 80, fontSize: 11 },
+    { str: 'Age', x: 270, yTop: 90, width: 25, fontSize: 11 },
+    { str: 'Medical Tests', x: 350, yTop: 90, width: 90, fontSize: 11 },
+    { str: '8', x: 60, yTop: 145, width: 8, fontSize: 11 },
+    { str: '126126135', x: 120, yTop: 145, width: 55, fontSize: 11 },
+    { str: '30', x: 270, yTop: 145, width: 14, fontSize: 11 },
+    { str: '• HB', x: 350, yTop: 127, width: 22, fontSize: 10 },
+    { str: 's Ag.', x: 372.3, yTop: 127, width: 25, fontSize: 10 },
+    { str: '• HCV AB', x: 350, yTop: 145, width: 55, fontSize: 10 },
+    { str: '• HIV 1&2 Ag/Ab Combo', x: 350, yTop: 163, width: 120, fontSize: 10 }
+  ];
+
+  const parsed = plain(c.parseBlockchainSpatialPages([{ items: p1Items }, { items: p2Items }], 'Lab_Patient_Report.pdf'));
+  assert.equal(parsed.dateInfo.dateKey, '2026-12-23');
+  assert.equal(parsed.cases.length, 8);
+  assert.deepEqual(
+    parsed.cases.map(x => x.code),
+    ['126126141', '126126142', '126126143', '126126144', '126126145', '126126133', '126126134', '126126135']
+  );
+  for(const cs of parsed.cases){
+    assert.equal(cs.age, '30', `Age mismatch on ${cs.code}`);
+    assert.equal(cs.sel.HBs, true, `HBs Ag must be checked on ${cs.code}`);
+    assert.equal(cs.sel.HCV, true, `HCV AB must be checked on ${cs.code}`);
+    assert.equal(cs.sel.HIV, true, `HIV must be checked on ${cs.code}`);
+  }
+});
+
+test('AAHL.clinical.parseBlockchainRequestText handles OCR pipes, missing/noisy age, and vertically-centered rows', () => {
+  const { win } = loadSharedModules();
+  const c = win.AAHL.clinical;
+  const ocrText = [
+    'Blockchain Labs',
+    'Date: December 23, 2026',
+    '# | Patient Name | Age | Medical Tests',
+    '• HBs Ag.',
+    '1 | 126126141 | 30 | • HCV AB',
+    '• HIV 1&2 Ag/Ab Combo',
+    '• HBs Ag.',
+    '2 | 126126142 | 3O | • HCV AB',
+    '• HIV 1&2 Ag/Ab Combo',
+    '• HBs Ag.',
+    '8 | 126126135 | 30 | • HCV AB',
+    '• HIV 1&2 Ag/Ab Combo'
+  ].join('\n');
+
+  const parsed = plain(c.parseBlockchainRequestText(ocrText, 'report.png'));
+  assert.equal(parsed.cases.length, 3);
+  assert.deepEqual(parsed.cases.map(x => x.code), ['126126141', '126126142', '126126135']);
+  assert.equal(parsed.cases[1].age, '30');
+  for(const cs of parsed.cases){
+    assert.equal(cs.sel.HBs, true, `OCR HBs Ag must be checked on ${cs.code}`);
+    assert.equal(cs.sel.HCV, true, `OCR HCV AB must be checked on ${cs.code}`);
+    assert.equal(cs.sel.HIV, true, `OCR HIV must be checked on ${cs.code}`);
+  }
+});
+
+
