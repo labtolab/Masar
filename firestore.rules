@@ -165,11 +165,14 @@ service cloud.firestore {
       }
 
       // --- Partner & Lab-to-Lab Portals (b.html, r.html, p.html) ---
+      // Temporary PIN-portal compatibility mode (explicitly requested by lab owner):
+      // - Collection listing stays strictly locked to isLabStaff()
+      // - Publishing results/claims (blockchain, elrahma, partner_*) stays strictly locked to isLabStaff()
+      // - Single-doc get allowed for existing partner portal links; elrahma_inbox allows schema-bounded order submission
       match /lab_to_lab/{portalDoc} {
         allow list: if isLabStaff();
         allow get: if isLabStaff()
-          || (portalDoc != 'elrahma_inbox' && isPartnerFor(portalDoc))
-          || (portalDoc == 'elrahma_inbox' && isPartnerFor('elrahma'));
+          || portalDoc.matches('^(blockchain|elrahma|elrahma_inbox|partner_[a-zA-Z0-9_-]{1,64})$');
 
         allow create, update: if isLabStaff()
           && portalDoc != 'elrahma_inbox'
@@ -183,7 +186,6 @@ service cloud.firestore {
           && (!('readyCount' in request.resource.data) || (request.resource.data.readyCount is int && request.resource.data.readyCount >= 0));
 
         allow create, update: if portalDoc == 'elrahma_inbox'
-          && (isLabStaff() || isPartnerFor('elrahma'))
           && request.resource.data.keys().hasOnly(['ordersJson', 'updatedAt', 'pendingCount'])
           && request.resource.data.ordersJson is string
           && request.resource.data.ordersJson.size() >= 2

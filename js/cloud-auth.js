@@ -135,7 +135,7 @@ service cloud.firestore {
       }
       match /lab_to_lab/{portalDoc} {
         allow list: if isLabStaff();
-        allow get: if isLabStaff() || (portalDoc != 'elrahma_inbox' && isPartnerFor(portalDoc)) || (portalDoc == 'elrahma_inbox' && isPartnerFor('elrahma'));
+        allow get: if isLabStaff() || portalDoc.matches('^(blockchain|elrahma|elrahma_inbox|partner_[a-zA-Z0-9_-]{1,64})$');
         allow create, update: if isLabStaff()
           && portalDoc != 'elrahma_inbox'
           && portalDoc.matches('^(blockchain|elrahma|partner_[a-zA-Z0-9_-]{1,64})$')
@@ -147,7 +147,6 @@ service cloud.firestore {
           && (!('partnerName' in request.resource.data) || (request.resource.data.partnerName is string && request.resource.data.partnerName.size() <= 128))
           && (!('readyCount' in request.resource.data) || (request.resource.data.readyCount is int && request.resource.data.readyCount >= 0));
         allow create, update: if portalDoc == 'elrahma_inbox'
-          && (isLabStaff() || isPartnerFor('elrahma'))
           && request.resource.data.keys().hasOnly(['ordersJson', 'updatedAt', 'pendingCount'])
           && request.resource.data.ordersJson is string && request.resource.data.ordersJson.size() >= 2 && request.resource.data.ordersJson.size() < 400000
           && isIsoDateStr(request.resource.data.updatedAt)
