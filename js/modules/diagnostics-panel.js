@@ -108,7 +108,11 @@
       root.AAHL.events.on('outbox:changed', refreshSummary);
       root.AAHL.events.on('diag:log', refreshSummary);
       root.AAHL.events.on('module:booted', refreshSummary);
+      root.AAHL.events.on('view:changed', (ev) => {
+        if(ev && ev.view === 'settings') refreshSummary();
+      });
     }
+    refreshSummary();
     setTimeout(refreshSummary, 400);
   });
 })(typeof globalThis !== 'undefined' ? globalThis : window);

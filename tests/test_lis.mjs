@@ -457,3 +457,174 @@ test('All HTML portals, modular scripts, version parity, and security invariants
   assert.ok(coreJs.includes("document.getElementById('activeRoleSelect')"), 'approveVisitSafely must read activeRoleSelect');
   assert.ok(coreJs.includes('window.AAHL.bootModules'), 'js/lis-core.js must boot extracted domain modules');
 });
+
+function createDomHarnessForHtml(htmlFile){
+  const html = read(htmlFile);
+  const idSet = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]));
+  const makeEl = (id, tag = 'div') => {
+    const listeners = {};
+    const attrs = {};
+    const classes = new Set();
+    const el = {
+      id, tagName: tag.toUpperCase(), parentNode: null,
+      style: new Proxy({}, { get: () => '', set: () => true }),
+      dataset: new Proxy({}, { get: (t, k) => t[k], set: (t, k, v) => { t[k] = v; return true; } }),
+      classList: {
+        add: (...c) => c.forEach(x => classes.add(x)),
+        remove: (...c) => c.forEach(x => classes.delete(x)),
+        toggle: (c, f) => {
+          if(f === undefined){ if(classes.has(c)) classes.delete(c); else classes.add(c); }
+          else if(f) classes.add(c); else classes.delete(c);
+        },
+        contains: c => classes.has(c)
+      },
+      value: '', textContent: '', innerHTML: '', checked: false, disabled: false,
+      options: [], selectedIndex: 0, files: [], children: [],
+      addEventListener: (ev, fn) => { (listeners[ev] ||= []).push(fn); },
+      removeEventListener: () => {},
+      dispatchEvent: () => true,
+      click: () => { (listeners.click || []).forEach(fn => fn({ target: el, currentTarget: el, preventDefault(){}, stopPropagation(){} })); },
+      focus: () => {}, blur: () => {}, select: () => {}, scrollIntoView: () => {},
+      getAttribute: k => (k in attrs ? attrs[k] : null),
+      setAttribute: (k, v) => { attrs[k] = String(v); },
+      removeAttribute: k => { delete attrs[k]; },
+      hasAttribute: k => k in attrs,
+      appendChild: c => { if(c) c.parentNode = el; return c; },
+      removeChild: c => c,
+      replaceChild: (n, o) => { if(n) n.parentNode = el; return o; },
+      insertBefore: c => c,
+      remove: () => {},
+      cloneNode: () => makeEl(id, tag),
+      closest: () => null,
+      matches: () => false,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      getBoundingClientRect: () => ({ top: 0, left: 0, width: 100, height: 30, right: 100, bottom: 30 }),
+      getContext: () => ({ clearRect(){}, fillRect(){}, beginPath(){}, moveTo(){}, lineTo(){}, stroke(){}, fill(){}, fillText(){}, arc(){}, save(){}, restore(){}, measureText: () => ({ width: 10 }) })
+    };
+    return el;
+  };
+  const elMap = new Map();
+  const rootParent = makeEl('rootParent');
+  for(const id of idSet){ const e = makeEl(id); e.parentNode = rootParent; elMap.set(id, e); }
+  const storage = {};
+  const pendingTimers = [];
+  const doc = {
+    readyState: 'complete',
+    body: makeEl('body', 'body'),
+    head: makeEl('head', 'head'),
+    documentElement: makeEl('html', 'html'),
+    hidden: false,
+    title: '',
+    getElementById: id => elMap.get(id) || null,
+    querySelector: sel => { const m = sel.match(/^#([A-Za-z0-9_-]+)$/); return m ? (elMap.get(m[1]) || null) : null; },
+    querySelectorAll: () => [],
+    createElement: tag => { const e = makeEl('', tag); e.parentNode = rootParent; return e; },
+    createTextNode: t => ({ textContent: t }),
+    createDocumentFragment: () => makeEl('frag', 'frag'),
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    execCommand: () => true
+  };
+  const win = {
+    console, Math, Date, JSON, Object, Array, Map, Set, RegExp, Error, TypeError, RangeError,
+    Number, String, Boolean, Promise, Proxy, Reflect, Symbol,
+    parseInt, parseFloat, isNaN, isFinite, encodeURIComponent, decodeURIComponent, encodeURI, decodeURI,
+    btoa: s => Buffer.from(String(s), 'binary').toString('base64'),
+    atob: s => Buffer.from(String(s), 'base64').toString('binary'),
+    setTimeout: (fn, ms) => { pendingTimers.push({ fn, ms }); return pendingTimers.length; },
+    clearTimeout: () => {},
+    setInterval: () => 1,
+    clearInterval: () => {},
+    requestAnimationFrame: () => 1,
+    cancelAnimationFrame: () => {},
+    document: doc,
+    localStorage: {
+      getItem: k => (k in storage ? storage[k] : null),
+      setItem: (k, v) => { storage[k] = String(v); },
+      removeItem: k => { delete storage[k]; },
+      clear: () => { for(const k of Object.keys(storage)) delete storage[k]; }
+    },
+    sessionStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {}, clear: () => {} },
+    navigator: {
+      onLine: true,
+      userAgent: 'Mozilla/5.0',
+      clipboard: { writeText: async () => {} },
+      serviceWorker: { register: async () => ({ update: async () => {} }), addEventListener: () => {} }
+    },
+    location: { href: `https://labtolab.github.io/Masar/${htmlFile}`, origin: 'https://labtolab.github.io', pathname: `/Masar/${htmlFile}`, search: '', hash: '', reload: () => {} },
+    history: { replaceState: () => {}, pushState: () => {} },
+    innerWidth: 1280, innerHeight: 800,
+    matchMedia: () => ({ matches: false, addEventListener: () => {} }),
+    fetch: async () => ({ ok: false, status: 404, json: async () => ({}), text: async () => '' }),
+    URL: { createObjectURL: () => 'blob:mock', revokeObjectURL: () => {} },
+    URLSearchParams,
+    Blob: class Blob { constructor(p, o){ this.parts = p; this.type = (o && o.type) || ''; this.size = 10; } },
+    File: class File { constructor(p, n, o){ this.parts = p; this.name = n; this.type = (o && o.type) || ''; } },
+    FileReader: class FileReader {},
+    MutationObserver: class MutationObserver { observe(){} disconnect(){} },
+    ResizeObserver: class ResizeObserver { observe(){} disconnect(){} },
+    CustomEvent: class CustomEvent { constructor(t, o){ this.type = t; this.detail = o && o.detail; } },
+    Event: class Event { constructor(t){ this.type = t; } },
+    AbortController: globalThis.AbortController,
+    crypto: globalThis.crypto,
+    TextEncoder, TextDecoder,
+    Uint8Array, Int8Array, Uint16Array, Uint32Array, Float32Array, Float64Array, ArrayBuffer, DataView,
+    confirm: () => false, alert: () => {}, prompt: () => null, print: () => {},
+    addEventListener: () => {}, removeEventListener: () => {}, postMessage: () => {}
+  };
+  win.window = win;
+  win.self = win;
+  win.globalThis = win;
+  win.parent = win;
+  win.top = win;
+  return { html, win, ctx: vm.createContext(win), elMap, pendingTimers };
+}
+
+test('Full index.html boot executes all 7 domain modules with zero runtime errors', () => {
+  const { html, win, ctx, elMap, pendingTimers } = createDomHarnessForHtml('index.html');
+  const extScripts = [...html.matchAll(/<script\s+[^>]*src="([^"]+)"[^>]*>/g)]
+    .map(m => m[1].split('?')[0])
+    .filter(s => !s.startsWith('http'));
+
+  assert.ok(extScripts.includes('js/lis-core.js'), 'index.html must load js/lis-core.js');
+  for(const s of extScripts){
+    assert.doesNotThrow(() => vm.runInContext(read(s), ctx, { filename: s }), `Runtime error booting ${s}`);
+  }
+  for(const t of pendingTimers){
+    assert.doesNotThrow(() => {
+      const r = t.fn();
+      if(r && typeof r.catch === 'function') r.catch(() => {});
+    }, 'Deferred startup timer threw synchronously');
+  }
+
+  const mods = win.AAHL.listModules();
+  assert.equal(mods.length, 7, `Expected 7 domain modules, got ${mods.length}`);
+  assert.equal(win.AAHL.diag.getLogs('error').length, 0, 'Expected zero module boot errors in AAHL.diag');
+  assert.equal(Number(elMap.get('scStatTests').textContent), 296, 'Command Center must populate 296 catalog tests');
+  assert.ok(Number(elMap.get('scStatFormulas').textContent) >= 25, 'Command Center must populate >= 25 active formulas');
+  assert.ok(String(elMap.get('diagModulesLbl').textContent).includes('7'), 'Diagnostics panel must display 7 active modules');
+  assert.equal(typeof win.scInitControlCenter, 'function');
+  assert.equal(typeof win.aahlEvaluateCdss, 'function');
+  assert.equal(typeof win.aahlIdbPutState, 'function');
+  assert.equal(typeof win.aahlBroadcastStateSync, 'function');
+  assert.equal(typeof win.buildElrahmaPriceBreakdown, 'function');
+});
+
+test('All standalone portal HTML pages (b, r, p, v, micro) boot cleanly with zero exceptions', () => {
+  for(const page of ['b.html', 'r.html', 'p.html', 'v.html', 'micro.html']){
+    const { html, ctx } = createDomHarnessForHtml(page);
+    const extScripts = [...html.matchAll(/<script\s+[^>]*src="([^"]+)"[^>]*>/g)]
+      .map(m => m[1].split('?')[0])
+      .filter(s => !s.startsWith('http'));
+    for(const s of extScripts){
+      assert.doesNotThrow(() => vm.runInContext(read(s), ctx, { filename: `${page} -> ${s}` }));
+    }
+    const inlineScripts = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)].map(m => m[1]);
+    inlineScripts.forEach((code, idx) => {
+      if(!code.trim()) return;
+      assert.doesNotThrow(() => vm.runInContext(code, ctx, { filename: `${page}#inline-${idx}` }));
+    });
+  }
+});
+

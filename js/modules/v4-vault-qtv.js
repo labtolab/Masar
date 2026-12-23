@@ -6,7 +6,7 @@
   'use strict';
   if(!root.AAHL || typeof root.AAHL.registerModule !== 'function') return;
   root.AAHL.registerModule('v4-vault-qtv', function(ctx){
-  const { STORAGE_KEY, saveState, renderAll, getPatient, getCatalogMap, toast, esc, lsGet, ensureDefaults } = ctx;
+  const { STORAGE_KEY, saveState, renderAll, getPatient, getCatalogMap, toast, esc, lsGet, triggerBlobDownload } = ctx;
   /* ==================== LIS v4.0: DUAL-SCREEN LIVE SYNC + QUEUE TV + TIME-MACHINE + AES-256 VAULT ==================== */
   (function initAahlV4Engine(){
     const TAB_ID = 'tab_' + Math.random().toString(36).slice(2, 10) + '_' + Date.now();
@@ -54,7 +54,6 @@
         if(!fresh || typeof fresh !== 'object') return;
         suppressBroadcast = true;
         ctx.setState(fresh);
-        try{ ensureDefaults(); }catch(_e){}
         if(typeof renderAll === 'function') renderAll();
         if(qtvOpen) renderQueueTvBoard(true);
         const dot = document.getElementById('dualSyncDot');
@@ -372,11 +371,9 @@
         if(!raw){ toast('تعذّر العثور على بيانات اللقطة', 'err'); return; }
         try{
           const parsed = JSON.parse(raw);
-          const keepGem = (state && state.settings && state.settings.geminiApiKey) || '';
-          state = parsed;
-          if(keepGem && state.settings && !state.settings.geminiApiKey) state.settings.geminiApiKey = keepGem;
-          window.state = state;
-          try{ ensureDefaults(); }catch(_){}
+          const keepGem = (window.state && window.state.settings && window.state.settings.geminiApiKey) || '';
+          if(keepGem && parsed.settings && !parsed.settings.geminiApiKey) parsed.settings.geminiApiKey = keepGem;
+          ctx.setState(parsed);
           saveState();
           if(typeof renderAll === 'function') renderAll();
           toast('⏪ تم الاسترجاع بنجاح من آلة الزمن!', 'ok');
@@ -494,7 +491,6 @@
         const keepGem = (state && state.settings && state.settings.geminiApiKey) || '';
         if(keepGem && restored.settings && !restored.settings.geminiApiKey) restored.settings.geminiApiKey = keepGem;
         ctx.setState(restored);
-        try{ ensureDefaults(); }catch(_){}
         saveState();
         if(typeof renderAll === 'function') renderAll();
         toast(`🔓 تم فك تشفير واسترجاع الخزنة بنجاح (${(state.visits||[]).length} زيارة)`, 'ok');

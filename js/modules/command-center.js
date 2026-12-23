@@ -731,9 +731,9 @@
   };
 
   if(document.readyState === 'loading'){
-    document.addEventListener('DOMContentLoaded', () => setTimeout(window.scInitControlCenter, 80));
+    document.addEventListener('DOMContentLoaded', () => window.scInitControlCenter());
   } else {
-    setTimeout(window.scInitControlCenter, 80);
+    window.scInitControlCenter();
   }
 })();
 /* ==================== END COMMAND DARK CONTROL CENTER ==================== */

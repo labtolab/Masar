@@ -1889,6 +1889,8 @@
     try{ window.scrollTo({ top: 0, behavior: 'instant' }); }catch(_){ window.scrollTo(0, 0); }
     renderAll();
     if(viewName==='lab2lab' && typeof window.rhRefreshLab2Lab==='function') try{ window.rhRefreshLab2Lab(); }catch(_){}
+    if(viewName==='settings' && typeof window.scInitControlCenter==='function') try{ window.scInitControlCenter(); }catch(_){}
+    if(window.AAHL && window.AAHL.events) window.AAHL.events.emit('view:changed', { view: viewName });
   }
 
   /* ==================== RENDER: VISITS & KPIs ==================== */
@@ -14840,11 +14842,12 @@
         STORAGE_KEY,
         BUNDLES,
         DEFAULT_CATALOG,
-        saveState, renderAll, renderVisits, renderBench, renderPatients,
+        saveState, renderAll, renderVisits, renderBench, renderPatientsDir,
         getPatient, getCatalogMap, getEffectiveTestPrice, getEffectiveBundlePrice,
-        isBundleDisabledForPartner, toast, esc, switchView, todayISO, uid,
-        lsGet, lsSet, ensureDefaults, syncWithFirebase, pullFromFirebase,
-        runAutoFormulas, evalFlag, resolveTestSpec,
+        isBundleDisabledForPartner, toast, esc, switchView,
+        todayISO: () => new Date().toISOString().slice(0, 10),
+        lsGet, lsSet, syncWithFirebase, pullFromFirebase,
+        runAutoFormulas, evalFlag, resolveTestSpec, triggerBlobDownload,
         get isElrahmaVisit(){ return window.isElrahmaVisit; }
       });
     }
