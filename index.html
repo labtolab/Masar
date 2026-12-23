@@ -3,16 +3,16 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>AAHL Lab — Clinical Laboratory Information System (LIS v4.54)</title>
+<title>AAHL Lab — Clinical Laboratory Information System (LIS v4.55)</title>
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles/tokens.css?v=4.54">
-<link rel="stylesheet" href="styles.css?v=4.54">
-<script src="catalog.js?v=4.54"></script>
+<link rel="stylesheet" href="styles/tokens.css?v=4.55">
+<link rel="stylesheet" href="styles.css?v=4.55">
+<script src="catalog.js?v=4.55"></script>
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#0f172a">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -21,7 +21,7 @@
   <link rel="apple-touch-icon" href="icon-192.png">
 </head>
 <body class="aahl-locked">
-<!-- ==================== AAHL LAB CLINICAL DUOTONE ICON SPRITE (LIS v4.54) ==================== -->
+<!-- ==================== AAHL LAB CLINICAL DUOTONE ICON SPRITE (LIS v4.55) ==================== -->
 <svg id="aahlIconSprite" xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
   <defs>
     <!-- Operations -->
@@ -239,7 +239,7 @@
         <div class="sb-brand-info sb-text">
           <div class="sb-brand-row">
             <h1 id="hdrLabName">AAHL Lab</h1>
-            <span class="badge-lis">LIS v4.54</span>
+            <span class="badge-lis">LIS v4.55</span>
           </div>
           <div class="sb-brand-sub">Command Pro · Live Sync</div>
         </div>
@@ -1994,7 +1994,7 @@
             </div>
           </div>
 
-          <!-- System Health, Offline Outbox & Firebase Diagnostics Monitor (LIS v4.54) -->
+          <!-- System Health, Offline Outbox & Firebase Diagnostics Monitor (LIS v4.55) -->
           <div class="card" id="systemDiagnosticsCard" style="margin-top:14px;border:1.5px solid rgba(16,185,129,0.35)">
             <div class="card-hdr">
               <div class="card-title">🩺 لوحة صحة النظام، طابور المزامنة الأوفلاين وفحص Firebase</div>
@@ -2005,7 +2005,7 @@
               </div>
             </div>
             <div class="diag-grid">
-              <div class="diag-tile"><div class="diag-lbl">الإصدار والمشروع</div><div class="diag-val" id="diagAppVersionLbl">LIS v4.54</div></div>
+              <div class="diag-tile"><div class="diag-lbl">الإصدار والمشروع</div><div class="diag-val" id="diagAppVersionLbl">LIS v4.55</div></div>
               <div class="diag-tile"><div class="diag-lbl">الوحدات المعمارية (Modules)</div><div class="diag-val" id="diagModulesLbl">—</div></div>
               <div class="diag-tile"><div class="diag-lbl">طابور المزامنة الأوفلاين (Outbox)</div><div class="diag-val" id="diagOutboxLbl">—</div></div>
               <div class="diag-tile"><div class="diag-lbl">سجل التنبيهات والأخطاء</div><div class="diag-val" id="diagErrorsLbl">—</div></div>
@@ -2478,9 +2478,51 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
   </div>
 </div>
 
+<!-- Camera Result Grabber Modal (Analyzer LCD & Bench Worksheet AI/OCR) -->
+<div class="modal-backdrop no-print" id="cameraGrabberModal" style="z-index:2650" dir="rtl">
+  <div class="modal" style="max-width:740px">
+    <div class="modal-hdr" style="background:linear-gradient(135deg,#0f2942,#0d9488);color:#fff">
+      <div>
+        <h3 style="color:#fff;margin:0">📸 قراءة شاشة الجهاز أو ورقة الشغل بالكاميرا</h3>
+        <div id="cgPatientSub" style="font-size:12px;color:rgba(255,255,255,.88);margin-top:3px">—</div>
+      </div>
+      <button type="button" class="btn-outline btn-sm" style="background:rgba(255,255,255,.15);color:#fff;border-color:rgba(255,255,255,.35)" data-close-modal="cameraGrabberModal">✕ إغلاق</button>
+    </div>
+    <div class="modal-body">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+        <button type="button" class="cg-engine-pill" id="cgEnginePill">✨ محرك القراءة الذكي</button>
+        <button type="button" class="btn-outline btn-sm" id="cgClearAllBtn" style="font-size:11.5px;padding:4px 10px">🧹 مسح الصور والبدء من جديد</button>
+      </div>
+      <div id="cgInlineKeyBox" style="display:none;gap:6px;align-items:center;margin-bottom:10px;padding:8px 10px;border-radius:10px;background:var(--surface-2);border:1px solid var(--surface-border)">
+        <input type="password" id="cgInlineKeyInput" dir="ltr" placeholder="AIzaSy... (مفتاح Gemini AI المجاني لقراءة الشاشات بدقة ١٠٠٪)" style="flex:1;font-size:12.5px">
+        <button type="button" class="btn-primary btn-sm" id="cgSaveInlineKeyBtn">💾 حفظ وتفعيل</button>
+      </div>
+
+      <input type="file" id="cgCameraInput" accept="image/*" capture="environment" style="display:none">
+      <input type="file" id="cgGalleryInput" accept="image/*" multiple style="display:none">
+      <div class="cg-capture-grid">
+        <button type="button" class="cg-snap-btn" id="cgSnapCameraBtn">📸 فتح الكاميرا وتصوير الشاشة الآن</button>
+        <button type="button" class="cg-gallery-btn" id="cgPickGalleryBtn">🖼️ اختيار صورة / أكثر من المعرض</button>
+      </div>
+
+      <div id="cgPhotoStrip" class="cg-photo-strip" style="display:none"></div>
+      <div id="cgStatusBanner" class="cg-status-banner" style="display:none"></div>
+      <div id="cgReviewWrap"></div>
+    </div>
+    <div class="modal-foot" id="cgModalFoot" style="display:none;justify-content:space-between;align-items:center">
+      <span id="cgSelectedCountLbl" style="font-size:12.5px;font-weight:800;color:var(--text-secondary)">0 نتيجة</span>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="btn-primary" id="cgApplyOnlyBtn">✅ رصّ النتائج في خانات المريض</button>
+        <button type="button" class="btn-green" id="cgApplyAndApproveBtn">⚡ رصّ + اعتماد نهائي (Approve)</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- Floating Mobile Results Entry Action Bar -->
 <div class="bench-sticky-bar no-print" id="benchStickyBar">
   <span class="bsb-saved" id="bsbSavedBadge">✓ Saved</span>
+  <button type="button" class="btn-cam-grab btn-sm" id="bsbCameraBtn" title="تصوير شاشة الجهاز أو الورقة">📸 كاميرا</button>
   <button type="button" class="btn-green btn-sm" id="bsbApproveBtn">✓ Approve</button>
   <button type="button" class="btn-preview btn-sm" id="bsbPreviewBtn">👁️ Preview</button>
   <button type="button" class="btn-primary btn-sm" id="bsbReportBtn">📄 A4</button>
@@ -2705,23 +2747,24 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
   <div class="vas-grid" id="visitActionSheetGrid"></div>
 </div>
 
-<script src="js/shared/config.js?v=4.54"></script>
-<script src="js/shared/event-bus.js?v=4.54"></script>
-<script src="js/shared/clinical-engine.js?v=4.54"></script>
-<script src="js/shared/pdf-share.js?v=4.54"></script>
-<script src="js/shared/diagnostics.js?v=4.54"></script>
-<script src="js/modules/sync-outbox.js?v=4.54"></script>
-<script src="js/cloud-auth.js?v=4.54"></script>
-<script src="js/qr-code.js?v=4.54"></script>
-<script src="js/modules/storage-pwa.js?v=4.54"></script>
-<script src="js/modules/command-center.js?v=4.54"></script>
-<script src="js/modules/elrahma-inbox.js?v=4.54"></script>
-<script src="js/modules/cdss-guard.js?v=4.54"></script>
-<script src="js/modules/hdd-backup.js?v=4.54"></script>
-<script src="js/modules/v4-vault-qtv.js?v=4.54"></script>
-<script src="js/modules/diagnostics-panel.js?v=4.54"></script>
-<script src="js/lis-core.js?v=4.54"></script>
+<script src="js/shared/config.js?v=4.55"></script>
+<script src="js/shared/event-bus.js?v=4.55"></script>
+<script src="js/shared/clinical-engine.js?v=4.55"></script>
+<script src="js/shared/pdf-share.js?v=4.55"></script>
+<script src="js/shared/diagnostics.js?v=4.55"></script>
+<script src="js/modules/sync-outbox.js?v=4.55"></script>
+<script src="js/cloud-auth.js?v=4.55"></script>
+<script src="js/qr-code.js?v=4.55"></script>
+<script src="js/modules/storage-pwa.js?v=4.55"></script>
+<script src="js/modules/command-center.js?v=4.55"></script>
+<script src="js/modules/elrahma-inbox.js?v=4.55"></script>
+<script src="js/modules/cdss-guard.js?v=4.55"></script>
+<script src="js/modules/hdd-backup.js?v=4.55"></script>
+<script src="js/modules/v4-vault-qtv.js?v=4.55"></script>
+<script src="js/modules/diagnostics-panel.js?v=4.55"></script>
+<script src="js/modules/camera-grabber.js?v=4.55"></script>
+<script src="js/lis-core.js?v=4.55"></script>
 <div id="microPrintHost"></div>
-<script src="js/auth-gate.js?v=4.54"></script>
+<script src="js/auth-gate.js?v=4.55"></script>
 </body>
 </html>

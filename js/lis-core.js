@@ -3091,6 +3091,7 @@
             <button type="button" class="btn-outline btn-sm bench-zen-btn ${ui.benchZenMode?'active':''}" id="benchZenToggleBtn" title="وضع التركيز (Zen Split-View): معاينة التقرير A4 الحية أثناء الإدخال">${ui.benchZenMode ? tUI('🧘 Exit Zen','🧘 إنهاء التركيز') : tUI('🧘 Zen Split','🧘 تركيز + معاينة')}</button>
             <button type="button" class="btn-edit-pt btn-sm" data-action="edit-patient" data-id="${visit.id}">${tUI('✏️ Edit Patient','✏️ تعديل المريض')}</button>
             <button type="button" class="btn-wa-pdf btn-sm" data-action="send-wa-pdf" data-id="${visit.id}">${tUI('📲 WhatsApp PDF','📲 واتس PDF')}</button>
+            <button type="button" class="btn-cam-grab btn-sm" id="benchCameraGrabBtn" title="صوّر شاشة جهاز الـ CBC أو الكيمياء أو ورقة الشغل لقراءة ورصّ الأرقام تلقائياً">${tUI('📸 Scan Screen / Sheet','📸 تصوير شاشة الجهاز')}</button>
             <button type="button" class="btn-amber-soft btn-sm" id="toggleQuickPasteBtn">${tUI('⚡ Quick Paste','⚡ لصق سريع')}</button>
             <button type="button" class="btn-soft btn-sm" id="benchAddTestBtn">${tUI('+ Add Test','+ إضافة تحليل')}</button>
             <button type="button" class="btn-outline btn-sm" id="benchSaveDraftBtn">${tUI('Save In Review','حفظ للمراجعة')}</button>
@@ -8936,6 +8937,7 @@
     if(titleEl) titleEl.textContent = p.name || v.id;
     if(subEl) subEl.textContent = `${v.id} • ${p.id}${p.phone ? ' • ' + p.phone : ''} • ${v.tests.length} ${tUI('tests','تحليل')}`;
     const items = [
+      { act:'camera-grab', cls:'vas-cam', icon:'📸', label:tUI('Scan Screen / Sheet','تصوير شاشة الجهاز'), id:v.id },
       { act:'send-wa-pdf', cls:'vas-wa', icon:'📲', label:tUI('WhatsApp PDF','إرسال PDF واتساب'), id:v.id },
       { act:'print-preview', cls:'vas-prev', icon:'👁️', label:tUI('Print Preview','معاينة التقرير'), id:v.id },
       { act:'open-report', cls:'vas-rep', icon:'📄', label:tUI('A4 Report / Layout','التقرير A4 والترتيب'), id:v.id },
@@ -14807,6 +14809,9 @@
         todayISO: () => new Date().toISOString().slice(0, 10),
         lsGet, lsSet, syncWithFirebase, pullFromFirebase,
         runAutoFormulas, evalFlag, resolveTestSpec, triggerBlobDownload,
+        approveVisitSafely, resizeImageToBase64, preprocessForOcr,
+        extractOcrMap, parseShorthandToMap, validateAndCorrectClinicalOcr,
+        discoverGeminiFlashModels,
         get isElrahmaVisit(){ return window.isElrahmaVisit; }
       });
     }

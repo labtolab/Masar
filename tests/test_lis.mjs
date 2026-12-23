@@ -585,7 +585,7 @@ function createDomHarnessForHtml(htmlFile){
   return { html, win, ctx: vm.createContext(win), elMap, pendingTimers };
 }
 
-test('Full index.html boot executes all 7 domain modules with zero runtime errors', () => {
+test('Full index.html boot executes all 8 domain modules with zero runtime errors', () => {
   const { html, win, ctx, elMap, pendingTimers } = createDomHarnessForHtml('index.html');
   const extScripts = [...html.matchAll(/<script\s+[^>]*src="([^"]+)"[^>]*>/g)]
     .map(m => m[1].split('?')[0])
@@ -603,16 +603,17 @@ test('Full index.html boot executes all 7 domain modules with zero runtime error
   }
 
   const mods = win.AAHL.listModules();
-  assert.equal(mods.length, 7, `Expected 7 domain modules, got ${mods.length}`);
+  assert.equal(mods.length, 8, `Expected 8 domain modules, got ${mods.length}`);
   assert.equal(win.AAHL.diag.getLogs('error').length, 0, 'Expected zero module boot errors in AAHL.diag');
   assert.equal(Number(elMap.get('scStatTests').textContent), 296, 'Command Center must populate 296 catalog tests');
   assert.ok(Number(elMap.get('scStatFormulas').textContent) >= 25, 'Command Center must populate >= 25 active formulas');
-  assert.ok(String(elMap.get('diagModulesLbl').textContent).includes('7'), 'Diagnostics panel must display 7 active modules');
+  assert.ok(String(elMap.get('diagModulesLbl').textContent).includes('8'), 'Diagnostics panel must display 8 active modules');
   assert.equal(typeof win.scInitControlCenter, 'function');
   assert.equal(typeof win.aahlEvaluateCdss, 'function');
   assert.equal(typeof win.aahlIdbPutState, 'function');
   assert.equal(typeof win.aahlBroadcastStateSync, 'function');
   assert.equal(typeof win.buildElrahmaPriceBreakdown, 'function');
+  assert.equal(typeof win.openCameraGrabber, 'function');
 });
 
 test('All standalone portal HTML pages (b, r, p, v, micro) boot cleanly with zero exceptions', () => {
@@ -720,5 +721,46 @@ test('AAHL.clinical.parseBlockchainRequestText handles OCR pipes, missing/noisy 
     assert.equal(cs.sel.HIV, true, `OCR HIV must be checked on ${cs.code}`);
   }
 });
+
+test('AAHL.cameraGrabber parses Vision JSON, blocks CBC Plateletcrit (PCT) trap, and prioritizes registered visit tests', () => {
+  const { win, ctx } = loadSharedModules();
+  vm.runInContext(read('catalog.js'), ctx);
+  vm.runInContext(read('js/modules/camera-grabber.js'), ctx);
+
+  const catMap = {};
+  win.AAHL_DEFAULT_CATALOG.forEach(t => { catMap[t.code] = t; });
+
+  const visionJson = '```json\n[\n' +
+    '  {"code":"HB","value":"12.8"},\n' +
+    '  {"code":"RBC","value":"4.50"},\n' +
+    '  {"code":"PLT","value":"245"},\n' +
+    '  {"code":"PCT","value":"0.24"},\n' +
+    '  {"code":"CRP","value":"< 6"},\n' +
+    '  {"code":"HBSAG","value":"Non-Reactive"},\n' +
+    '  {"code":"ALT","value":"34"}\n' +
+    ']\n```';
+
+  const parsed = plain(win.AAHL.cameraGrabber.parseVisionPayloadToMap(visionJson, null, catMap));
+  assert.equal(parsed.map.HB, '12.8');
+  assert.equal(parsed.map.CRP, '< 6');
+  assert.equal(parsed.map.HBSAG, 'Non-Reactive');
+  assert.equal(parsed.map.PCT, undefined, 'CBC Plateletcrit 0.24% must never pollute Procalcitonin (PCT)');
+
+  const visit = {
+    id: 'V-261223-101',
+    tests: ['CRP', 'HB', 'PLT', 'URINE'],
+    results: { HB: '11.9' }
+  };
+  const rows = plain(win.AAHL.cameraGrabber.buildReviewRowsForVisit(parsed.map, parsed.order, visit, catMap));
+  const inVisit = rows.filter(r => r.inVisit);
+  const extras = rows.filter(r => !r.inVisit);
+
+  assert.deepEqual(inVisit.map(r => r.code), ['CRP', 'HB', 'PLT'], 'Registered visit tests must keep visit order and skip structured URINE');
+  assert.equal(inVisit.every(r => r.checked === true), true, 'Registered visit tests must be checked by default');
+  assert.equal(inVisit.find(r => r.code === 'HB').prevValue, '11.9', 'Previous entered value must be surfaced for diff review');
+  assert.deepEqual(extras.map(r => r.code), ['RBC', 'HBSAG', 'ALT']);
+  assert.equal(extras.every(r => r.checked === false), true, 'Unregistered extra tests on screen must default to unchecked');
+});
+
 
 

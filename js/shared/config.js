@@ -6,7 +6,7 @@
   'use strict';
   const AAHL = root.AAHL = root.AAHL || {};
 
-  const APP_VERSION = '4.54';
+  const APP_VERSION = '4.55';
   const DEFAULT_PROJECT_ID = 'aahl-lab';
   const DEFAULT_NAMESPACE = 'lis_labs/aahl-lab-v1';
   const FIRESTORE_HOST = 'https://firestore.googleapis.com/v1';

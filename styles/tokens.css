@@ -109,3 +109,88 @@ body.dark-mode{
   background:var(--surface-2);border:1px solid var(--surface-border);
   font-family:var(--font-mono);font-size:11px;color:var(--text-secondary);line-height:1.5;
 }
+
+/* Camera Result Grabber (Bench Analyzer Screen & Sheet AI/OCR) */
+.btn-cam-grab{
+  background:linear-gradient(135deg,#0d9488,#0284c7);
+  color:#ffffff !important;border:none;font-weight:800;
+  box-shadow:0 3px 10px rgba(13,148,136,.28);
+}
+.btn-cam-grab:hover{filter:brightness(1.06)}
+.cg-capture-grid{
+  display:grid;grid-template-columns:1.25fr 1fr;gap:10px;margin-bottom:10px;
+}
+@media (max-width:560px){
+  .cg-capture-grid{grid-template-columns:1fr}
+}
+.cg-snap-btn{
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  padding:13px 14px;border-radius:12px;font-size:14px;font-weight:800;cursor:pointer;
+  border:none;background:linear-gradient(135deg,#0d9488,#0369a1);color:#fff;
+  box-shadow:0 6px 16px rgba(13,148,136,.25);
+}
+.cg-gallery-btn{
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  padding:12px 14px;border-radius:12px;font-size:13.5px;font-weight:800;cursor:pointer;
+  background:var(--surface-2);color:var(--text-primary);border:1.5px solid var(--surface-border);
+}
+.cg-engine-pill{
+  display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;
+  font-size:12px;font-weight:800;cursor:pointer;border:1px solid var(--surface-border);
+  background:var(--surface-2);color:var(--text-secondary);transition:all .15s;
+}
+.cg-engine-pill.ai-on{
+  background:var(--status-ok-soft);color:var(--status-ok);border-color:rgba(16,185,129,.45);
+}
+.cg-engine-pill.ocr-only{
+  background:var(--status-info-soft);color:var(--status-info);border-color:rgba(37,99,235,.35);
+}
+.cg-photo-strip{
+  display:flex;gap:8px;overflow-x:auto;padding:6px 2px;margin-bottom:8px;
+}
+.cg-thumb{
+  position:relative;width:74px;height:74px;border-radius:10px;overflow:hidden;flex-shrink:0;
+  border:2px solid var(--surface-border);background:#0f172a;
+}
+.cg-thumb.done{border-color:var(--status-ok)}
+.cg-thumb.warn{border-color:var(--status-warn)}
+.cg-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.cg-thumb-badge{
+  position:absolute;bottom:3px;left:3px;right:3px;text-align:center;
+  background:rgba(15,23,42,.82);color:#fff;font-size:10.5px;font-weight:800;
+  border-radius:6px;padding:1px 4px;
+}
+.cg-thumb-rm{
+  position:absolute;top:2px;right:2px;width:20px;height:20px;border-radius:50%;
+  border:none;background:rgba(220,38,38,.9);color:#fff;font-size:13px;line-height:1;
+  cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;
+}
+.cg-status-banner{
+  padding:9px 12px;border-radius:10px;font-size:12.5px;font-weight:700;margin-bottom:10px;
+  border:1px solid var(--surface-border);background:var(--surface-2);color:var(--text-primary);
+}
+.cg-status-banner.ok{background:var(--status-ok-soft);border-color:rgba(16,185,129,.45);color:var(--status-ok)}
+.cg-status-banner.warn{background:var(--status-warn-soft);border-color:rgba(245,158,11,.45);color:var(--status-warn)}
+.cg-status-banner.err{background:var(--status-err-soft);border-color:rgba(239,68,68,.45);color:var(--status-err)}
+.cg-status-banner.info{background:var(--status-info-soft);border-color:rgba(37,99,235,.35);color:var(--status-info)}
+.cg-fixes-bar{
+  padding:7px 11px;border-radius:9px;margin-bottom:8px;font-size:12px;
+  background:var(--status-info-soft);color:var(--status-info);border:1px dashed rgba(37,99,235,.4);
+}
+.cg-sec-hdr{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
+  padding:7px 11px;border-radius:9px;font-size:12.5px;font-weight:800;margin-bottom:6px;
+}
+.cg-sec-hdr.ok{background:var(--status-ok-soft);color:var(--status-ok)}
+.cg-sec-hdr.extra{background:var(--status-warn-soft);color:var(--status-warn)}
+.cg-empty-hint{
+  text-align:center;padding:24px 16px;border-radius:12px;
+  background:var(--surface-2);border:1.5px dashed var(--surface-border);
+}
+.cg-row-muted{opacity:.48}
+.cg-just-filled{
+  box-shadow:0 0 0 3px rgba(16,185,129,.45) !important;
+  border-color:#10b981 !important;
+  transition:box-shadow .3s ease;
+}
+
