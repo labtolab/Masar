@@ -12,7 +12,9 @@
  */
 (function(){
   'use strict';
-  const AUTH_DOC_URL = 'https://firestore.googleapis.com/v1/projects/aahl-lab/databases/(default)/documents/lis_labs/aahl-lab-v1/meta/auth';
+  const AUTH_DOC_URL = (window.AAHL && window.AAHL.config)
+    ? window.AAHL.config.getFirestoreDocUrl('meta/auth')
+    : 'https://firestore.googleapis.com/v1/projects/aahl-lab/databases/(default)/documents/lis_labs/aahl-lab-v1/meta/auth';
   const LS_HASH_KEY = 'aahl_lis_master_hash_v2';
   const LS_REM_KEY = 'aahl_lis_remember_hash_v2';
   const SS_AUTH_KEY = 'aahl_lis_session_hash_v2';

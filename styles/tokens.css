@@ -1,0 +1,111 @@
+/**
+ * AAHL Lab — Canonical Design Tokens (styles/tokens.css)
+ * Single source of truth for Light Mode, Dark Mode, Typography, Spacing, and Elevation.
+ * Loaded before styles.css so every view and theme inherits consistent contrast-safe tokens.
+ */
+:root{
+  /* Brand & Semantic Palette (Light Mode) */
+  --aahl-brand-navy:#0f2942;
+  --aahl-brand-navy-2:#163a5c;
+  --aahl-brand-teal:#0d9488;
+  --aahl-brand-teal-dark:#0f766e;
+  --aahl-brand-blue:#2563eb;
+  --aahl-brand-gold:#c8a24b;
+
+  /* Surface & Text Hierarchy */
+  --surface-0:#f1f5f9;
+  --surface-1:#ffffff;
+  --surface-2:#f8fafc;
+  --surface-border:#e2e8f0;
+  --text-primary:#0f172a;
+  --text-secondary:#475569;
+  --text-muted:#64748b;
+
+  /* Action Button Tokens */
+  --btn-primary-bg:linear-gradient(135deg,#0f2942,#163a5c);
+  --btn-primary-fg:#ffffff;
+  --btn-outline-bg:#ffffff;
+  --btn-outline-fg:#0f2942;
+  --btn-outline-border:#cbd5e1;
+
+  /* Status & Clinical Flags */
+  --status-ok:#059669;
+  --status-ok-soft:#ecfdf5;
+  --status-warn:#d97706;
+  --status-warn-soft:#fffbeb;
+  --status-err:#dc2626;
+  --status-err-soft:#fef2f2;
+  --status-info:#2563eb;
+  --status-info-soft:#eff6ff;
+
+  /* Typography & Layout */
+  --font-sans:"Plus Jakarta Sans","Cairo",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  --font-ar:"Cairo","Plus Jakarta Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Tahoma,sans-serif;
+  --font-mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --radius-sm:8px;
+  --radius-md:12px;
+  --radius-lg:16px;
+  --elev-1:0 2px 10px rgba(15,41,66,.06);
+  --elev-2:0 10px 28px rgba(15,41,66,.12);
+}
+
+body.dark-mode{
+  --surface-0:#0b1220;
+  --surface-1:#111c2e;
+  --surface-2:#162338;
+  --surface-border:#23324a;
+  --text-primary:#f8fafc;
+  --text-secondary:#cbd5e1;
+  --text-muted:#94a3b8;
+
+  /* Contrast-guaranteed primary action tokens for Night Mode */
+  --btn-primary-bg:linear-gradient(135deg,#2563eb,#1d4ed8);
+  --btn-primary-fg:#ffffff;
+  --btn-outline-bg:#1e293b;
+  --btn-outline-fg:#f1f5f9;
+  --btn-outline-border:#334155;
+
+  --status-ok:#34d399;
+  --status-ok-soft:rgba(16,185,129,.16);
+  --status-warn:#fbbf24;
+  --status-warn-soft:rgba(245,158,11,.16);
+  --status-err:#f87171;
+  --status-err-soft:rgba(239,68,68,.16);
+  --status-info:#60a5fa;
+  --status-info-soft:rgba(59,130,246,.16);
+
+  --elev-1:0 4px 16px rgba(0,0,0,.35);
+  --elev-2:0 14px 36px rgba(0,0,0,.5);
+}
+
+/* Paginated List Load-More Bar */
+.list-pager-bar{
+  display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;
+  padding:14px 12px;margin-top:10px;border-radius:var(--radius-md);
+  background:var(--surface-2);border:1px dashed var(--surface-border);
+  color:var(--text-secondary);font-size:12.5px;font-weight:700;
+}
+
+/* System Diagnostics & Firebase Health Grid */
+.diag-grid{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:10px;margin-bottom:10px;
+}
+.diag-tile{
+  background:var(--surface-2);border:1px solid var(--surface-border);
+  border-radius:10px;padding:10px 12px;color:var(--text-primary);
+}
+.diag-tile .diag-lbl{font-size:11.5px;color:var(--text-muted);font-weight:700}
+.diag-tile .diag-val{font-size:14px;font-weight:800;margin-top:2px;color:var(--text-primary)}
+.diag-probe-list{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.diag-probe-row{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  padding:7px 11px;border-radius:9px;font-size:12.5px;font-weight:700;
+  background:var(--surface-2);border:1px solid var(--surface-border);color:var(--text-primary);
+}
+.diag-probe-row.ok{border-color:rgba(16,185,129,.45);background:var(--status-ok-soft)}
+.diag-probe-row.bad{border-color:rgba(239,68,68,.45);background:var(--status-err-soft)}
+.diag-log-box{
+  margin-top:8px;max-height:140px;overflow:auto;padding:8px 10px;border-radius:9px;
+  background:var(--surface-2);border:1px solid var(--surface-border);
+  font-family:var(--font-mono);font-size:11px;color:var(--text-secondary);line-height:1.5;
+}

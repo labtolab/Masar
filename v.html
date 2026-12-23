@@ -91,6 +91,7 @@
     </div>
   </div>
 
+<script src="js/shared/config.js?v=4.50"></script>
 <script>
 (function(){
   'use strict';
@@ -205,7 +206,10 @@
       return;
     }
     const docId = 'ver_' + rawId + '_' + rawTok;
-    const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(proj)}/databases/(default)/documents/lis_labs/aahl-lab-v1/verifications/${encodeURIComponent(docId)}?t=${Date.now()}`;
+    const baseVerUrl = (window.AAHL && window.AAHL.config)
+      ? window.AAHL.config.getVerificationDocUrl(docId, proj)
+      : `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(proj)}/databases/(default)/documents/lis_labs/aahl-lab-v1/verifications/${encodeURIComponent(docId)}`;
+    const url = `${baseVerUrl}?t=${Date.now()}`;
     try{
       const res = await fetch(url, { cache: 'no-store' });
       if(res.status === 404){

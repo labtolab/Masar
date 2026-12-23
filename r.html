@@ -323,7 +323,8 @@
   }
 
 </style>
-  <script src="catalog.js"></script>
+  <script src="js/shared/config.js?v=4.50"></script>
+  <script src="catalog.js?v=4.50"></script>
   <link rel="icon" type="image/png" href="icon-192.png">
 </head>
 <body>
@@ -494,7 +495,9 @@
 <script>
 (function(){
   'use strict';
-  const FIREBASE_DOC_URL = 'https://firestore.googleapis.com/v1/projects/aahl-lab/databases/(default)/documents/lis_labs/aahl-lab-v1/lab_to_lab/elrahma';
+  const FIREBASE_DOC_URL = (window.AAHL && window.AAHL.config)
+    ? window.AAHL.config.getPortalDocUrl('elrahma')
+    : 'https://firestore.googleapis.com/v1/projects/aahl-lab/databases/(default)/documents/lis_labs/aahl-lab-v1/lab_to_lab/elrahma';
   let portalData = { portalPin: '2027', visits: [], updatedAt: '' };
   let currentPrintTitle = '';
   const origDocTitle = document.title;
@@ -856,7 +859,9 @@
 <script>
 (function(){
   'use strict';
-  const INBOX_URL = 'https://firestore.googleapis.com/v1/projects/aahl-lab/databases/(default)/documents/lis_labs/aahl-lab-v1/lab_to_lab/elrahma_inbox';
+  const INBOX_URL = (window.AAHL && window.AAHL.config)
+    ? window.AAHL.config.getPortalDocUrl('elrahma_inbox')
+    : 'https://firestore.googleapis.com/v1/projects/aahl-lab/databases/(default)/documents/lis_labs/aahl-lab-v1/lab_to_lab/elrahma_inbox';
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
   let sentOrders = [];

@@ -9,6 +9,9 @@
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" defer></script>
+<script src="js/shared/config.js?v=4.50"></script>
+<script src="js/shared/clinical-engine.js?v=4.50"></script>
+<script src="js/shared/pdf-share.js?v=4.50"></script>
 <style>
   *{box-sizing:border-box}
   body{
@@ -441,8 +444,10 @@
 <script>
 (function(){
   'use strict';
-  const FIREBASE_DOC_URL = 'https://firestore.googleapis.com/v1/projects/aahl-lab/databases/(default)/documents/lis_labs/aahl-lab-v1/lab_to_lab/blockchain';
-  const TESTS = [
+  const FIREBASE_DOC_URL = (window.AAHL && window.AAHL.config)
+    ? window.AAHL.config.getPortalDocUrl('blockchain')
+    : 'https://firestore.googleapis.com/v1/projects/aahl-lab/databases/(default)/documents/lis_labs/aahl-lab-v1/lab_to_lab/blockchain';
+  const TESTS = (window.AAHL && window.AAHL.clinical) ? window.AAHL.clinical.BC_TESTS : [
     {k:'HBs',  name:'HBs Ag', desc:'Hepatitis B Surface Antigen', h:'HBs Ag'},
     {k:'HCV',  name:'HCV AB', desc:'Hepatitis C Antibody',        h:'HCV Ab'},
     {k:'HIV',  name:'HIV 1&amp;2 Ag/Ab Combo', desc:'',            h:'HIV 1&amp;2'},
@@ -461,79 +466,20 @@
   let portalData = { portalPin:'2026', batches:[], claims:[], updatedAt:'' };
   let activeTab = 'results';
 
-  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const fmt = x => x >= 10 ? String(Math.round(x * 10) / 10) : x.toFixed(2);
+  const esc = (window.AAHL && window.AAHL.clinical)
+    ? window.AAHL.clinical.esc
+    : (s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])));
+  const fmt = (window.AAHL && window.AAHL.clinical)
+    ? window.AAHL.clinical.fmtBcNum
+    : (x => x >= 10 ? String(Math.round(x * 10) / 10) : x.toFixed(2));
   const pad4 = n => String(n).padStart(4, '0');
 
   function interpret(key, raw){
-    if(key === 'HCVPCR'){
-      const s = String(raw || '').trim();
-      if(!s) return null;
-      const low = s.toLowerCase();
-      if(/^(not\s*detected|undetected|negative|neg|nil|0|<\s*15(\s*iu\/ml)?)$/i.test(low) || low.includes('not detected') || low.includes('undetected')){
-        return {label:'Not Detected', num:(low.includes('15') ? '< 15 IU/mL' : ''), color:'#16794C', kind:'neg'};
-      }
-      return {label:'Detected', num:s, color:'#C0392B', kind:'pos'};
-    }
-    if(key === 'VDRL'){
-      const s = String(raw || '').trim().toLowerCase();
-      if(/^(negative|neg|non[\s-]*reactive|nr|not\s*detected|nil)$/i.test(s)) return {label:'Negative', num:'', color:'#16794C', kind:'neg'};
-      if(/^(positive|pos|reactive|detected)$/i.test(s)) return {label:'Reactive', num:'', color:'#C0392B', kind:'pos'};
-      return null;
-    }
-    const lowTxt = String(raw || '').trim().toLowerCase();
-    if(/^(non[\s-]*reactive|negative|neg|nr|not\s*detected|undetected)$/i.test(lowTxt)) return {label:'Non-Reactive', num:'', color:'#16794C', kind:'neg'};
-    if(/^(equivocal|borderline|eq)$/i.test(lowTxt)) return {label:'Equivocal', num:'', color:'#B7791F', kind:'eq'};
-    if(/^(reactive|positive|pos|detected)$/i.test(lowTxt)) return {label:'Reactive', num:'', color:'#C0392B', kind:'pos'};
-    const t = String(raw || '')
-      .replace(/[\u0660-\u0669]/g, d => String(d.charCodeAt(0) - 0x0660))
-      .replace(/[\u06F0-\u06F9]/g, d => String(d.charCodeAt(0) - 0x06F0))
-      .replace(/[\u066B\u060C,]/g, '.')
-      .trim();
-    if(!t) return null;
-    const ineq = t.match(/^([<>]=?|[≤≥])\s*([0-9]+(?:\.[0-9]+)?)$/);
-    if(ineq){
-      const op = ineq[1];
-      const x = Number(ineq[2]);
-      if(isNaN(x) || x < 0) return null;
-      const numStr = `${op} ${fmt(x)}`;
-      if(op.startsWith('<') || op === '≤'){
-        if(x <= 0.90) return {label:'Non-Reactive', num:numStr, color:'#16794C', kind:'neg'};
-        if(x <= 1.10) return {label:'Equivocal', num:numStr, color:'#B7791F', kind:'eq'};
-        return {label:'Reactive', num:numStr, color:'#C0392B', kind:'pos'};
-      }else{
-        if(x >= 1.10) return {label:'Reactive', num:numStr, color:'#C0392B', kind:'pos'};
-        if(x >= 0.90) return {label:'Equivocal', num:numStr, color:'#B7791F', kind:'eq'};
-        return {label:'Non-Reactive', num:numStr, color:'#16794C', kind:'neg'};
-      }
-    }
-    if(isNaN(Number(t))) return null;
-    const x = Number(t);
-    if(x < 0) return null;
-    if(x < 0.90) return {label:'Non-Reactive', num:fmt(x), color:'#16794C', kind:'neg'};
-    if(x <= 1.10) return {label:'Equivocal', num:fmt(x), color:'#B7791F', kind:'eq'};
-    return {label:'Reactive', num:fmt(x), color:'#C0392B', kind:'pos'};
+    return (window.AAHL && window.AAHL.clinical) ? window.AAHL.clinical.bcInterpret(key, raw) : null;
   }
 
   function arabicMoneyWords(num){
-    const n = Math.round(Number(num) || 0);
-    if(n === 0) return 'صفر جنيه لا غير';
-    const ones = ['','واحد','اثنان','ثلاثة','أربعة','خمسة','ستة','سبعة','ثمانية','تسعة'];
-    const teens = ['عشرة','أحد عشر','اثنا عشر','ثلاثة عشر','أربعة عشر','خمسة عشر','ستة عشر','سبعة عشر','ثمانية عشر','تسعة عشر'];
-    const tens = ['','','عشرون','ثلاثون','أربعون','خمسون','ستون','سبعون','ثمانون','تسعون'];
-    const hunds = ['','مائة','مائتان','ثلاثمائة','أربعمائة','خمسمائة','ستمائة','سبعمائة','ثمانمائة','تسعمائة'];
-    function u1000(x){
-      const p = [], h = Math.floor(x / 100), r = x % 100;
-      if(h) p.push(hunds[h]);
-      if(r >= 10 && r <= 19) p.push(teens[r - 10]);
-      else { if(r % 10) p.push(ones[r % 10]); if(Math.floor(r / 10)) p.push(tens[Math.floor(r / 10)]); }
-      return p.join(' و');
-    }
-    const ch = [], mil = Math.floor(n / 1000000), th = Math.floor((n % 1000000) / 1000), rs = n % 1000;
-    if(mil) ch.push(mil === 1 ? 'مليون' : mil === 2 ? 'مليونان' : u1000(mil) + (mil <= 10 ? ' ملايين' : ' مليوناً'));
-    if(th)  ch.push(th === 1 ? 'ألف' : th === 2 ? 'ألفان' : u1000(th) + (th <= 10 ? ' آلاف' : ' ألفاً'));
-    if(rs)  ch.push(u1000(rs));
-    return ch.join(' و') + ' جنيه لا غير';
+    return (window.AAHL && window.AAHL.clinical) ? window.AAHL.clinical.arabicMoneyWords(num) : (String(num) + ' جنيه');
   }
 
   async function hashPortalPin(pin, scope){
@@ -690,15 +636,8 @@
               `<td class="rg">${t.k === 'VDRL' ? 'Negative' : (t.k === 'HCVPCR' ? 'Not Detected (&lt; 15 IU/mL)' : RNG)}</td></tr>`;
     });
     const paras = wnvNeg ? PARAS : PARAS.slice(0, 1);
-    const commentLines = String(c.comment || '')
-      .split(/\s*\|\s*|\r?\n/)
-      .map(s => s.trim().replace(/^(?:Recommendation\s*:\s*){2,}/i, 'Recommendation: '))
-      .filter(Boolean);
-    const customCommentHTML = commentLines.length
-      ? `<div style="margin-top:7px;padding:7px 11px;background:#fffbeb;border-left:3.5px solid #d97706;border-radius:4px;color:#78350f">` +
-          `<div style="font-size:8.5pt;font-weight:800;letter-spacing:.4px;text-transform:uppercase;color:#92400e;margin-bottom:3px">Comment</div>` +
-          commentLines.map(ln => `<div style="font-size:8.8pt;font-weight:700;line-height:1.45;margin-top:2px">${commentLines.length > 1 ? '&bull; ' : ''}${esc(ln)}</div>`).join('') +
-        `</div>`
+    const customCommentHTML = (window.AAHL && window.AAHL.clinical)
+      ? window.AAHL.clinical.bcBuildCommentBlockHTML(c.comment)
       : '';
     const ageStr = /^\d+$/.test(String(c.age || '').trim()) ? (String(c.age).trim() + ' Years') : esc(c.age);
     return `<div class="bc-page">` +

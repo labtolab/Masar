@@ -1,0 +1,37 @@
+name: AAHL Lab LIS CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  verify:
+    name: Syntax, Unit Tests & Security Invariants
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Check JS syntax across all scripts & modules
+        run: |
+          for f in catalog.js sw.js js/*.js js/shared/*.js js/modules/*.js scripts/*.mjs; do
+            node --check "$f"
+          done
+
+      - name: Run LIS Frontend, Clinical & Security Test Suite
+        run: node --test tests/test_lis.mjs
+
+      - name: Run Python Bridge & Westgard QC Test Suite
+        run: python3 -W error -m unittest discover -s tests -v

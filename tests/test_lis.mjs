@@ -1,6 +1,6 @@
 /**
- * AAHL Lab LIS — Automated Frontend & Security Test Suite (Zero dependencies)
- * Run with: node --test tests/test_lis.mjs
+ * AAHL Lab LIS — Comprehensive Frontend, Clinical, Modular & Security Test Suite
+ * Zero external dependencies — Run with: node --test tests/test_lis.mjs
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -17,11 +17,57 @@ function read(rel){
   return fs.readFileSync(path.join(ROOT, rel), 'utf8');
 }
 
+function createMockRuntime(extra = {}){
+  const store = new Map();
+  const mockStorage = {
+    getItem: k => store.has(k) ? store.get(k) : null,
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: k => store.delete(k)
+  };
+  const win = Object.assign({
+    fetch: async () => ({ ok: false, status: 404, json: async () => ({}) }),
+    crypto: globalThis.crypto,
+    TextEncoder,
+    Uint8Array,
+    btoa: s => Buffer.from(s, 'binary').toString('base64'),
+    atob: s => Buffer.from(s, 'base64').toString('binary'),
+    localStorage: mockStorage,
+    sessionStorage: mockStorage,
+    Headers: globalThis.Headers,
+    navigator: { onLine: true },
+    addEventListener(){},
+    document: {
+      body: { classList: { add(){}, remove(){}, contains(){ return true; } } },
+      getElementById: () => null
+    }
+  }, extra);
+  win.window = win;
+  win.self = win;
+  win.top = win;
+  win.globalThis = win;
+  const ctx = vm.createContext(win);
+  return { win, ctx, store };
+}
+
+function loadSharedModules(extra = {}){
+  const env = createMockRuntime(extra);
+  for(const rel of [
+    'js/shared/config.js',
+    'js/shared/event-bus.js',
+    'js/shared/clinical-engine.js',
+    'js/shared/pdf-share.js',
+    'js/shared/diagnostics.js',
+    'js/modules/sync-outbox.js'
+  ]){
+    vm.runInContext(read(rel), env.ctx, { filename: rel });
+  }
+  return env;
+}
+
 function decodeQrRoundTrip(text){
   const m = qr.encodeQRMatrix(text);
   const { size, modules: mod, version, mask } = m;
 
-  // Verify both format info copies match and pass BCH(15,5)
   let fmt1 = 0;
   for(let i = 0; i <= 5; i++) fmt1 = (fmt1 << 1) | mod[8][i];
   fmt1 = (fmt1 << 1) | mod[8][7];
@@ -120,30 +166,201 @@ test('ISO/IEC 18004 QR Code encoder round-trips ASCII, URLs, and Arabic UTF-8 ac
   }
 });
 
-test('PBKDF2-SHA256 auth-gate hashing and portal PIN SHA-256 hashing', async () => {
-  const store = new Map();
-  const mockStorage = {
-    getItem: k => store.has(k) ? store.get(k) : null,
-    setItem: (k, v) => store.set(k, String(v)),
-    removeItem: k => store.delete(k)
+test('AAHL.config builds canonical Firestore, Portal, and Verification URLs', () => {
+  const { win } = loadSharedModules();
+  const cfg = win.AAHL.config;
+  assert.equal(cfg.DEFAULT_PROJECT_ID, 'aahl-lab');
+  assert.equal(cfg.DEFAULT_NAMESPACE, 'lis_labs/aahl-lab-v1');
+  assert.equal(
+    cfg.getPortalDocUrl('blockchain'),
+    'https://firestore.googleapis.com/v1/projects/aahl-lab/databases/(default)/documents/lis_labs/aahl-lab-v1/lab_to_lab/blockchain'
+  );
+  assert.equal(
+    cfg.getPortalDocUrl('elrahma_inbox'),
+    'https://firestore.googleapis.com/v1/projects/aahl-lab/databases/(default)/documents/lis_labs/aahl-lab-v1/lab_to_lab/elrahma_inbox'
+  );
+  assert.equal(
+    cfg.getVerificationDocUrl('ver_123_abc'),
+    'https://firestore.googleapis.com/v1/projects/aahl-lab/databases/(default)/documents/lis_labs/aahl-lab-v1/verifications/ver_123_abc'
+  );
+});
+
+test('AAHL.events Event Bus supports on, once, off, wildcard, and isolates listener errors', () => {
+  const { win } = loadSharedModules();
+  const ev = win.AAHL.events;
+  const seen = [];
+  const unsub = ev.on('visit:updated', p => seen.push('on:' + p.id));
+  ev.once('visit:updated', p => seen.push('once:' + p.id));
+  ev.on('visit:updated', () => { throw new Error('boom'); });
+  ev.on('*', (_, meta) => seen.push('wild:' + meta.event));
+
+  ev.emit('visit:updated', { id: 'V1' });
+  ev.emit('visit:updated', { id: 'V2' });
+  unsub();
+  ev.emit('visit:updated', { id: 'V3' });
+
+  assert.ok(seen.includes('on:V1'));
+  assert.ok(seen.includes('once:V1'));
+  assert.ok(seen.includes('on:V2'));
+  assert.ok(!seen.includes('once:V2'));
+  assert.ok(!seen.includes('on:V3'));
+  assert.ok(seen.includes('wild:visit:updated'));
+  assert.ok(win.AAHL.diag.getLogs('error').length >= 1, 'Errors must be captured in AAHL.diag');
+});
+
+const plain = v => JSON.parse(JSON.stringify(v));
+
+test('AAHL.registerModule & bootModules boot registered modules cleanly and handle late registration', () => {
+  const { win } = loadSharedModules();
+  const booted = [];
+  win.AAHL.registerModule('alpha', ctx => booted.push('alpha:' + ctx.tag));
+  const list = win.AAHL.bootModules({ tag: 'ok' });
+  win.AAHL.registerModule('beta', ctx => booted.push('beta:' + ctx.tag));
+
+  assert.deepEqual(plain(list), ['alpha']);
+  assert.deepEqual(booted, ['alpha:ok', 'beta:ok']);
+  assert.deepEqual(plain(win.AAHL.listModules()), ['alpha', 'beta']);
+});
+
+test('AAHL.clinical.parseClinicalNumericResult & evalFlag handle numbers, inequalities (<, >, <=, >=), Arabic digits, and critical values', () => {
+  const { win } = loadSharedModules();
+  const cl = win.AAHL.clinical;
+
+  assert.deepEqual(plain(cl.parseClinicalNumericResult('< 0.15')), { op: '<', num: 0.15, raw: '< 0.15' });
+  assert.deepEqual(plain(cl.parseClinicalNumericResult('> 500')), { op: '>', num: 500, raw: '> 500' });
+  assert.deepEqual(plain(cl.parseClinicalNumericResult('≤ ١٥٫٥')), { op: '<=', num: 15.5, raw: '≤ 15.5' });
+  assert.equal(cl.parseClinicalNumericResult('Reactive'), null);
+
+  const glu = { type: 'numeric', min: 70, max: 110, critLow: 45, critHigh: 400 };
+  assert.equal(cl.evalFlag('95', glu), 'NORMAL');
+  assert.equal(cl.evalFlag('150', glu), 'HIGH');
+  assert.equal(cl.evalFlag('55', glu), 'LOW');
+  assert.equal(cl.evalFlag('450', glu), 'CRIT');
+  assert.equal(cl.evalFlag('> 420', glu), 'CRIT');
+  assert.equal(cl.evalFlag('< 40', glu), 'CRIT');
+
+  const crp = { type: 'numeric', min: 0, max: 6 };
+  assert.equal(cl.evalFlag('< 6', crp), 'NORMAL');
+  assert.equal(cl.evalFlag('> 12', crp), 'HIGH');
+
+  const hcv = { type: 'qual' };
+  assert.equal(cl.evalFlag('Non-Reactive', hcv), 'NORMAL');
+  assert.equal(cl.evalFlag('Reactive', hcv), 'ABNORMAL');
+  assert.equal(cl.evalFlag('Negative', hcv), 'NORMAL');
+  assert.equal(cl.evalFlag('Positive', hcv), 'ABNORMAL');
+});
+
+test('AAHL.clinical.collapseCbcTestDisplay collapses 4+ CBC parameters into clean CBC label', () => {
+  const { win } = loadSharedModules();
+  const cl = win.AAHL.clinical;
+  const fullCbcPlusAlt = ['HB','RBC','HCT','MCV','MCH','MCHC','RDW','PLT','WBC','ALT'];
+  assert.deepEqual(plain(cl.collapseCbcTestDisplay(fullCbcPlusAlt)), ['CBC', 'ALT']);
+  assert.deepEqual(plain(cl.collapseCbcTestDisplay(['HB', 'PLT', 'ALT'])), ['HB', 'PLT', 'ALT']);
+});
+
+test('AAHL.clinical.bcInterpret handles ELISA numbers, inequalities, HCVPCR, and VDRL text variants', () => {
+  const { win } = loadSharedModules();
+  const { bcInterpret } = win.AAHL.clinical;
+
+  assert.equal(bcInterpret('HBs', '0.21').kind, 'neg');
+  assert.equal(bcInterpret('HCV', '0.95').kind, 'eq');
+  assert.equal(bcInterpret('HIV', '28.2').kind, 'pos');
+  assert.equal(bcInterpret('HBs', '< 0.10').kind, 'neg');
+  assert.equal(bcInterpret('HIV', '> 50').kind, 'pos');
+  assert.equal(bcInterpret('HBs', '٠٫٢٥').kind, 'neg');
+  assert.equal(bcInterpret('VDRL', 'Negative').kind, 'neg');
+  assert.equal(bcInterpret('VDRL', 'Non-Reactive').kind, 'neg');
+  assert.equal(bcInterpret('VDRL', 'Reactive').kind, 'pos');
+  assert.equal(bcInterpret('HCVPCR', 'Not Detected (< 15 IU/mL)').kind, 'neg');
+  assert.equal(bcInterpret('HCVPCR', '1.4 x 10^5 IU/mL').kind, 'pos');
+  assert.equal(bcInterpret('HBs', '-5'), null);
+});
+
+test('AAHL.clinical.bcParseDateParts parses English, Arabic, ISO, and DD/MM/YYYY dates consistently', () => {
+  const { win } = loadSharedModules();
+  const { bcParseDateParts } = win.AAHL.clinical;
+
+  assert.equal(bcParseDateParts('21 Dec 2026').dateKey, '2026-12-21');
+  assert.equal(bcParseDateParts('December 19, 2026').dateKey, '2026-12-19');
+  assert.equal(bcParseDateParts('19 ديسمبر 2026').dateKey, '2026-12-19');
+  assert.equal(bcParseDateParts('2026-12-10').claimRef, 'MSR-2026-1210');
+  assert.equal(bcParseDateParts('14/12/2026').dateKey, '2026-12-14');
+});
+
+test('AAHL.clinical.bcBuildSmartRecText & bcBuildCommentBlockHTML generate clean stacked recommendations without duplicate prefix', () => {
+  const { win } = loadSharedModules();
+  const { bcBuildSmartRecText, bcBuildCommentBlockHTML } = win.AAHL.clinical;
+
+  const c = {
+    code: '126126117',
+    sel: { HBs: true, HCV: true, HIV: true },
+    val: { HBs: '0.21', HCV: '0.95', HIV: '28.2' }
   };
-  const win = {
-    fetch: async () => ({ ok: false, status: 404, json: async () => ({}) }),
-    crypto: globalThis.crypto,
-    TextEncoder,
-    Uint8Array,
-    btoa: s => Buffer.from(s, 'binary').toString('base64'),
-    atob: s => Buffer.from(s, 'base64').toString('binary'),
-    localStorage: mockStorage,
-    sessionStorage: mockStorage,
-    Headers: globalThis.Headers,
-    document: {
-      body: { classList: { add(){}, remove(){}, contains(){ return true; } } },
-      getElementById: () => null
-    }
-  };
-  win.window = win; win.self = win; win.top = win;
-  const ctx = vm.createContext(win);
+  assert.equal(bcBuildSmartRecText(c, 'pcr'), 'Recommendation: Confirmatory HCV RNA PCR & HIV RNA PCR.');
+  assert.equal(bcBuildSmartRecText(c, 'wb'), 'Recommendation: Confirmatory HIV Western Blot assay.');
+  assert.equal(bcBuildSmartRecText(c, 'repeat'), 'Recommendation: Repeat testing on a fresh serum sample.');
+
+  const html = bcBuildCommentBlockHTML('Recommendation: Recommendation: Confirmatory HCV RNA PCR. | Recommendation: Confirmatory HIV Western Blot assay.');
+  assert.ok(html.includes('>Comment</div>'));
+  assert.ok(!html.includes('Recommendation: Recommendation:'));
+  assert.ok(html.includes('&bull; Recommendation: Confirmatory HCV RNA PCR.'));
+  assert.ok(html.includes('&bull; Recommendation: Confirmatory HIV Western Blot assay.'));
+});
+
+test('AAHL.clinical.bcMergeCaseArrays preserves filled values, never wipes with empty, and handles numeric 0', () => {
+  const { win } = loadSharedModules();
+  const { bcMergeCaseArrays, bcCaseStatus } = win.AAHL.clinical;
+
+  const localCases = [{
+    code: '126126112', age: '25',
+    sel: { HBs: true, HCV: true, HIV: true },
+    val: { HBs: '', HCV: '', HIV: '' }
+  }];
+  const cloudCases = [{
+    code: '126126112', age: '25',
+    sel: { HBs: true, HCV: true, HIV: true },
+    val: { HBs: 0, HCV: '0.22', HIV: '0.14' },
+    comment: 'Recommendation: Repeat testing.'
+  }];
+
+  const merged = bcMergeCaseArrays(localCases, cloudCases, false);
+  assert.equal(merged.changed, true);
+  assert.equal(merged.cases[0].val.HBs, '0');
+  assert.equal(merged.cases[0].val.HCV, '0.22');
+  assert.equal(merged.cases[0].comment, 'Recommendation: Repeat testing.');
+  assert.equal(bcCaseStatus(merged.cases[0]).done, true);
+
+  // Reverse direction: empty cloud must NEVER wipe filled local values even if preferCloud = true
+  const wipedCheck = bcMergeCaseArrays(merged.cases, localCases, true);
+  assert.equal(wipedCheck.cases[0].val.HCV, '0.22');
+});
+
+test('AAHL.outbox deduplicates offline sync tasks, preserves failures, and flushes on reconnect', async () => {
+  const { win } = loadSharedModules();
+  const outbox = win.AAHL.outbox;
+  let attempts = 0;
+  outbox.registerExecutor('partner', async (meta) => {
+    attempts++;
+    return meta.shouldPass !== false;
+  });
+
+  outbox.enqueue('partner', 'AL_RAHMA', { partnerId: 'AL_RAHMA', shouldPass: false });
+  outbox.enqueue('partner', 'AL_RAHMA', { partnerId: 'AL_RAHMA', shouldPass: false }); // deduplicated
+  assert.equal(outbox.count(), 1);
+
+  const r1 = await outbox.flush();
+  assert.equal(r1.flushed, 0);
+  assert.equal(r1.remaining, 1);
+
+  outbox.enqueue('partner', 'AL_RAHMA', { partnerId: 'AL_RAHMA', shouldPass: true });
+  const r2 = await outbox.flush();
+  assert.equal(r2.flushed, 1);
+  assert.equal(r2.remaining, 0);
+  assert.equal(attempts, 2);
+});
+
+test('PBKDF2-SHA256 auth-gate hashing, portal PIN SHA-256 hashing, and firestore.rules parity', async () => {
+  const { win, ctx } = loadSharedModules();
   vm.runInContext(read('js/cloud-auth.js'), ctx);
   vm.runInContext(read('js/auth-gate.js'), ctx);
 
@@ -152,7 +369,6 @@ test('PBKDF2-SHA256 auth-gate hashing and portal PIN SHA-256 hashing', async () 
   assert.equal(await win.AAHLAuthGate.verifyPasswordAgainstRecord('MyStrong#Lab2026', rec), true);
   assert.equal(await win.AAHLAuthGate.verifyPasswordAgainstRecord('WrongPassword', rec), false);
 
-  // Scoped portal PIN hashes must be deterministic per scope and distinct across scopes
   const h1 = await win.AAHLAuth.hashPortalPin('2026', 'blockchain');
   const h2 = await win.AAHLAuth.hashPortalPin('2026', 'blockchain');
   const h3 = await win.AAHLAuth.hashPortalPin('2026', 'elrahma');
@@ -160,7 +376,6 @@ test('PBKDF2-SHA256 auth-gate hashing and portal PIN SHA-256 hashing', async () 
   assert.notEqual(h1, h3);
   assert.ok(h1.startsWith('sha256:'));
 
-  // Verify firestore.rules parity with cloud-auth.js
   const rulesText = read('firestore.rules');
   for(const required of [
     "!('password' in request.resource.data)",
@@ -200,7 +415,7 @@ test('catalog.js has 296 unique tests, valid bundles, and valid analyzer code ma
   }
 });
 
-test('All HTML portal inline scripts parse cleanly and security invariants hold', () => {
+test('All HTML portals, modular scripts, version parity, and security invariants hold', () => {
   for(const file of ['b.html', 'r.html', 'p.html', 'v.html', 'micro.html']){
     const html = read(file);
     const scripts = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)];
@@ -209,6 +424,17 @@ test('All HTML portal inline scripts parse cleanly and security invariants hold'
       assert.doesNotThrow(() => new Function(m[1]), `Syntax error in ${file} script #${i}`);
     });
   }
+
+  // Verify version consistency across config.js, index.html, and sw.js
+  const cfgJs = read('js/shared/config.js');
+  const verMatch = cfgJs.match(/APP_VERSION\s*=\s*'([^']+)'/);
+  assert.ok(verMatch, 'APP_VERSION must be defined in js/shared/config.js');
+  const appVer = verMatch[1];
+  const indexHtml = read('index.html');
+  const swJs = read('sw.js');
+  assert.ok(indexHtml.includes(`LIS v${appVer}`), `index.html must reference LIS v${appVer}`);
+  assert.ok(indexHtml.includes(`styles/tokens.css?v=${appVer}`), `index.html must load styles/tokens.css?v=${appVer}`);
+  assert.ok(swJs.includes(`aahl-lab-pwa-v${appVer}`), `sw.js cache must be aahl-lab-pwa-v${appVer}`);
 
   const pHtml = read('p.html');
   assert.ok(!pHtml.includes('معمل الرحمة'), 'p.html must not hardcode معمل الرحمة');
@@ -221,12 +447,13 @@ test('All HTML portal inline scripts parse cleanly and security invariants hold'
   assert.ok(rHtml.includes('verifyPortalPin'), 'r.html must verify hashed PINs');
 
   const microHtml = read('micro.html');
-  assert.ok(microHtml.includes('src="js/cloud-auth.js"'), 'micro.html must load shared cloud-auth.js');
-  assert.ok(microHtml.includes('src="js/auth-gate.js"'), 'micro.html must load shared auth-gate.js');
+  assert.ok(/src="js\/cloud-auth\.js(?:\?v=[^"]+)?"/.test(microHtml), 'micro.html must load shared cloud-auth.js');
+  assert.ok(/src="js\/auth-gate\.js(?:\?v=[^"]+)?"/.test(microHtml), 'micro.html must load shared auth-gate.js');
   assert.ok(microHtml.includes('id="aahlAuthGate"'), 'micro.html must include lock screen overlay');
 
   const coreJs = read('js/lis-core.js');
   assert.ok(!coreJs.includes('\x08'), 'js/lis-core.js must not contain stray 0x08 backspace bytes');
   assert.ok(!coreJs.includes("WBC: 'tlc wbc"), 'seedDemoData WBC must not contain corrupted text');
   assert.ok(coreJs.includes("document.getElementById('activeRoleSelect')"), 'approveVisitSafely must read activeRoleSelect');
+  assert.ok(coreJs.includes('window.AAHL.bootModules'), 'js/lis-core.js must boot extracted domain modules');
 });

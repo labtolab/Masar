@@ -317,6 +317,7 @@
   <div id="previewPages"></div>
 </div>
 
+<script src="js/shared/config.js?v=4.50"></script>
 <script>
 (function(){
   'use strict';
@@ -324,7 +325,7 @@
   const _rawLab = (_urlParams.get('lab') || '').trim().replace(/[^a-zA-Z0-9_-]/g, '');
   const _docName = _rawLab ? ('partner_' + _rawLab.toLowerCase()) : '';
   const FIREBASE_DOC_URL = _docName
-    ? ('https://firestore.googleapis.com/v1/projects/aahl-lab/databases/(default)/documents/lis_labs/aahl-lab-v1/lab_to_lab/' + _docName)
+    ? ((window.AAHL && window.AAHL.config) ? window.AAHL.config.getPortalDocUrl(_docName) : ('https://firestore.googleapis.com/v1/projects/aahl-lab/databases/(default)/documents/lis_labs/aahl-lab-v1/lab_to_lab/' + _docName))
     : '';
   const AUTH_SS_KEY = 'aahl_partner_portal_auth_' + (_docName || 'default');
   let portalData = { partnerName: 'المعمل الشريك', portalPin: '2028', visits: [], updatedAt: '' };
