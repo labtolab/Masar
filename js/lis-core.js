@@ -525,9 +525,10 @@
     saveState();
     logAudit(sourceLabel || 'Report Approved', `${v.id} (v${v.reportVersion} by ${v.approvedBy})`);
     if(typeof publishVisitVerificationToCloud === 'function') publishVisitVerificationToCloud(v);
-    if(v.partnerId || (typeof isElrahmaVisit === 'function' && isElrahmaVisit(v))){
+    if(v.partnerId || (typeof window.isElrahmaVisit === 'function' && window.isElrahmaVisit(v))){
       const pid = v.partnerId || 'AL_RAHMA';
-      if(typeof partnerPushToFirebase === 'function') partnerPushToFirebase(pid, true, true);
+      if(typeof window.partnerPushToFirebase === 'function') window.partnerPushToFirebase(pid, true, true);
+      else if(typeof window.rhPushToFirebase === 'function') window.rhPushToFirebase(true, true);
     }
     renderAll();
     toast(`✅ تم اعتماد التقرير ${v.id} (إصدار v${v.reportVersion}) بنجاح!`, 'ok');
@@ -623,14 +624,15 @@
       if(typeof ensureVisitVerifyToken === 'function') ensureVisitVerifyToken(v);
       if(typeof deductReagentsForVisit === 'function') deductReagentsForVisit(v);
       if(typeof publishVisitVerificationToCloud === 'function') publishVisitVerificationToCloud(v);
-      if(v.partnerId || (typeof isElrahmaVisit === 'function' && isElrahmaVisit(v))){
+      if(v.partnerId || (typeof window.isElrahmaVisit === 'function' && window.isElrahmaVisit(v))){
         partnerIdsToSync.add(v.partnerId || 'AL_RAHMA');
       }
     });
     saveState();
     logAudit('Batch Auto-Verify Normal', `${eligible.length} visits approved by ${approver}`);
     partnerIdsToSync.forEach(pid => {
-      if(typeof partnerPushToFirebase === 'function') partnerPushToFirebase(pid, true, true);
+      if(typeof window.partnerPushToFirebase === 'function') window.partnerPushToFirebase(pid, true, true);
+      else if(pid === 'AL_RAHMA' && typeof window.rhPushToFirebase === 'function') window.rhPushToFirebase(true, true);
     });
     renderAll();
     toast(`✅ تم اعتماد ${eligible.length} حالة مكتملة وسليمة بنجاح!`, 'ok');
@@ -845,8 +847,8 @@
     if(typeof window.aahlBroadcastStateSync === 'function'){
       window.aahlBroadcastStateSync();
     }
-    if(typeof updateL2LBadges === 'function') try{ updateL2LBadges(); }catch(e){}
-    if(typeof rhScheduleAutoSync === 'function') try{ rhScheduleAutoSync(); }catch(e){}
+    if(typeof window.updateL2LBadges === 'function') try{ window.updateL2LBadges(); }catch(e){}
+    if(typeof window.rhScheduleAutoSync === 'function') try{ window.rhScheduleAutoSync(); }catch(e){}
     if(!skipCloudPush && mainCloudPullDone){
       if(!navigator.onLine){
         try{ lsSet('aahl_pending_cloud_sync', '1'); }catch(_){}
@@ -1570,6 +1572,9 @@
       await pullFromFirebase(!!silent);
       if(!silent && typeof window.__aahlSyncBlockchain === 'function'){
         window.__aahlSyncBlockchain(true);
+      }
+      if(!silent && typeof window.rhPushToFirebase === 'function'){
+        window.rhPushToFirebase(true, false);
       }
     }catch(_){}
     // EMPTY-OVERWRITE GUARD: never push 0 real visits over an existing cloud snapshot!
@@ -10116,12 +10121,12 @@
           if(typeof renderVisits === 'function') renderVisits();
           if(typeof rhRenderVisits === 'function') rhRenderVisits();
           // Immediately push to Elrahma or Partner Portal if this is a Lab-to-Lab visit!
-          if(visit.partnerId || (typeof isElrahmaVisit === 'function' && isElrahmaVisit(visit))){
+          if(visit.partnerId || (typeof window.isElrahmaVisit === 'function' && window.isElrahmaVisit(visit))){
             const pid = visit.partnerId || 'AL_RAHMA';
-            if(typeof partnerPushToFirebase === 'function'){
-              partnerPushToFirebase(pid, true, true);
-            }else if(typeof rhPushToFirebase === 'function'){
-              rhPushToFirebase(true, true);
+            if(typeof window.partnerPushToFirebase === 'function'){
+              window.partnerPushToFirebase(pid, true, true);
+            }else if(typeof window.rhPushToFirebase === 'function'){
+              window.rhPushToFirebase(true, true);
             }
           }
           const pt = getPatient(visit.patientId);
@@ -13778,7 +13783,7 @@
     function buildElrahmaPortalPayload(){
       const map = getCatalogMap();
       const rhVisits = ((typeof state !== 'undefined' ? state : window.state)?.visits || [])
-        .filter(v => isElrahmaVisit(v) && v.status === 'approved')
+        .filter(v => isElrahmaVisit(v))
         .sort((a, b) => String(b.createdAt || b.date || '').localeCompare(String(a.createdAt || a.date || '')));
 
       const readyVisits = [];
@@ -13792,10 +13797,13 @@
           if(!test) return;
 
           if(test.type === 'structured' && Array.isArray(test.fields)){
+            const nestedObj = (resObj[code] && typeof resObj[code] === 'object') ? resObj[code] : null;
             const subVals = [];
             test.fields.forEach(fld => {
               const fKey = code + '__' + fld.key;
-              const fVal = resObj[fKey];
+              const fVal = (nestedObj && nestedObj[fld.key] !== undefined && nestedObj[fld.key] !== null && String(nestedObj[fld.key]).trim() !== '')
+                ? nestedObj[fld.key]
+                : resObj[fKey];
               if(fVal !== undefined && fVal !== null && String(fVal).trim() !== ''){
                 subVals.push({
                   dept: test.dept || test.name || 'General',
@@ -13812,26 +13820,28 @@
           }
 
           const rawVal = resObj[code];
-          if(rawVal === undefined || rawVal === null || String(rawVal).trim() === '') return;
+          const hasMicro = !!(v.microReports && v.microReports[code]);
+          if((rawVal === undefined || rawVal === null || String(rawVal).trim() === '') && !hasMicro) return;
 
           const spec = (typeof resolveTestSpec === 'function')
             ? resolveTestSpec(test, pat, v)
             : { name: test.name, unit: test.unit || '', refText: test.normalText || '' };
 
           const numComp = resObj[code + '__num'];
+          const baseValStr = (rawVal !== undefined && rawVal !== null && String(rawVal).trim() !== '') ? String(rawVal).trim() : 'See Culture Report';
           const displayVal = (numComp !== undefined && numComp !== null && String(numComp).trim() !== '')
-            ? `${String(rawVal).trim()} (${String(numComp).trim()})`
-            : String(rawVal).trim();
+            ? `${baseValStr} (${String(numComp).trim()})`
+            : baseValStr;
 
           let flag = 'N';
           if(typeof evalFlag === 'function'){
-            const f = evalFlag(rawVal, test, pat, v);
+            const f = evalFlag(baseValStr, test, pat, v);
             if(f === 'HIGH' || f === 'CRIT') flag = 'H';
             else if(f === 'LOW') flag = 'L';
             else if(f === 'ABNORMAL') flag = 'A';
           }
           if(flag === 'N' && test.type !== 'numeric'){
-            const lowStr = String(rawVal).toLowerCase();
+            const lowStr = baseValStr.toLowerCase();
             if(/positive|reactive|detected|present|موجب/i.test(lowStr) && !/non-reactive|negative|not detected|سالب/i.test(lowStr)){
               flag = 'A';
             }
@@ -13844,7 +13854,7 @@
             unit: spec.unit || test.unit || '',
             ref: spec.refText || test.normalText || '',
             flag,
-            microReport: (v.microReports && v.microReports[code]) ? v.microReports[code] : null
+            microReport: hasMicro ? v.microReports[code] : null
           });
         });
 
@@ -13855,6 +13865,7 @@
           readyVisits.push({
             visitId: v.id || '',
             orderId: v.elrahmaOrderId || '',
+            status: v.status || 'pending',
             patientName: pat.name || '—',
             age: pat.age != null ? String(pat.age) : '—',
             sex: pat.sex || '—',
@@ -15949,13 +15960,42 @@
 
 
 
+    let _rhLastAutoSyncSigs = {};
     function rhScheduleAutoSync(){
       clearTimeout(rhAutoSyncTimer);
       rhAutoSyncTimer = setTimeout(() => {
-        const hasRh = (state && Array.isArray(state.visits)) && state.visits.some(isElrahmaVisit);
-        if(hasRh) rhPushToFirebase(true, false);
-      }, 2500);
+        if(!navigator.onLine || !state || !Array.isArray(state.visits)) return;
+        const rhVisits = state.visits.filter(isElrahmaVisit);
+        if(rhVisits.length){
+          const sig = typeof window.recordSyncSignature === 'function'
+            ? window.recordSyncSignature(rhVisits.map(v => ({ id:v.id, st:v.status, r:v.results, m:v.microReports, paid:v.paid, net:v.net, tot:v.total, oid:v.elrahmaOrderId })))
+            : String(Date.now());
+          if(_rhLastAutoSyncSigs.AL_RAHMA !== sig){
+            _rhLastAutoSyncSigs.AL_RAHMA = sig;
+            if(typeof window.partnerPushToFirebase === 'function') window.partnerPushToFirebase('AL_RAHMA', true, false);
+            else if(typeof rhPushToFirebase === 'function') rhPushToFirebase(true, false);
+          }
+        }
+        // Also auto-sync any other dynamic Lab-to-Lab partner whose visits changed
+        const otherPartnerIds = new Set();
+        state.visits.forEach(v => {
+          if(v && v.partnerId && v.partnerId !== 'AL_RAHMA') otherPartnerIds.add(v.partnerId);
+        });
+        otherPartnerIds.forEach(pid => {
+          const pVisits = state.visits.filter(v => v && v.partnerId === pid);
+          const psig = typeof window.recordSyncSignature === 'function'
+            ? window.recordSyncSignature(pVisits.map(v => ({ id:v.id, st:v.status, r:v.results, m:v.microReports })))
+            : String(Date.now());
+          if(_rhLastAutoSyncSigs[pid] !== psig){
+            _rhLastAutoSyncSigs[pid] = psig;
+            if(typeof window.partnerPushToFirebase === 'function') window.partnerPushToFirebase(pid, true, false);
+          }
+        });
+      }, 1500);
     }
+    window.isElrahmaVisit = isElrahmaVisit;
+    window.updateL2LBadges = updateL2LBadges;
+    window.rhScheduleAutoSync = rhScheduleAutoSync;
 
     function getElrahmaPortalUrl(){
       try{
@@ -16596,8 +16636,14 @@
     // Universal Partner Cloud Push (works for AL_RAHMA -> lab_to_lab/elrahma AND any new partner -> lab_to_lab/partner_<id>)
     function buildPartnerPortalPayload(partner){
       const pid = partner ? partner.id : 'AL_RAHMA';
+      // Always preserve El-Rahma's full portal payload (priceList, bundles, receivedOrderIds, orderId, priceBreakdown)
+      if(pid === 'AL_RAHMA'){
+        const rhPayload = buildElrahmaPortalPayload();
+        rhPayload.partnerName = (partner && partner.name) || 'الرحمة';
+        return rhPayload;
+      }
       const map = getCatalogMap();
-      const pVisits = getPartnerVisitsAll(pid).filter(v => v.status === 'approved');
+      const pVisits = getPartnerVisitsAll(pid);
       const readyVisits = [];
 
       pVisits.forEach(v => {
@@ -16609,8 +16655,11 @@
           const test = map[code];
           if(!test) return;
           if(test.type === 'structured' && Array.isArray(test.fields)){
+            const nestedObj = (resObj[code] && typeof resObj[code] === 'object') ? resObj[code] : null;
             test.fields.forEach(fld => {
-              const fVal = resObj[code + '__' + fld.key];
+              const fVal = (nestedObj && nestedObj[fld.key] !== undefined && nestedObj[fld.key] !== null && String(nestedObj[fld.key]).trim() !== '')
+                ? nestedObj[fld.key]
+                : resObj[code + '__' + fld.key];
               if(fVal !== undefined && fVal !== null && String(fVal).trim() !== ''){
                 rows.push({
                   dept: test.dept || test.name || 'General',
@@ -16625,23 +16674,25 @@
             return;
           }
           const rawVal = resObj[code];
-          if(rawVal === undefined || rawVal === null || String(rawVal).trim() === '') return;
+          const hasMicro = !!(v.microReports && v.microReports[code]);
+          if((rawVal === undefined || rawVal === null || String(rawVal).trim() === '') && !hasMicro) return;
           const spec = (typeof resolveTestSpec === 'function')
             ? resolveTestSpec(test, pat, v)
             : { name: test.name, unit: test.unit || '', refText: test.normalText || '' };
           const numComp = resObj[code + '__num'];
+          const baseValStr = (rawVal !== undefined && rawVal !== null && String(rawVal).trim() !== '') ? String(rawVal).trim() : 'See Culture Report';
           const displayVal = (numComp !== undefined && numComp !== null && String(numComp).trim() !== '')
-            ? `${String(rawVal).trim()} (${String(numComp).trim()})`
-            : String(rawVal).trim();
+            ? `${baseValStr} (${String(numComp).trim()})`
+            : baseValStr;
           let flag = 'N';
           if(typeof evalFlag === 'function'){
-            const f = evalFlag(rawVal, test, pat, v);
+            const f = evalFlag(baseValStr, test, pat, v);
             if(f === 'HIGH' || f === 'CRIT') flag = 'H';
             else if(f === 'LOW') flag = 'L';
             else if(f === 'ABNORMAL') flag = 'A';
           }
           if(flag === 'N' && test.type !== 'numeric'){
-            const lowStr = String(rawVal).toLowerCase();
+            const lowStr = baseValStr.toLowerCase();
             if(/positive|reactive|detected|present|موجب/i.test(lowStr) && !/non-reactive|negative|not detected|سالب/i.test(lowStr)) flag = 'A';
           }
           rows.push({
@@ -16651,13 +16702,14 @@
             unit: spec.unit || test.unit || '',
             ref: spec.refText || test.normalText || '',
             flag,
-            microReport: (v.microReports && v.microReports[code]) ? v.microReports[code] : null
+            microReport: hasMicro ? v.microReports[code] : null
           });
         });
 
         if(rows.length > 0){
           readyVisits.push({
             visitId: v.id || '',
+            status: v.status || 'pending',
             patientName: pat.name || '—',
             age: pat.age != null ? String(pat.age) : '—',
             sex: pat.sex || '—',
@@ -16675,7 +16727,8 @@
     }
 
     async function partnerPushToFirebase(partnerId, silent, force){
-      const partner = (state.partners || []).find(p => p.id === (partnerId || activeDynamicPartnerId)) || getActiveL2LPartner();
+      const targetPid = partnerId || activeDynamicPartnerId || 'AL_RAHMA';
+      const partner = (state.partners || []).find(p => p.id === targetPid) || (targetPid === 'AL_RAHMA' ? { id: 'AL_RAHMA', name: 'الرحمة' } : getActiveL2LPartner());
       if(!partner) return false;
       const payload = buildPartnerPortalPayload(partner);
       if(!force && payload.visits.length === 0) return false;
@@ -16692,7 +16745,7 @@
       try{
         const body = {
           fields: {
-            partnerName: { stringValue: payload.partnerName },
+            partnerName: { stringValue: payload.partnerName || partner.name || 'الرحمة' },
             dataJson: { stringValue: JSON.stringify(payload) },
             portalPinHash: { stringValue: pinHash },
             updatedAt: { stringValue: payload.updatedAt },
@@ -16707,18 +16760,20 @@
         if(!res.ok) throw new Error('HTTP ' + res.status);
         if(statusEl) statusEl.textContent = `✅ تمت مزامنة ${partner.name} (${payload.visits.length} حالة جاهزة)`;
         if(!silent && typeof toast === 'function'){
-          toast(`تمت مزامنة بوابة «${partner.name}» بنجاح (${payload.visits.length} حالة جاهزة)`);
+          toast(`تمت مزامنة بوابة «${partner.name}» بنجاح (${payload.visits.length} حالة جاهزة)`, 'ok');
         }
         return true;
       }catch(err){
         if(statusEl) statusEl.textContent = '⚠️ تعذر الاتصال: ' + (err.message || err);
-        if(!silent && typeof toast === 'function') toast('تعذر مزامنة البوابة: ' + (err.message || err));
+        if(!silent && typeof toast === 'function') toast('تعذر مزامنة البوابة: ' + (err.message || err), 'err');
         return false;
       }
     }
 
-    // Redirect rhPushToFirebase & portal modal handlers to active dynamic partner
-    rhPushToFirebase = function(silent, force){ return partnerPushToFirebase(activeDynamicPartnerId, silent, force); };
+    // Keep rhPushToFirebase strictly targeting AL_RAHMA and expose both globally on window
+    rhPushToFirebase = function(silent, force){ return partnerPushToFirebase('AL_RAHMA', silent, force); };
+    window.partnerPushToFirebase = partnerPushToFirebase;
+    window.rhPushToFirebase = rhPushToFirebase;
 
     const _pModalBtn = document.getElementById('rhBtnPortalModal');
     if(_pModalBtn){
