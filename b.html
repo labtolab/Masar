@@ -9,9 +9,10 @@
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" defer></script>
-<script src="js/shared/config.js?v=4.52"></script>
-<script src="js/shared/clinical-engine.js?v=4.52"></script>
-<script src="js/shared/pdf-share.js?v=4.52"></script>
+<script src="js/shared/config.js?v=4.53"></script>
+<script src="js/cloud-auth.js?v=4.53"></script>
+<script src="js/shared/clinical-engine.js?v=4.53"></script>
+<script src="js/shared/pdf-share.js?v=4.53"></script>
 <style>
   *{box-sizing:border-box}
   body{
@@ -305,7 +306,7 @@
   .cl-ftr{position:absolute;left:14mm;right:14mm;bottom:6mm;border-top:1.2px solid #0E9F8E;padding-top:4px;display:flex;justify-content:space-between;font-size:7.8pt;color:#64748b}
 
 
-  /* WhatsApp PDF Action Button & Claim Action Group (LIS v4.52) */
+  /* WhatsApp PDF Action Button & Claim Action Group (LIS v4.53) */
   .claim-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
   .btn.wa{
     background:linear-gradient(135deg,#16a34a,#15803d);
@@ -354,6 +355,8 @@
     <div class="login-logo" style="background:#fff;padding:0;border-radius:50%;overflow:hidden;box-shadow:0 10px 26px rgba(15,118,110,.38);"><img src="icon-512.png" alt="AAHL LAB" style="width:100%;height:100%;object-fit:contain;border-radius:50%;display:block;"></div>
     <h1>Blockchain Results &amp; Claims Portal</h1>
     <p>AAHL Lab — Blockchain Medical Laboratory Partner Portal</p>
+    <button type="button" class="btn teal" id="btnGoogleLogin" style="width:100%;justify-content:center;padding:13px;font-size:15px;margin-bottom:10px;background:linear-gradient(135deg,#059669,#047857)">🔐 Sign In with Google (Authorized Partner / Lab)</button>
+    <div style="font-size:11.5px;color:#94a3b8;margin-bottom:8px">Or unlock with PIN after Google sign-in:</div>
     <input type="password" id="pinInput" placeholder="Enter Access PIN" autocomplete="off">
     <div class="login-err" id="loginErr"></div>
     <button type="button" class="btn teal" id="btnLogin" style="width:100%;justify-content:center;padding:13px;font-size:15px">🔓 Secure Sign In</button>
@@ -1158,12 +1161,51 @@
     }
   }
 
+  async function attemptGoogleLogin(){
+    const errEl = document.getElementById('loginErr');
+    const gBtn = document.getElementById('btnGoogleLogin');
+    if(!window.AAHLAuth || typeof window.AAHLAuth.signInWithGoogle !== 'function'){
+      errEl.textContent = '⚠️ Firebase Auth unavailable.';
+      return;
+    }
+    if(gBtn) gBtn.disabled = true;
+    errEl.textContent = '⏳ Signing in with Google...';
+    try{
+      const sess = await window.AAHLAuth.signInWithGoogle();
+      if(!sess) return;
+      await fetchCloudData();
+      try{ sessionStorage.setItem('bc_portal_auth', '1'); }catch(e){}
+      document.getElementById('loginScreen').style.display = 'none';
+      document.getElementById('portalApp').style.display = 'block';
+      renderPortal();
+    }catch(e){
+      errEl.textContent = '⚠️ ' + (e && e.message ? e.message : 'Access denied. Ensure your Google account is authorized by AAHL Lab.');
+    }finally{
+      if(gBtn) gBtn.disabled = false;
+    }
+  }
+
+  document.getElementById('btnGoogleLogin')?.addEventListener('click', attemptGoogleLogin);
   document.getElementById('btnLogin').addEventListener('click', attemptLogin);
   document.getElementById('pinInput').addEventListener('keydown', e => { if(e.key === 'Enter') attemptLogin(); });
   document.getElementById('btnLogout').addEventListener('click', () => {
     try{ sessionStorage.removeItem('bc_portal_auth'); }catch(e){}
+    if(window.AAHLAuth && typeof window.AAHLAuth.signOut === 'function') window.AAHLAuth.signOut();
     location.reload();
   });
+  if(window.AAHLAuth && typeof window.AAHLAuth.completeRedirectSignIn === 'function'){
+    window.AAHLAuth.completeRedirectSignIn().then(async sess => {
+      if(sess){
+        try{
+          await fetchCloudData();
+          try{ sessionStorage.setItem('bc_portal_auth', '1'); }catch(e){}
+          document.getElementById('loginScreen').style.display = 'none';
+          document.getElementById('portalApp').style.display = 'block';
+          renderPortal();
+        }catch(_){}
+      }
+    }).catch(() => {});
+  }
   document.getElementById('btnRefresh').addEventListener('click', async () => {
     try{ await fetchCloudData(); renderPortal(); }catch(e){}
   });

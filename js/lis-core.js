@@ -7545,12 +7545,147 @@
   // Auto-pull & merge Main Lab + Elrahma cases from Firebase on startup (matches Blockchain auto-sync)
   setTimeout(()=>{ pullFromFirebase(true); }, 350);
   (function bindPhase2SecurityControls(){
+    const googleBtn = document.getElementById('btnFbGoogleSignIn');
     const signInBtn = document.getElementById('btnFbAuthSignIn');
     const signOutBtn = document.getElementById('btnFbAuthSignOut');
     const migBtn = document.getElementById('btnMigrateCollections');
     const copyRulesBtn = document.getElementById('btnCopyFirestoreRules');
     const modeSel = document.getElementById('setCloudSyncMode');
     const msgEl = document.getElementById('phase2StatusMsg');
+    const aclEmailEl = document.getElementById('partnerAclEmailInput');
+    const aclPortalEl = document.getElementById('partnerAclPortalSelect');
+    const aclAddBtn = document.getElementById('btnAddPartnerAcl');
+    const aclRefBtn = document.getElementById('btnRefreshPartnerAcl');
+    const aclListEl = document.getElementById('partnerAclList');
+
+    function populatePartnerAclOptions(){
+      if(!aclPortalEl) return;
+      const cur = aclPortalEl.value || 'blockchain';
+      const dynPartners = (state.partners || []).filter(p => p && p.id && p.id !== 'AL_RAHMA' && p.id !== 'BLOCKCHAIN');
+      aclPortalEl.innerHTML =
+        '<option value="blockchain">بوابة بلوكتشين (b.html)</option>' +
+        '<option value="elrahma">بوابة الرحمة (r.html)</option>' +
+        dynPartners.map(p => {
+          const slug = 'partner_' + String(p.id).toLowerCase().replace(/[^a-z0-9_-]/g, '_');
+          return `<option value="${esc(slug)}">${esc(p.name || slug)} (p.html)</option>`;
+        }).join('');
+      if([...aclPortalEl.options].some(o => o.value === cur)) aclPortalEl.value = cur;
+    }
+
+    async function loadPartnerAclList(){
+      if(!aclListEl) return;
+      const st = window.AAHLAuth && window.AAHLAuth.getStatus ? window.AAHLAuth.getStatus() : { signedIn: false };
+      if(!st.signedIn){
+        aclListEl.textContent = 'سجّل الدخول بحساب Google الخاص بك أولاً لإدارة إيميلات الشركاء المصرح لهم.';
+        return;
+      }
+      populatePartnerAclOptions();
+      try{
+        const base = (window.AAHL && window.AAHL.config) ? window.AAHL.config.getFirestoreDocUrl('portal_emails') : '';
+        const res = await fetch(base + '?pageSize=100&t=' + Date.now(), { cache: 'no-store' });
+        if(!res.ok){ aclListEl.textContent = 'تعذر قراءة قائمة الشركاء (HTTP ' + res.status + ').'; return; }
+        const data = await res.json();
+        const docs = Array.isArray(data.documents) ? data.documents : [];
+        if(!docs.length){
+          aclListEl.textContent = 'لا توجد إيميلات شركاء مضافة بعد (حسابك كمدير معمل له صلاحية كاملة على كل البوابات تلقائياً).';
+          return;
+        }
+        aclListEl.innerHTML = docs.map(d => {
+          const email = decodeURIComponent(String(d.name || '').split('/').pop() || '');
+          const portal = (d.fields && d.fields.portal && d.fields.portal.stringValue) || '';
+          return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 8px;border:1px solid var(--surface-border);border-radius:8px;margin-top:4px">` +
+            `<span><b>${esc(email)}</b> → <code>${esc(portal)}</code></span>` +
+            `<button type="button" class="btn-outline btn-sm" data-del-partner-acl="${esc(email)}" style="padding:2px 8px;font-size:11px;color:#dc2626;border-color:#fca5a5">حذف</button>` +
+          `</div>`;
+        }).join('');
+      }catch(err){
+        aclListEl.textContent = 'تعذر تحميل القائمة: ' + (err && err.message ? err.message : '');
+      }
+    }
+
+    if(aclAddBtn){
+      aclAddBtn.addEventListener('click', async () => {
+        const email = (aclEmailEl && aclEmailEl.value ? aclEmailEl.value : '').trim().toLowerCase();
+        const portal = (aclPortalEl && aclPortalEl.value ? aclPortalEl.value : 'blockchain').trim();
+        if(!email || !email.includes('@')){ toast('أدخل إيميل Google صحيح للشريك', 'err'); return; }
+        aclAddBtn.disabled = true;
+        try{
+          const url = window.AAHL.config.getFirestoreDocUrl('portal_emails/' + encodeURIComponent(email));
+          const res = await fetch(url, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              fields: {
+                portal: { stringValue: portal },
+                updatedAt: { stringValue: new Date().toISOString() }
+              }
+            })
+          });
+          if(!res.ok) throw new Error('HTTP ' + res.status);
+          if(aclEmailEl) aclEmailEl.value = '';
+          toast(`✅ تم منح ${email} صلاحية دخول بوابة ${portal}`, 'ok');
+          loadPartnerAclList();
+        }catch(err){
+          toast('تعذر حفظ الصلاحية: ' + (err && err.message ? err.message : ''), 'err');
+        }finally{
+          aclAddBtn.disabled = false;
+        }
+      });
+    }
+    if(aclRefBtn) aclRefBtn.addEventListener('click', loadPartnerAclList);
+    if(aclListEl){
+      aclListEl.addEventListener('click', async e => {
+        const del = e.target.closest('[data-del-partner-acl]');
+        if(!del) return;
+        const email = del.getAttribute('data-del-partner-acl');
+        if(!email || !confirm(`سحب صلاحية الشريك ${email}؟`)) return;
+        try{
+          const url = window.AAHL.config.getFirestoreDocUrl('portal_emails/' + encodeURIComponent(email));
+          const res = await fetch(url, { method: 'DELETE' });
+          if(!res.ok) throw new Error('HTTP ' + res.status);
+          toast(`🗑️ تم سحب صلاحية ${email}`, 'ok');
+          loadPartnerAclList();
+        }catch(err){
+          toast('تعذر الحذف: ' + (err && err.message ? err.message : ''), 'err');
+        }
+      });
+    }
+
+    if(googleBtn && window.AAHLAuth && typeof window.AAHLAuth.signInWithGoogle === 'function'){
+      googleBtn.addEventListener('click', async () => {
+        googleBtn.disabled = true;
+        if(msgEl) msgEl.textContent = '⏳ جاري فتح نافذة تسجيل الدخول بحساب Google...';
+        try{
+          const sess = await window.AAHLAuth.signInWithGoogle();
+          if(sess){
+            state.settings.fbApiKey = sess.apiKey;
+            const apiInput = document.getElementById('setFbApiKey');
+            if(apiInput) apiInput.value = sess.apiKey;
+            saveState();
+            refreshPhase2SecurityUI();
+            if(msgEl) msgEl.textContent = `✅ تم تسجيل الدخول بنجاح بحساب Google (${sess.email}). جميع طلبات السحابة وبوابات الشركاء وميكرو لاب مؤمّنة الآن!`;
+            toast(`🔒 مرحباً ${sess.email} — تم تأمين الاتصال بـ Firebase بنجاح!`, 'ok');
+            pullFromFirebase(true);
+            loadPartnerAclList();
+          }
+        }catch(err){
+          if(msgEl) msgEl.textContent = '⚠️ ' + (err && err.message ? err.message : 'تعذر تسجيل الدخول بحساب Google');
+          toast(err && err.message ? err.message : 'تعذر تسجيل الدخول بحساب Google', 'err');
+        }finally{
+          googleBtn.disabled = false;
+        }
+      });
+    }
+
+    if(window.AAHLAuth && typeof window.AAHLAuth.completeRedirectSignIn === 'function'){
+      window.AAHLAuth.completeRedirectSignIn().then(sess => {
+        if(sess){
+          refreshPhase2SecurityUI();
+          pullFromFirebase(true);
+          loadPartnerAclList();
+        }
+      }).catch(() => {});
+    }
 
     if(modeSel){
       modeSel.addEventListener('change', () => {
@@ -7579,6 +7714,7 @@
           if(msgEl) msgEl.textContent = `✅ تم تسجيل الدخول بنجاح (${sess.email}). جميع طلبات السحابة وميكرو لاب مؤمّنة الآن بـ Bearer Token!`;
           toast('🔒 تم تسجيل الدخول إلى Firebase Auth بنجاح!', 'ok');
           pullFromFirebase(true);
+          loadPartnerAclList();
         }catch(err){
           if(msgEl) msgEl.textContent = '⚠️ ' + (err && err.message ? err.message : 'تعذر تسجيل الدخول');
           toast(err && err.message ? err.message : 'فشل تسجيل الدخول', 'err');
@@ -7593,6 +7729,7 @@
         refreshPhase2SecurityUI();
         if(msgEl) msgEl.textContent = 'تم تسجيل الخروج من Firebase Auth.';
         toast('تم تسجيل الخروج من Firebase Auth', '');
+        loadPartnerAclList();
       });
     }
     if(migBtn){
@@ -7634,6 +7771,8 @@
       });
     }
     refreshPhase2SecurityUI();
+    populatePartnerAclOptions();
+    if(window.AAHLAuth && window.AAHLAuth.getStatus().signedIn) setTimeout(loadPartnerAclList, 600);
   })();
 
   (function setupAutoCloudPull(){
@@ -7799,11 +7938,11 @@
     if(visit.verifyToken && String(visit.verifyToken).length >= 16) return visit.verifyToken;
     let tok = '';
     try{
-      const bytes = new Uint8Array(12);
+      const bytes = new Uint8Array(16);
       window.crypto.getRandomValues(bytes);
       tok = Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join('');
     }catch(_){
-      tok = (Date.now().toString(36) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2)).slice(0, 24);
+      tok = (Date.now().toString(36) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2)).slice(0, 32);
     }
     visit.verifyToken = tok;
     return tok;

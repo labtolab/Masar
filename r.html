@@ -323,8 +323,9 @@
   }
 
 </style>
-  <script src="js/shared/config.js?v=4.52"></script>
-  <script src="catalog.js?v=4.52"></script>
+  <script src="js/shared/config.js?v=4.53"></script>
+  <script src="js/cloud-auth.js?v=4.53"></script>
+  <script src="catalog.js?v=4.53"></script>
   <link rel="icon" type="image/png" href="icon-192.png">
 </head>
 <body>
@@ -334,6 +335,8 @@
     <div class="login-logo" style="background:#fff;padding:0;border-radius:50%;overflow:hidden;box-shadow:0 10px 26px rgba(15,118,110,.38);"><img src="icon-512.png" alt="AAHL LAB" style="width:100%;height:100%;object-fit:contain;border-radius:50%;display:block;"></div>
     <h1>بوابة نتائج معمل الرحمة</h1>
     <p>AAHL LAB — Elrahma Partner Portal</p>
+    <button type="button" class="btn gold" id="btnGoogleLogin" style="width:100%;justify-content:center;padding:13px;font-size:15px;margin-bottom:10px;background:linear-gradient(135deg,#059669,#047857);color:#fff">🔐 الدخول بحساب Google المصرح له</button>
+    <div style="font-size:11.5px;color:#94a3b8;margin-bottom:8px">أو بكود الدخول بعد توثيق الحساب:</div>
     <input type="password" id="pinInput" placeholder="أدخل كود الدخول (PIN)" autocomplete="off">
     <div class="login-err" id="loginErr"></div>
     <button type="button" class="btn gold" id="btnLogin" style="width:100%;justify-content:center;padding:13px;font-size:15px">🔓 دخول آمن للبوابة</button>
@@ -793,14 +796,53 @@
     }
   }
 
+  async function attemptGoogleLogin(){
+    const errEl = document.getElementById('loginErr');
+    const gBtn = document.getElementById('btnGoogleLogin');
+    if(!window.AAHLAuth || typeof window.AAHLAuth.signInWithGoogle !== 'function'){
+      errEl.textContent = '⚠️ محرك Firebase Auth غير متاح.';
+      return;
+    }
+    if(gBtn) gBtn.disabled = true;
+    errEl.textContent = '⏳ جاري تسجيل الدخول بحساب Google...';
+    try{
+      const sess = await window.AAHLAuth.signInWithGoogle();
+      if(!sess) return;
+      await fetchCloudData();
+      try{ sessionStorage.setItem('rh_portal_auth', '1'); }catch(e){}
+      document.getElementById('loginScreen').style.display = 'none';
+      document.getElementById('portalApp').style.display = 'block';
+      renderPortal();
+    }catch(e){
+      errEl.textContent = '⚠️ ' + (e && e.message ? e.message : 'حسابك غير مصرح له بدخول بوابة الرحمة.');
+    }finally{
+      if(gBtn) gBtn.disabled = false;
+    }
+  }
+
+  document.getElementById('btnGoogleLogin')?.addEventListener('click', attemptGoogleLogin);
   document.getElementById('btnLogin').addEventListener('click', attemptLogin);
   document.getElementById('pinInput').addEventListener('keydown', e => { if(e.key === 'Enter') attemptLogin(); });
   document.getElementById('btnLogout').addEventListener('click', () => {
     try{ sessionStorage.removeItem('rh_portal_auth'); }catch(e){}
+    if(window.AAHLAuth && typeof window.AAHLAuth.signOut === 'function') window.AAHLAuth.signOut();
     document.getElementById('portalApp').style.display = 'none';
     document.getElementById('loginScreen').style.display = 'flex';
     document.getElementById('pinInput').value = '';
   });
+  if(window.AAHLAuth && typeof window.AAHLAuth.completeRedirectSignIn === 'function'){
+    window.AAHLAuth.completeRedirectSignIn().then(async sess => {
+      if(sess){
+        try{
+          await fetchCloudData();
+          try{ sessionStorage.setItem('rh_portal_auth', '1'); }catch(e){}
+          document.getElementById('loginScreen').style.display = 'none';
+          document.getElementById('portalApp').style.display = 'block';
+          renderPortal();
+        }catch(_){}
+      }
+    }).catch(() => {});
+  }
   document.getElementById('btnRefresh').addEventListener('click', async () => {
     await fetchCloudData(); renderPortal();
   });

@@ -6,7 +6,7 @@
   'use strict';
   const AAHL = root.AAHL = root.AAHL || {};
 
-  const APP_VERSION = '4.52';
+  const APP_VERSION = '4.53';
   const DEFAULT_PROJECT_ID = 'aahl-lab';
   const DEFAULT_NAMESPACE = 'lis_labs/aahl-lab-v1';
   const FIRESTORE_HOST = 'https://firestore.googleapis.com/v1';
@@ -56,11 +56,21 @@
     return `${getFirestoreBaseUrl(projectId, namespace)}/verifications/${tid}`;
   }
 
+  const FIREBASE_WEB_CONFIG = Object.freeze({
+    apiKey: 'AIzaSyBAkqor3IrtVNo2NRqXNN9SgNx5BAjB7gU',
+    authDomain: 'aahl-lab.firebaseapp.com',
+    projectId: 'aahl-lab',
+    storageBucket: 'aahl-lab.firebasestorage.app',
+    messagingSenderId: '615426735650',
+    appId: '1:615426735650:web:5b07491363b78263c5947b'
+  });
+
   AAHL.config = Object.freeze({
     APP_VERSION,
     DEFAULT_PROJECT_ID,
     DEFAULT_NAMESPACE,
     FIRESTORE_HOST,
+    FIREBASE_WEB_CONFIG,
     getActiveProjectId,
     getActiveNamespace,
     getFirestoreBaseUrl,

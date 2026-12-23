@@ -3,16 +3,16 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>AAHL Lab — Clinical Laboratory Information System (LIS v4.52)</title>
+<title>AAHL Lab — Clinical Laboratory Information System (LIS v4.53)</title>
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles/tokens.css?v=4.52">
-<link rel="stylesheet" href="styles.css?v=4.52">
-<script src="catalog.js?v=4.52"></script>
+<link rel="stylesheet" href="styles/tokens.css?v=4.53">
+<link rel="stylesheet" href="styles.css?v=4.53">
+<script src="catalog.js?v=4.53"></script>
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#0f172a">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -21,7 +21,7 @@
   <link rel="apple-touch-icon" href="icon-192.png">
 </head>
 <body class="aahl-locked">
-<!-- ==================== AAHL LAB CLINICAL DUOTONE ICON SPRITE (LIS v4.52) ==================== -->
+<!-- ==================== AAHL LAB CLINICAL DUOTONE ICON SPRITE (LIS v4.53) ==================== -->
 <svg id="aahlIconSprite" xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
   <defs>
     <!-- Operations -->
@@ -239,7 +239,7 @@
         <div class="sb-brand-info sb-text">
           <div class="sb-brand-row">
             <h1 id="hdrLabName">AAHL Lab</h1>
-            <span class="badge-lis">LIS v4.52</span>
+            <span class="badge-lis">LIS v4.53</span>
           </div>
           <div class="sb-brand-sub">Command Pro · Live Sync</div>
         </div>
@@ -1972,15 +1972,29 @@
               </div>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
-              <button type="button" class="btn-primary btn-sm" id="btnFbAuthSignIn">🔐 تسجيل الدخول لـ Firebase</button>
+              <button type="button" class="btn-green btn-sm" id="btnFbGoogleSignIn" style="font-weight:800">🔐 الدخول بضغطة واحدة بحساب Google</button>
+              <button type="button" class="btn-primary btn-sm" id="btnFbAuthSignIn">🔑 دخول بالإيميل والباسورد</button>
               <button type="button" class="btn-outline btn-sm" id="btnFbAuthSignOut" style="display:none">🚪 تسجيل الخروج</button>
               <button type="button" class="btn-outline btn-sm" id="btnMigrateCollections" style="border-color:#2563eb;color:#1d4ed8">🚀 ترحيل البيانات الحالية إلى Collections الآن</button>
               <button type="button" class="btn-outline btn-sm" id="btnCopyFirestoreRules">📋 نسخ قواعد الأمان (firestore.rules)</button>
             </div>
             <div id="phase2StatusMsg" class="muted" style="font-size:12px">محرك Collections يحفظ كل مريض وكل زيارة في مستند مستقل (تحديث ذكي Delta للزيارات المعدّلة فقط بدون حد الـ 1 ميجا)، ويدعم التشفير الكامل عبر Firebase Auth.</div>
+            <div style="margin-top:12px;padding-top:10px;border-top:1px dashed var(--surface-border)">
+              <div style="font-size:12.5px;font-weight:800;margin-bottom:6px">👥 صلاحيات دخول بوابات الشركاء (Partner Google Emails)</div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+                <input type="email" id="partnerAclEmailInput" placeholder="partner@gmail.com" dir="ltr" style="flex:1;min-width:190px">
+                <select id="partnerAclPortalSelect" style="min-width:165px">
+                  <option value="blockchain">بوابة بلوكتشين (b.html)</option>
+                  <option value="elrahma">بوابة الرحمة (r.html)</option>
+                </select>
+                <button type="button" class="btn-soft btn-sm" id="btnAddPartnerAcl">➕ منح صلاحية</button>
+                <button type="button" class="btn-outline btn-sm" id="btnRefreshPartnerAcl">🔄 تحديث القائمة</button>
+              </div>
+              <div id="partnerAclList" class="muted" style="font-size:12px;margin-top:6px">سجّل الدخول بحساب Google الخاص بك أولاً لإدارة إيميلات الشركاء المصرح لهم.</div>
+            </div>
           </div>
 
-          <!-- System Health, Offline Outbox & Firebase Diagnostics Monitor (LIS v4.52) -->
+          <!-- System Health, Offline Outbox & Firebase Diagnostics Monitor (LIS v4.53) -->
           <div class="card" id="systemDiagnosticsCard" style="margin-top:14px;border:1.5px solid rgba(16,185,129,0.35)">
             <div class="card-hdr">
               <div class="card-title">🩺 لوحة صحة النظام، طابور المزامنة الأوفلاين وفحص Firebase</div>
@@ -1991,7 +2005,7 @@
               </div>
             </div>
             <div class="diag-grid">
-              <div class="diag-tile"><div class="diag-lbl">الإصدار والمشروع</div><div class="diag-val" id="diagAppVersionLbl">LIS v4.52</div></div>
+              <div class="diag-tile"><div class="diag-lbl">الإصدار والمشروع</div><div class="diag-val" id="diagAppVersionLbl">LIS v4.53</div></div>
               <div class="diag-tile"><div class="diag-lbl">الوحدات المعمارية (Modules)</div><div class="diag-val" id="diagModulesLbl">—</div></div>
               <div class="diag-tile"><div class="diag-lbl">طابور المزامنة الأوفلاين (Outbox)</div><div class="diag-val" id="diagOutboxLbl">—</div></div>
               <div class="diag-tile"><div class="diag-lbl">سجل التنبيهات والأخطاء</div><div class="diag-val" id="diagErrorsLbl">—</div></div>
@@ -2691,23 +2705,23 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
   <div class="vas-grid" id="visitActionSheetGrid"></div>
 </div>
 
-<script src="js/shared/config.js?v=4.52"></script>
-<script src="js/shared/event-bus.js?v=4.52"></script>
-<script src="js/shared/clinical-engine.js?v=4.52"></script>
-<script src="js/shared/pdf-share.js?v=4.52"></script>
-<script src="js/shared/diagnostics.js?v=4.52"></script>
-<script src="js/modules/sync-outbox.js?v=4.52"></script>
-<script src="js/cloud-auth.js?v=4.52"></script>
-<script src="js/qr-code.js?v=4.52"></script>
-<script src="js/modules/storage-pwa.js?v=4.52"></script>
-<script src="js/modules/command-center.js?v=4.52"></script>
-<script src="js/modules/elrahma-inbox.js?v=4.52"></script>
-<script src="js/modules/cdss-guard.js?v=4.52"></script>
-<script src="js/modules/hdd-backup.js?v=4.52"></script>
-<script src="js/modules/v4-vault-qtv.js?v=4.52"></script>
-<script src="js/modules/diagnostics-panel.js?v=4.52"></script>
-<script src="js/lis-core.js?v=4.52"></script>
+<script src="js/shared/config.js?v=4.53"></script>
+<script src="js/shared/event-bus.js?v=4.53"></script>
+<script src="js/shared/clinical-engine.js?v=4.53"></script>
+<script src="js/shared/pdf-share.js?v=4.53"></script>
+<script src="js/shared/diagnostics.js?v=4.53"></script>
+<script src="js/modules/sync-outbox.js?v=4.53"></script>
+<script src="js/cloud-auth.js?v=4.53"></script>
+<script src="js/qr-code.js?v=4.53"></script>
+<script src="js/modules/storage-pwa.js?v=4.53"></script>
+<script src="js/modules/command-center.js?v=4.53"></script>
+<script src="js/modules/elrahma-inbox.js?v=4.53"></script>
+<script src="js/modules/cdss-guard.js?v=4.53"></script>
+<script src="js/modules/hdd-backup.js?v=4.53"></script>
+<script src="js/modules/v4-vault-qtv.js?v=4.53"></script>
+<script src="js/modules/diagnostics-panel.js?v=4.53"></script>
+<script src="js/lis-core.js?v=4.53"></script>
 <div id="microPrintHost"></div>
-<script src="js/auth-gate.js?v=4.52"></script>
+<script src="js/auth-gate.js?v=4.53"></script>
 </body>
 </html>

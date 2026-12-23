@@ -380,12 +380,16 @@ test('PBKDF2-SHA256 auth-gate hashing, portal PIN SHA-256 hashing, and firestore
   for(const required of [
     "!('password' in request.resource.data)",
     'match /verifications/{tokenDoc}',
-    'allow get: if true;',
-    'allow list: if false;'
+    "tokenDoc.matches('^ver_[A-Za-z0-9_-]{1,64}_[A-Za-z0-9_-]{16,64}$')",
+    'allow list: if false;',
+    'match /portal_emails/{emailId}',
+    'function isPartnerFor(portalSlug)'
   ]){
     assert.ok(rulesText.includes(required), `firestore.rules missing: ${required}`);
     assert.ok(win.AAHL_FIRESTORE_RULES_TEXT.includes(required), `cloud-auth.js rules missing: ${required}`);
   }
+  assert.ok(!rulesText.includes('allow read: if true'), 'firestore.rules must never allow unauthenticated public read');
+  assert.ok(!rulesText.includes('match /meta/{docId}'), 'firestore.rules must not have overlapping meta/{docId} wildcard');
 });
 
 test('catalog.js has 296 unique tests, valid bundles, and valid analyzer code map', () => {

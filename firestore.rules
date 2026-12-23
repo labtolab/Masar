@@ -2,70 +2,229 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper: authenticated AAHL Lab staff user (Email/Password in Firebase Auth)
-    function isLabStaff() {
-      return request.auth != null;
+    // ==================== IDENTITY & ACL HELPERS ====================
+    function isVerifiedUser() {
+      return request.auth != null
+        && request.auth.token.email_verified == true;
     }
 
-    // ==================== MAIN LIS (AAHL LAB) ====================
-    match /lis_labs/{labId} {
+    // Lab owner (verified Google/Email account) or Console/Admin-managed staff_acl/{uid}
+    function isLabStaff() {
+      return isVerifiedUser()
+        && (
+          (request.auth.token.email is string && request.auth.token.email.lower() == 'dr.a7med22h@gmail.com')
+          || exists(/databases/$(database)/documents/lis_labs/aahl-lab-v1/staff_acl/$(request.auth.uid))
+        );
+    }
 
-      // App lock password doc: stores ONLY PBKDF2-SHA256 hash + salt (never plaintext password!)
+    // Authenticated partner account authorized via Admin portal_acl/{uid} or staff-managed portal_emails/{email}
+    function isPartnerFor(portalSlug) {
+      return isVerifiedUser()
+        && (
+          (exists(/databases/$(database)/documents/lis_labs/aahl-lab-v1/portal_acl/$(request.auth.uid))
+            && get(/databases/$(database)/documents/lis_labs/aahl-lab-v1/portal_acl/$(request.auth.uid)).data.get('portal', '') == portalSlug)
+          || (request.auth.token.email is string
+            && exists(/databases/$(database)/documents/lis_labs/aahl-lab-v1/portal_emails/$(request.auth.token.email.lower()))
+            && get(/databases/$(database)/documents/lis_labs/aahl-lab-v1/portal_emails/$(request.auth.token.email.lower())).data.get('portal', '') == portalSlug)
+        );
+    }
+
+    function isIsoDateStr(val) {
+      return val is string && val.size() <= 64;
+    }
+
+    // ==================== MAIN LIS (SINGLE-TENANT AAHL LAB) ====================
+    match /lis_labs/aahl-lab-v1 {
+
+      // Console/Admin-only staff ACL (never readable or writable from clients)
+      match /staff_acl/{uid} {
+        allow read, write: if false;
+      }
+
+      // Console/Admin-only UID partner ACL (read-only for staff)
+      match /portal_acl/{uid} {
+        allow get, list: if isLabStaff();
+        allow create, update, delete: if false;
+      }
+
+      // Staff-managed partner email allowlist (partners can NEVER read or modify)
+      match /portal_emails/{emailId} {
+        allow get, list: if isLabStaff();
+        allow create, update: if isLabStaff()
+          && emailId == emailId.lower()
+          && emailId.size() >= 5 && emailId.size() <= 160
+          && emailId.matches('^[^/ @]+@[^/ @]+[.][^/ @]+$')
+          && request.resource.data.keys().hasOnly(['portal', 'updatedAt'])
+          && request.resource.data.portal is string
+          && request.resource.data.portal.matches('^(blockchain|elrahma|partner_[a-zA-Z0-9_-]{1,64})$')
+          && isIsoDateStr(request.resource.data.updatedAt);
+        allow delete: if isLabStaff();
+      }
+
+      // --- Exact meta documents (NO overlapping wildcard meta/{docId}) ---
       match /meta/auth {
-        allow read: if true;
-        allow write: if isLabStaff()
+        allow get: if isLabStaff();
+        allow list: if false;
+        allow create, update: if isLabStaff()
           && !('password' in request.resource.data)
+          && request.resource.data.keys().hasOnly(['passwordHash', 'salt', 'hashAlgo', 'updatedAt'])
           && request.resource.data.keys().hasAll(['passwordHash', 'salt', 'hashAlgo', 'updatedAt'])
           && request.resource.data.passwordHash is string
-          && request.resource.data.salt is string;
+          && request.resource.data.passwordHash.size() >= 16
+          && request.resource.data.passwordHash.size() <= 128
+          && request.resource.data.salt is string
+          && request.resource.data.salt.size() >= 8
+          && request.resource.data.salt.size() <= 64
+          && request.resource.data.hashAlgo is string
+          && request.resource.data.hashAlgo in ['PBKDF2-SHA256-100k', 'FALLBACK']
+          && isIsoDateStr(request.resource.data.updatedAt);
+        allow delete: if false;
       }
 
-      // Lab config, snapshot mirror, archive index, and encrypted AI key vault
-      match /meta/{docId} {
-        allow read, write: if isLabStaff();
-      }
-
-      // Scalable per-entity collections (Unlimited capacity — no 1 MB ceiling!)
-      match /patients/{patientId} {
-        allow read, write: if isLabStaff();
-      }
-      match /visits/{visitId} {
-        allow read, write: if isLabStaff();
-      }
-      match /archives/{monthId} {
-        allow read, write: if isLabStaff();
-      }
-
-      // Partner & Lab-to-Lab Portals (b.html, r.html, p.html)
-      // - Portal PINs are published as SHA-256 hashes (portalPinHash), never plaintext.
-      // - For strict zero-public-read mode (recommended after creating partner Firebase Auth accounts),
-      //   replace `allow read: if true;` with: `allow read: if isLabStaff() || request.auth.token.portal == portalDoc;`
-      match /lab_to_lab/{portalDoc} {
-        allow read: if true;
-        allow write: if isLabStaff()
-          || (portalDoc == 'elrahma_inbox'
-              && request.resource.data.keys().hasOnly(['ordersJson', 'updatedAt', 'pendingCount'])
-              && request.resource.data.ordersJson is string
-              && request.resource.data.ordersJson.size() >= 2
-              && request.resource.data.ordersJson.size() < 400000
-              && request.resource.data.updatedAt is string
-              && request.resource.data.pendingCount is int
-              && request.resource.data.pendingCount >= 0);
-      }
-
-      // Single-visit Patient QR Verification snapshots (unguessable 128-bit token doc ID)
-      // - `allow get` lets a patient holding the QR token read ONLY their own verified report
-      // - `allow list: if false` strictly prevents enumerating or dumping other patients' reports
-      match /verifications/{tokenDoc} {
-        allow get: if true;
+      match /meta/config {
+        allow get: if isLabStaff();
         allow list: if false;
-        allow write: if isLabStaff();
+        allow create, update: if isLabStaff()
+          && request.resource.data.keys().hasOnly(['updatedAt', 'app', 'realVisitCount', 'dataJson'])
+          && isIsoDateStr(request.resource.data.updatedAt)
+          && request.resource.data.app is string && request.resource.data.app.size() <= 64
+          && request.resource.data.realVisitCount is int && request.resource.data.realVisitCount >= 0
+          && request.resource.data.dataJson is string && request.resource.data.dataJson.size() <= 950000;
+        allow delete: if false;
+      }
+
+      match /meta/snapshot {
+        allow get: if isLabStaff();
+        allow list: if false;
+        allow create, update: if isLabStaff()
+          && request.resource.data.keys().hasOnly(['updatedAt', 'app', 'realVisitCount', 'dataJson'])
+          && isIsoDateStr(request.resource.data.updatedAt)
+          && request.resource.data.app is string && request.resource.data.app.size() <= 64
+          && request.resource.data.realVisitCount is int && request.resource.data.realVisitCount >= 0
+          && request.resource.data.dataJson is string && request.resource.data.dataJson.size() <= 950000;
+        allow delete: if false;
+      }
+
+      match /meta/archive_index {
+        allow get: if isLabStaff();
+        allow list: if false;
+        allow create, update: if isLabStaff()
+          && request.resource.data.keys().hasOnly(['updatedAt', 'monthsJson'])
+          && isIsoDateStr(request.resource.data.updatedAt)
+          && request.resource.data.monthsJson is string && request.resource.data.monthsJson.size() <= 200000;
+        allow delete: if false;
+      }
+
+      match /meta/ai_vault {
+        allow get: if isLabStaff();
+        allow list: if false;
+        allow create, update: if isLabStaff()
+          && request.resource.data.keys().hasOnly(['encryptedKey', 'updatedAt'])
+          && request.resource.data.encryptedKey is string && request.resource.data.encryptedKey.size() <= 4096
+          && isIsoDateStr(request.resource.data.updatedAt);
+        allow delete: if false;
+      }
+
+      // --- Scalable Per-Entity Collections ---
+      match /patients/{patientId} {
+        allow get, list: if isLabStaff();
+        allow create, update: if isLabStaff()
+          && patientId.size() <= 128
+          && request.resource.data.keys().hasOnly(['id', 'name', 'updatedAt', 'dataJson'])
+          && request.resource.data.id is string && request.resource.data.id.size() >= 1 && request.resource.data.id.size() <= 128
+          && request.resource.data.name is string && request.resource.data.name.size() <= 200
+          && isIsoDateStr(request.resource.data.updatedAt)
+          && request.resource.data.dataJson is string && request.resource.data.dataJson.size() <= 200000;
+        allow delete: if isLabStaff();
+      }
+
+      match /visits/{visitId} {
+        allow get, list: if isLabStaff();
+        allow create, update: if isLabStaff()
+          && visitId.size() <= 128
+          && request.resource.data.keys().hasOnly(['id', 'patientId', 'status', 'createdAt', 'updatedAt', 'dataJson'])
+          && request.resource.data.id is string && request.resource.data.id.size() >= 1 && request.resource.data.id.size() <= 128
+          && request.resource.data.patientId is string && request.resource.data.patientId.size() <= 128
+          && request.resource.data.status is string && request.resource.data.status.size() <= 32
+          && isIsoDateStr(request.resource.data.createdAt)
+          && isIsoDateStr(request.resource.data.updatedAt)
+          && request.resource.data.dataJson is string && request.resource.data.dataJson.size() <= 500000;
+        allow delete: if isLabStaff();
+      }
+
+      match /archives/{monthId} {
+        allow get, list: if isLabStaff();
+        allow create, update: if isLabStaff()
+          && monthId.matches('^([0-9]{4}-[0-9]{2}|older)$')
+          && request.resource.data.keys().hasOnly(['month', 'updatedAt', 'visitCount', 'dataJson'])
+          && request.resource.data.month == monthId
+          && isIsoDateStr(request.resource.data.updatedAt)
+          && request.resource.data.visitCount is int && request.resource.data.visitCount >= 0
+          && request.resource.data.dataJson is string && request.resource.data.dataJson.size() <= 950000;
+        allow delete: if false;
+      }
+
+      // --- Partner & Lab-to-Lab Portals (b.html, r.html, p.html) ---
+      match /lab_to_lab/{portalDoc} {
+        allow list: if isLabStaff();
+        allow get: if isLabStaff()
+          || (portalDoc != 'elrahma_inbox' && isPartnerFor(portalDoc))
+          || (portalDoc == 'elrahma_inbox' && isPartnerFor('elrahma'));
+
+        allow create, update: if isLabStaff()
+          && portalDoc != 'elrahma_inbox'
+          && portalDoc.matches('^(blockchain|elrahma|partner_[a-zA-Z0-9_-]{1,64})$')
+          && request.resource.data.keys().hasOnly(['partnerName', 'dataJson', 'portalPinHash', 'updatedAt', 'readyCount'])
+          && request.resource.data.keys().hasAll(['dataJson', 'portalPinHash', 'updatedAt'])
+          && request.resource.data.dataJson is string && request.resource.data.dataJson.size() <= 950000
+          && request.resource.data.portalPinHash is string && request.resource.data.portalPinHash.size() <= 128
+          && isIsoDateStr(request.resource.data.updatedAt)
+          && (!('partnerName' in request.resource.data) || (request.resource.data.partnerName is string && request.resource.data.partnerName.size() <= 128))
+          && (!('readyCount' in request.resource.data) || (request.resource.data.readyCount is int && request.resource.data.readyCount >= 0));
+
+        allow create, update: if portalDoc == 'elrahma_inbox'
+          && (isLabStaff() || isPartnerFor('elrahma'))
+          && request.resource.data.keys().hasOnly(['ordersJson', 'updatedAt', 'pendingCount'])
+          && request.resource.data.ordersJson is string
+          && request.resource.data.ordersJson.size() >= 2
+          && request.resource.data.ordersJson.size() < 400000
+          && isIsoDateStr(request.resource.data.updatedAt)
+          && request.resource.data.pendingCount is int
+          && request.resource.data.pendingCount >= 0
+          && request.resource.data.pendingCount <= 5000;
+
+        allow delete: if false;
+      }
+
+      // --- Single-Visit Patient QR Verification Snapshots (v.html) ---
+      match /verifications/{tokenDoc} {
+        allow get: if tokenDoc.matches('^ver_[A-Za-z0-9_-]{1,64}_[A-Za-z0-9_-]{16,64}$');
+        allow list: if false;
+        allow create, update: if isLabStaff()
+          && tokenDoc.matches('^ver_[A-Za-z0-9_-]{1,64}_[A-Za-z0-9_-]{16,64}$')
+          && request.resource.data.keys().hasOnly(['visitId', 'updatedAt', 'dataJson'])
+          && request.resource.data.visitId is string && request.resource.data.visitId.size() >= 1 && request.resource.data.visitId.size() <= 128
+          && isIsoDateStr(request.resource.data.updatedAt)
+          && request.resource.data.dataJson is string && request.resource.data.dataJson.size() >= 2 && request.resource.data.dataJson.size() <= 500000;
+        allow delete: if isLabStaff();
       }
     }
 
     // ==================== MICRO LAB (micro.html) ====================
     match /labs/{microLabId}/records/{docId} {
-      allow read, write: if isLabStaff();
+      allow get, list: if isLabStaff()
+        && microLabId.matches('^[a-zA-Z0-9_-]{3,64}$');
+      allow create, update: if isLabStaff()
+        && microLabId.matches('^[a-zA-Z0-9_-]{3,64}$')
+        && docId.matches('^(reg|rep)_[a-zA-Z0-9_-]{1,96}$')
+        && request.resource.data.keys().hasOnly(['id', 'kind', 'updatedAt', 'deletedAt', 'deviceId', 'payload'])
+        && request.resource.data.id is string && request.resource.data.id.size() >= 1 && request.resource.data.id.size() <= 128
+        && request.resource.data.kind in ['reg', 'rep']
+        && request.resource.data.updatedAt is int && request.resource.data.updatedAt >= 0
+        && request.resource.data.deletedAt is int && request.resource.data.deletedAt >= 0
+        && request.resource.data.deviceId is string && request.resource.data.deviceId.size() <= 128
+        && request.resource.data.payload is string && request.resource.data.payload.size() <= 500000;
+      allow delete: if false;
     }
 
     // Default deny everything else
