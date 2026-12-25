@@ -322,10 +322,64 @@
     color:#5eead4;font-size:10.5px;font-weight:800;font-family:monospace;
   }
 
+  /* Batch Registration Tab (Royal Navy & Teal/Gold Dark Theme) */
+  .br-preset-bar{background:rgba(2,6,23,.52);border:1px solid rgba(212,175,55,.26);border-radius:12px;padding:11px 12px;margin-bottom:12px}
+  .br-preset-bundles{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+  .br-chip-on{background:rgba(16,185,129,.25) !important;border-color:#34d399 !important;color:#a7f3d0 !important}
+  .br-preset-search-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .br-preset-search-wrap{position:relative;flex:1;min-width:210px}
+  .br-preset-chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+  .br-paste-panel{background:rgba(15,23,42,.92);border:1.5px dashed #2dd4bf;border-radius:12px;padding:11px 12px;margin-bottom:12px}
+  .br-paste-panel textarea{width:100%;min-height:92px;border-radius:9px;border:1px solid #334155;background:#07101f;color:#f8fafc;padding:9px;font:inherit;font-size:12.5px;resize:vertical}
+  .br-table-scroll{overflow-x:auto;border:1px solid rgba(148,163,184,.25);border-radius:12px;background:rgba(8,18,36,.85);margin-bottom:12px}
+  .br-table{width:100%;border-collapse:collapse;min-width:860px;font-size:12.5px}
+  .br-table th{background:#0f2342;color:#f5d061;font-weight:800;padding:9px 7px;text-align:right;border-bottom:1.5px solid rgba(212,175,55,.35);white-space:nowrap}
+  .br-table td{padding:8px 6px;border-bottom:1px solid rgba(148,163,184,.16);vertical-align:top;color:#f1f5f9}
+  .br-row.br-row-invalid td{background:rgba(239,68,68,.18)}
+  .br-col-num{width:30px;text-align:center !important;font-weight:900;color:#94a3b8;padding-top:12px !important}
+  .br-col-name{min-width:175px}
+  .br-col-age{width:120px}
+  .br-col-sex{width:78px;text-align:center !important}
+  .br-col-contact{width:145px}
+  .br-col-tests{min-width:260px}
+  .br-col-total{width:95px;text-align:center !important}
+  .br-col-del{width:34px;text-align:center !important}
+  .br-inp{width:100%;box-sizing:border-box;padding:6px 8px;border-radius:8px;border:1px solid #334155;background:#0b1324;color:#f8fafc;font:inherit;font-size:12px;outline:none}
+  .br-inp:focus{border-color:#2dd4bf;box-shadow:0 0 0 2px rgba(45,212,191,.2)}
+  .br-age-wrap{display:flex;gap:3px}
+  .br-age-wrap input{width:54px;text-align:center;padding:6px 4px}
+  .br-unit-sel{width:62px;padding:6px 2px;font-size:11.5px}
+  .br-sex-btn{width:100%;padding:6px 4px;border-radius:8px;font:inherit;font-size:11.5px;font-weight:800;cursor:pointer;border:1px solid rgba(148,163,184,.3)}
+  .br-sex-btn.is-m{background:rgba(59,130,246,.2);color:#93c5fd;border-color:rgba(96,165,250,.4)}
+  .br-sex-btn.is-f{background:rgba(236,72,153,.2);color:#f9a8d4;border-color:rgba(244,114,182,.4)}
+  .br-chips-wrap{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:5px;min-height:22px;align-items:center}
+  .br-chips-empty{font-size:11px;color:#64748b;font-style:italic}
+  .br-chip{display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:999px;font-size:11px;font-weight:800;background:rgba(30,41,59,.9);color:#e2e8f0;border:1px solid rgba(148,163,184,.3)}
+  .br-chip.is-bundle{background:rgba(16,185,129,.18);color:#6ee7b7;border-color:rgba(52,211,153,.45)}
+  .br-chip small{color:#fde68a;font-weight:700}
+  .br-chip button{border:none;background:none;color:#fca5a5;font-weight:900;cursor:pointer;padding:0 1px;line-height:1;font-size:13px}
+  .br-test-search-wrap{position:relative;display:flex;gap:5px;align-items:center}
+  .br-test-inp{flex:1;min-width:130px}
+  .br-copy-btn{white-space:nowrap;border:1px solid rgba(45,212,191,.4);background:rgba(20,184,166,.12);color:#5eead4;border-radius:7px;padding:5px 7px;font:inherit;font-size:10.5px;font-weight:800;cursor:pointer}
+  .br-copy-btn:hover{background:rgba(20,184,166,.26)}
+  .br-dd{position:absolute;top:calc(100% + 3px);left:0;right:0;z-index:200;background:#0b1324;border:1.5px solid #2dd4bf;border-radius:10px;box-shadow:0 14px 34px rgba(0,0,0,.6);max-height:220px;overflow-y:auto}
+  .br-dd-item{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 10px;cursor:pointer;border-bottom:1px solid #1e293b;font-size:12px;color:#f8fafc}
+  .br-dd-item:last-child{border-bottom:none}
+  .br-dd-item:hover,.br-dd-item.active{background:rgba(20,184,166,.22)}
+  .br-dd-tag{font-size:10px;font-weight:800;padding:1px 6px;border-radius:999px;background:rgba(245,158,11,.2);color:#fde68a;margin-right:4px}
+  .br-dd-code{font-family:monospace;font-size:10.5px;color:#94a3b8;margin-right:4px}
+  .br-dd-price{color:#fbbf24;font-weight:800;white-space:nowrap}
+  .br-dd-empty{padding:9px;text-align:center;color:#94a3b8;font-size:12px}
+  .br-price-pill{display:inline-block;padding:4px 8px;border-radius:8px;font-size:12px;font-weight:900;background:rgba(245,158,11,.16);color:#fde68a;border:1px solid rgba(251,191,36,.35);white-space:nowrap}
+  .br-del-btn{border:none;background:rgba(239,68,68,.2);color:#fca5a5;width:26px;height:26px;border-radius:7px;font-size:15px;font-weight:900;cursor:pointer}
+  .br-footer-bar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;background:#0f172a;border:1px solid rgba(212,175,55,.35);border-radius:12px;padding:12px 15px;margin-top:10px}
+  .br-summary-strip{display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-size:13px;font-weight:800;color:#cbd5e1}
+  .br-summary-strip strong{color:#fde68a}
 </style>
-  <script src="js/shared/config.js?v=4.55"></script>
-  <script src="js/cloud-auth.js?v=4.55"></script>
-  <script src="catalog.js?v=4.55"></script>
+  <script src="js/shared/config.js?v=4.56"></script>
+  <script src="js/cloud-auth.js?v=4.56"></script>
+  <script src="catalog.js?v=4.56"></script>
+  <script src="js/modules/batch-registration.js?v=4.56"></script>
   <link rel="icon" type="image/png" href="icon-192.png">
 </head>
 <body>
@@ -378,6 +432,7 @@
   <div class="rh-tabs" id="rhPortalTabs">
     <button type="button" class="rh-tab active" data-rh-tab="results">📋 النتائج والتقارير الجاهزة <span class="rh-tab-badge" id="tabCntResults">0</span></button>
     <button type="button" class="rh-tab" data-rh-tab="neworder">➕ تسجيل حالة جديدة (بالأسعار)</button>
+    <button type="button" class="rh-tab" data-rh-tab="batch">👥 تسجيل مجمّع (دفعة حالات) <span class="rh-tab-badge" id="tabCntBatchRows">0</span></button>
     <button type="button" class="rh-tab" data-rh-tab="sent">📥 الحالات المرسلة <span class="rh-tab-badge" id="tabCntSent">0</span></button>
   </div>
 
@@ -400,7 +455,10 @@
           <h3 id="ordFormTitle" style="margin:0;color:#0f2342">➕ تسجيل حالة جديدة — AAHL LAB</h3>
           <small style="color:#64748b">اختر التحاليل وسيظهرلك فوراً سعر كل تحليل بتسعير معمل الرحمة والإجمالي الكلي</small>
         </div>
-        <button type="button" class="btn mini" id="btnCancelEditOrder" style="display:none">✕ إلغاء وضع التعديل</button>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button type="button" class="btn mini" id="btnSwitchToBatchTab" style="border-color:rgba(45,212,191,.5);color:#5eead4">👥 تسجيل دفعة حالات معاً</button>
+          <button type="button" class="btn mini" id="btnCancelEditOrder" style="display:none">✕ إلغاء وضع التعديل</button>
+        </div>
       </div>
       <input type="hidden" id="ordEditId" value="">
       <div class="ord-grid">
@@ -454,6 +512,80 @@
         <button type="button" class="btn teal" id="btnSubmitAndNewOrder" style="padding:11px 20px;font-size:14px;font-weight:800;box-shadow:0 4px 14px rgba(14,159,142,.28)" title="إرسال الحالة الحالية والبقاء هنا لإدخال حالة جديدة فوراً">⚡ إرسال وإضافة حالة جديدة</button>
         <button type="button" class="btn" id="btnClearOrder">مسح الحقول</button>
         <span id="ordSubmitMsg" style="font-size:12.5px;font-weight:800;color:#34d399"></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 2B: BATCH REGISTRATION (MULTI-PATIENT ORDER BUILDER) -->
+  <div class="rh-pane" id="rhPane-batch">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px">
+        <div>
+          <h3 style="margin:0;color:#fef3c7">👥 تسجيل مجمّع (دفعة حالات) — AAHL LAB</h3>
+          <small style="color:#94a3b8">سجّل أكثر من مريض في خطوة واحدة بتسعير معمل الرحمة وأرسلهم جميعاً بضغطة زر</small>
+        </div>
+        <button type="button" class="btn mini" id="rhBatchPasteToggleBtn" style="border-color:rgba(45,212,191,.5);color:#5eead4">📋 لصق قائمة سريعة (WhatsApp / Excel)</button>
+      </div>
+
+      <!-- Smart Bulk Paste Drawer -->
+      <div class="br-paste-panel" id="rhBatchPasteWrap" style="display:none">
+        <div style="font-size:12px;font-weight:800;color:#f8fafc;margin-bottom:6px">✨ الصق مريضاً في كل سطر (مثال: <code>أحمد محمود 45 cbc cr alt</code> أو <code>فاطمة حسن | 32 | أنثى | صورة دم كاملة, سكر تراكمي</code>):</div>
+        <textarea id="rhBatchPasteInput" placeholder="1- أحمد محمود 45 cbc cr alt&#10;2- فاطمة حسن 32 أنثى صورة دم كاملة, tsh&#10;محمد سعيد - 8 شهور - cbc crp"></textarea>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px">
+          <button type="button" class="btn gold mini" id="rhBatchParseBtn">✨ تحليل النص ورصّ الحالات في الجدول</button>
+          <span id="rhBatchPasteMsg" style="font-size:12px;color:#5eead4;font-weight:700"></span>
+        </div>
+      </div>
+
+      <!-- Shared Preset Bar -->
+      <div class="br-preset-bar">
+        <div style="font-size:12px;font-weight:800;color:#fbbf24;margin-bottom:6px">⚡ باقات / تحاليل مشتركة (اخترها مرة واحدة وطبقها على كل الصفوف):</div>
+        <div class="br-preset-bundles" id="rhBatchPresetBundles"></div>
+        <div class="br-preset-search-row">
+          <div class="br-preset-search-wrap">
+            <input type="text" class="br-inp" id="rhBatchPresetSearch" placeholder="+ ابحث لإضافة تحليل/Profile مشترك (Enter)..." autocomplete="off">
+            <div class="br-dd" id="rhBatchPresetDd" style="display:none"></div>
+          </div>
+          <button type="button" class="btn gold mini" id="rhBatchApplyPresetBtn" disabled>⚡ تطبيق على كل الصفوف</button>
+        </div>
+        <div class="br-preset-chips" id="rhBatchPresetChips"></div>
+      </div>
+
+      <!-- Multi-Patient Batch Table -->
+      <div class="br-table-scroll">
+        <table class="br-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>اسم المريض *</th>
+              <th>السن والوحدة</th>
+              <th>النوع</th>
+              <th>موبايل / ملاحظة</th>
+              <th>التحاليل والباقات (تسعير الرحمة)</th>
+              <th>إجمالي الحالة</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="rhBatchTbody"></tbody>
+        </table>
+      </div>
+
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
+        <button type="button" class="btn mini" id="rhBatchAddRowBtn">➕ إضافة صف</button>
+        <button type="button" class="btn mini" id="rhBatchAdd5Btn">➕ +5 صفوف</button>
+        <button type="button" class="btn mini" id="rhBatchClearBtn">🧹 مسح الجدول</button>
+      </div>
+
+      <div class="br-footer-bar">
+        <div class="br-summary-strip">
+          <span>حالات جاهزة: <strong id="rhBatchReadyCount">0</strong></span>
+          <span>إجمالي التحاليل: <strong id="rhBatchTestsCount">0</strong></span>
+          <span>الإجمالي الكلي (الرحمة): <strong id="rhBatchGrandTotal">0 ج.م</strong></span>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <span id="rhBatchSubmitMsg" style="font-size:12.5px;font-weight:800;color:#34d399"></span>
+          <button type="button" class="btn gold" id="btnRhSubmitBatch" style="padding:11px 22px;font-size:14px">📤 إرسال الدفعة كاملة إلى AAHL LAB</button>
+        </div>
       </div>
     </div>
   </div>
@@ -997,6 +1129,9 @@
     document.querySelectorAll('#rhPortalTabs .rh-tab').forEach(b => b.classList.toggle('active', b.dataset.rhTab === tab));
     document.querySelectorAll('.rh-pane').forEach(p => p.classList.toggle('active', p.id === 'rhPane-' + tab));
     if(tab === 'neworder'){ renderBundlesBar(); renderOrderBreakdown(); }
+    if(tab === 'batch' && window.AAHL && window.AAHL.batchReg && window.AAHL.batchReg._rhInstance){
+      window.AAHL.batchReg._rhInstance.refresh();
+    }
     if(tab === 'sent'){ fetchInboxOrders().then(renderSentOrders); }
   }
 
@@ -1588,6 +1723,9 @@
 
   window.__rhTwoWayRefresh = async function(){
     renderBundlesBar();
+    if(window.AAHL && window.AAHL.batchReg && window.AAHL.batchReg._rhInstance){
+      window.AAHL.batchReg._rhInstance.refresh();
+    }
     setTimeout(enhanceReadyVisitsPricing, 60);
     await fetchInboxOrders();
     renderSentOrders();
@@ -1597,6 +1735,21 @@
     document.querySelectorAll('#rhPortalTabs .rh-tab').forEach(btn => {
       btn.addEventListener('click', () => switchTab(btn.dataset.rhTab));
     });
+    document.getElementById('btnSwitchToBatchTab')?.addEventListener('click', () => switchTab('batch'));
+    if(window.AAHL && window.AAHL.batchReg && typeof window.AAHL.batchReg.mountElrahmaPortalBatch === 'function'){
+      window.AAHL.batchReg.mountElrahmaPortalBatch({
+        getPortalData,
+        calcBreakdown,
+        getSearchCatalogItems,
+        scoreSearchMatch,
+        fetchInboxOrders,
+        pushInboxOrders,
+        getSentOrders: () => sentOrders,
+        setSentOrders: (next) => { sentOrders = Array.isArray(next) ? next : []; },
+        renderSentOrders,
+        switchTab
+      });
+    }
     document.getElementById('ordTestSearch')?.addEventListener('input', renderSearchDropdown);
     document.getElementById('ordTestSearch')?.addEventListener('keydown', (e) => {
       const box = document.getElementById('ordSearchResults');

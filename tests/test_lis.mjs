@@ -585,7 +585,7 @@ function createDomHarnessForHtml(htmlFile){
   return { html, win, ctx: vm.createContext(win), elMap, pendingTimers };
 }
 
-test('Full index.html boot executes all 8 domain modules with zero runtime errors', () => {
+test('Full index.html boot executes all 9 domain modules with zero runtime errors', () => {
   const { html, win, ctx, elMap, pendingTimers } = createDomHarnessForHtml('index.html');
   const extScripts = [...html.matchAll(/<script\s+[^>]*src="([^"]+)"[^>]*>/g)]
     .map(m => m[1].split('?')[0])
@@ -603,17 +603,20 @@ test('Full index.html boot executes all 8 domain modules with zero runtime error
   }
 
   const mods = win.AAHL.listModules();
-  assert.equal(mods.length, 8, `Expected 8 domain modules, got ${mods.length}`);
+  assert.equal(mods.length, 9, `Expected 9 domain modules, got ${mods.length}`);
   assert.equal(win.AAHL.diag.getLogs('error').length, 0, 'Expected zero module boot errors in AAHL.diag');
   assert.equal(Number(elMap.get('scStatTests').textContent), 296, 'Command Center must populate 296 catalog tests');
   assert.ok(Number(elMap.get('scStatFormulas').textContent) >= 25, 'Command Center must populate >= 25 active formulas');
-  assert.ok(String(elMap.get('diagModulesLbl').textContent).includes('8'), 'Diagnostics panel must display 8 active modules');
+  assert.ok(String(elMap.get('diagModulesLbl').textContent).includes('9'), 'Diagnostics panel must display 9 active modules');
   assert.equal(typeof win.scInitControlCenter, 'function');
   assert.equal(typeof win.aahlEvaluateCdss, 'function');
   assert.equal(typeof win.aahlIdbPutState, 'function');
   assert.equal(typeof win.aahlBroadcastStateSync, 'function');
   assert.equal(typeof win.buildElrahmaPriceBreakdown, 'function');
+  assert.equal(typeof win.rhAcceptAllInboxOrders, 'function');
   assert.equal(typeof win.openCameraGrabber, 'function');
+  assert.equal(typeof win.openBatchRegistration, 'function');
+  assert.equal(typeof win.commitBatchRegistration, 'function');
 });
 
 test('All standalone portal HTML pages (b, r, p, v, micro) boot cleanly with zero exceptions', () => {
@@ -761,6 +764,178 @@ test('AAHL.cameraGrabber parses Vision JSON, blocks CBC Plateletcrit (PCT) trap,
   assert.deepEqual(extras.map(r => r.code), ['RBC', 'HBSAG', 'ALT']);
   assert.equal(extras.every(r => r.checked === false), true, 'Unregistered extra tests on screen must default to unchecked');
 });
+
+test('AAHL.batchReg.parseBatchText parses Arabic & English WhatsApp/Excel lists accurately', () => {
+  const { win, ctx } = loadSharedModules();
+  vm.runInContext(read('catalog.js'), ctx);
+  vm.runInContext(read('js/modules/batch-registration.js'), ctx);
+
+  const bundles = [
+    { id: 'CBC', name: 'CBC 5-Part Diff', codes: ['HB','RBC','HCT','MCV','MCH','MCHC','RDW','PLT','MPV','WBC','NEUT','LYMPH','MONO','EOS','BASO','NRBC'], price: 35 },
+    { id: 'LFT', name: 'Liver Function (LFT)', codes: ['ALT','AST','DERITIS','ALP','TBIL','DBIL','IBIL','TP','ALB','GLOB','AGR'], price: 140 },
+    { id: 'KFT', name: 'Kidney Function (KFT)', codes: ['UREA','CREAT','URIC'], price: 60 }
+  ];
+
+  const text = [
+    '1- أحمد محمود 45 cbc cr alt',
+    'فاطمة حسن | 32 | أنثى | 01012345678 | صورة دم كاملة, سكر تراكمي, tsh',
+    '٢- سارة علي\t28\tF\tوظائف كبد\tوظائف كلى',
+    'محمد سعيد - 8 شهور - cbc crp',
+    'يوسف كريم 12 يوم - tbil dbil'
+  ].join('\n');
+
+  const rows = plain(win.AAHL.batchReg.parseBatchText(text, win.AAHL_DEFAULT_CATALOG, bundles, null, { includeLabCalculatedDeps: true }));
+  assert.equal(rows.length, 5);
+
+  assert.equal(rows[0].name, 'أحمد محمود');
+  assert.equal(rows[0].age, '45');
+  assert.equal(rows[0].sex, 'Male');
+  assert.ok(rows[0].codes.includes('HB') && rows[0].codes.includes('WBC') && rows[0].codes.includes('CREAT') && rows[0].codes.includes('ALT'));
+
+  assert.equal(rows[1].name, 'فاطمة حسن');
+  assert.equal(rows[1].age, '32');
+  assert.equal(rows[1].sex, 'Female');
+  assert.equal(rows[1].phone, '01012345678');
+  assert.ok(rows[1].codes.includes('HBA1C') && rows[1].codes.includes('EAG') && rows[1].codes.includes('TSH') && rows[1].codes.includes('HB'));
+
+  assert.equal(rows[2].name, 'سارة علي');
+  assert.equal(rows[2].age, '28');
+  assert.equal(rows[2].sex, 'Female');
+  assert.ok(rows[2].codes.includes('ALT') && rows[2].codes.includes('UREA') && rows[2].codes.includes('CREAT'));
+
+  assert.equal(rows[3].name, 'محمد سعيد');
+  assert.equal(rows[3].age, '8');
+  assert.equal(rows[3].ageUnit, 'Months');
+  assert.ok(rows[3].codes.includes('CRP') && rows[3].codes.includes('HB'));
+
+  assert.equal(rows[4].name, 'يوسف كريم');
+  assert.equal(rows[4].age, '12');
+  assert.equal(rows[4].ageUnit, 'Days');
+  assert.ok(rows[4].codes.includes('TBIL') && rows[4].codes.includes('DBIL'));
+});
+
+test('Main LIS commitBatchRegistration creates sequential non-colliding patients & visits for Walk-in and AL_RAHMA', () => {
+  const { html, win, ctx } = createDomHarnessForHtml('index.html');
+  const extScripts = [...html.matchAll(/<script\s+[^>]*src="([^"]+)"[^>]*>/g)]
+    .map(m => m[1].split('?')[0])
+    .filter(s => !s.startsWith('http'));
+  for(const s of extScripts){
+    vm.runInContext(read(s), ctx, { filename: s });
+  }
+
+  const startVisits = win.state.visits.length;
+  const startPatients = win.state.patients.length;
+
+  const r1 = plain(win.commitBatchRegistration({
+    mode: 'private',
+    payPolicy: 'paid_full',
+    payMethod: 'Cash',
+    rows: [
+      { name: 'Batch Walkin One', age: '30', ageUnit: 'Years', sex: 'Male', phone: '01011112222', codes: ['HB','ALT'] },
+      { name: 'Batch Walkin Two', age: '25', ageUnit: 'Years', sex: 'Female', phone: '01122223333', codes: ['TSH','HBA1C'] }
+    ]
+  }));
+  assert.equal(r1.ok, true);
+  assert.equal(r1.count, 2);
+  assert.notEqual(r1.visits[0].id, r1.visits[1].id);
+  assert.notEqual(r1.patients[0].id, r1.patients[1].id);
+  assert.match(r1.patients[0].id, /^AAHL-\d+$/);
+  assert.match(r1.visits[0].id, /^V-\d{4}-\d{3,}$/);
+  assert.equal(r1.visits[0].paid, r1.visits[0].net, 'paid_full policy must mark net as paid');
+  assert.ok(r1.visits[1].tests.includes('EAG'), 'HBA1C must auto-include EAG in Main LIS batch');
+
+  const r2 = plain(win.commitBatchRegistration({
+    mode: 'partner',
+    partnerId: 'AL_RAHMA',
+    payPolicy: 'unpaid',
+    rows: [
+      { name: 'Rahma Batch Patient A', age: '40', ageUnit: 'Years', sex: 'Male', codes: ['CBC'].flatMap(() => ['HB','RBC','HCT','MCV','MCH','MCHC','RDW','PLT','MPV','WBC','NEUT','LYMPH','MONO','EOS','BASO','NRBC']) },
+      { name: 'Rahma Batch Patient B', age: '22', ageUnit: 'Years', sex: 'Female', codes: ['ALT','AST'] }
+    ]
+  }));
+  assert.equal(r2.ok, true);
+  assert.equal(r2.count, 2);
+  assert.equal(r2.visits[0].partnerId, 'AL_RAHMA');
+  assert.equal(r2.visits[0].paid, 0, 'partner unpaid policy must record paid = 0');
+  assert.equal(r2.visits[0].subtotal, 35, 'El-Rahma CBC bundle wholesale price must be 35 EGP');
+  assert.equal(r2.visits[1].subtotal, 40, 'El-Rahma ALT + AST wholesale price must be 40 EGP');
+
+  assert.equal(win.state.visits.length, startVisits + 4);
+  assert.equal(win.state.patients.length, startPatients + 4);
+  const allVids = new Set(win.state.visits.map(v => v.id));
+  assert.equal(allVids.size, win.state.visits.length, 'Every visit ID must be unique');
+});
+
+test('r.html batch controller submits schema-valid inbox batch and rhAcceptAllInboxOrders accepts all in 1 click', async () => {
+  let storedInboxDoc = null;
+
+  // 1. Mount & submit a 2-patient batch from r.html
+  const rEnv = createDomHarnessForHtml('r.html');
+  rEnv.win.fetch = async (url, opts) => {
+    if(String(url).includes('elrahma_inbox')){
+      if(opts && opts.method === 'PATCH'){
+        storedInboxDoc = JSON.parse(opts.body);
+        return { ok: true, status: 200, json: async () => storedInboxDoc };
+      }
+      if(!storedInboxDoc) return { ok: false, status: 404, json: async () => ({}) };
+      return { ok: true, status: 200, json: async () => storedInboxDoc };
+    }
+    return { ok: false, status: 404, json: async () => ({}) };
+  };
+
+  const rExt = [...rEnv.html.matchAll(/<script\s+[^>]*src="([^"]+)"[^>]*>/g)]
+    .map(m => m[1].split('?')[0])
+    .filter(s => !s.startsWith('http'));
+  for(const s of rExt) vm.runInContext(read(s), rEnv.ctx, { filename: `r.html -> ${s}` });
+  const rInline = [...rEnv.html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)].map(m => m[1]);
+  rInline.forEach((code, i) => { if(code.trim()) vm.runInContext(code, rEnv.ctx, { filename: `r.html#inline-${i}` }); });
+
+  const rhInst = rEnv.win.AAHL.batchReg._rhInstance;
+  assert.ok(rhInst, 'r.html must mount AAHL.batchReg._rhInstance');
+  const parsed = plain(rhInst.parseText('1- خالد حسن 38 cbc alt\n2- منى علي 29 أنثى tsh ft4'));
+  assert.equal(parsed.length, 2);
+  const subRes = await rhInst.submitBatch();
+  assert.equal(subRes.ok, true);
+  assert.equal(subRes.count, 2);
+  assert.ok(storedInboxDoc && storedInboxDoc.fields, 'Inbox PATCH body must be captured');
+  assert.deepEqual(Object.keys(storedInboxDoc.fields).sort(), ['ordersJson', 'pendingCount', 'updatedAt'], 'elrahma_inbox PATCH must match firestore.rules exact keys');
+  assert.equal(storedInboxDoc.fields.pendingCount.integerValue, '2');
+
+  const orders = JSON.parse(storedInboxDoc.fields.ordersJson.stringValue);
+  assert.equal(orders.length, 2);
+  assert.notEqual(orders[0].id, orders[1].id);
+  assert.match(orders[0].id, /^RH-\d{6}-\d{3}$/);
+  assert.match(orders[1].id, /^RH-\d{6}-\d{3}$/);
+
+  // 2. Accept all pending orders inside Main LIS via rhAcceptAllInboxOrders()
+  const mEnv = createDomHarnessForHtml('index.html');
+  mEnv.win.fetch = async (url, opts) => {
+    if(String(url).includes('elrahma_inbox')){
+      if(opts && opts.method === 'PATCH'){
+        storedInboxDoc = JSON.parse(opts.body);
+        return { ok: true, status: 200, json: async () => storedInboxDoc };
+      }
+      return { ok: true, status: 200, json: async () => storedInboxDoc };
+    }
+    return { ok: false, status: 404, json: async () => ({}) };
+  };
+  const mExt = [...mEnv.html.matchAll(/<script\s+[^>]*src="([^"]+)"[^>]*>/g)]
+    .map(m => m[1].split('?')[0])
+    .filter(s => !s.startsWith('http'));
+  for(const s of mExt) vm.runInContext(read(s), mEnv.ctx, { filename: `index.html -> ${s}` });
+
+  await mEnv.win.rhFetchInbox(true);
+  const accRes = await mEnv.win.rhAcceptAllInboxOrders();
+  assert.equal(accRes.ok, true);
+  assert.equal(accRes.count, 2);
+  assert.notEqual(accRes.visits[0].id, accRes.visits[1].id);
+  assert.equal(accRes.visits[0].partnerId, 'AL_RAHMA');
+  assert.equal(accRes.visits[1].partnerId, 'AL_RAHMA');
+  assert.equal(storedInboxDoc.fields.pendingCount.integerValue, '0', 'All accepted inbox orders must transition off pending');
+  const updatedOrders = JSON.parse(storedInboxDoc.fields.ordersJson.stringValue);
+  assert.ok(updatedOrders.every(o => o.status === 'received' && o.visitId));
+});
+
 
 
 

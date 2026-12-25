@@ -194,3 +194,161 @@ body.dark-mode{
   transition:box-shadow .3s ease;
 }
 
+/* ==================== BATCH REGISTRATION (MAIN LIS) ==================== */
+.masar-q-btn.q-batch{
+  background:linear-gradient(135deg,#0f766e,#0d9488);
+  color:#fff;
+  border-color:transparent;
+}
+.br-controls-bar{
+  display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+  background:var(--surface-2);border:1px solid var(--surface-border);
+  border-radius:12px;padding:10px 12px;margin-bottom:10px;
+}
+.br-mode-seg{
+  display:inline-flex;border:1px solid var(--surface-border);border-radius:9px;overflow:hidden;background:var(--surface-1);
+}
+.br-mode-seg button{
+  border:none;background:transparent;color:var(--text-secondary);padding:6px 12px;
+  font:inherit;font-size:12px;font-weight:800;cursor:pointer;transition:.15s;
+}
+.br-mode-seg button.active{
+  background:var(--aahl-brand-teal);color:#fff;
+}
+.br-preset-bar{
+  background:var(--surface-2);border:1px solid var(--surface-border);
+  border-radius:12px;padding:10px 12px;margin-bottom:10px;
+}
+.br-preset-bundles{
+  display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;
+}
+.br-qbundle{
+  border:1px solid var(--surface-border);background:var(--surface-1);color:var(--text-primary);
+  padding:4px 9px;border-radius:999px;font:inherit;font-size:11.5px;font-weight:800;cursor:pointer;transition:.14s;
+}
+.br-qbundle small{color:var(--aahl-brand-teal-dark);font-weight:800;margin-right:3px}
+body.dark-mode .br-qbundle small{color:#5eead4}
+.br-qbundle.active{
+  background:var(--status-ok-soft);border-color:var(--status-ok);color:var(--status-ok);
+}
+.br-preset-search-row{
+  display:flex;gap:8px;align-items:center;flex-wrap:wrap;
+}
+.br-preset-search-wrap{
+  position:relative;flex:1;min-width:210px;
+}
+.br-preset-chips{
+  display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;
+}
+.br-paste-panel{
+  background:var(--surface-2);border:1.5px dashed var(--aahl-brand-teal);
+  border-radius:12px;padding:10px 12px;margin-bottom:10px;
+}
+.br-table-scroll{
+  overflow-x:auto;border:1px solid var(--surface-border);border-radius:12px;background:var(--surface-1);
+  margin-bottom:10px;
+}
+.br-table{
+  width:100%;border-collapse:collapse;min-width:860px;font-size:12.5px;
+}
+.br-table th{
+  background:var(--surface-2);color:var(--text-secondary);font-weight:800;
+  padding:8px 7px;text-align:right;border-bottom:1.5px solid var(--surface-border);white-space:nowrap;
+}
+.br-table td{
+  padding:7px 6px;border-bottom:1px solid var(--surface-border);vertical-align:top;color:var(--text-primary);
+}
+.br-row.br-row-invalid td{
+  background:var(--status-err-soft);
+}
+.br-col-num{width:30px;text-align:center !important;font-weight:900;color:var(--text-muted);padding-top:12px !important}
+.br-col-name{min-width:170px}
+.br-col-age{width:118px}
+.br-col-sex{width:76px;text-align:center !important}
+.br-col-contact{width:140px}
+.br-col-tests{min-width:260px}
+.br-col-total{width:95px;text-align:center !important}
+.br-col-del{width:34px;text-align:center !important}
+.br-inp{
+  width:100%;box-sizing:border-box;padding:6px 8px;border-radius:8px;
+  border:1px solid var(--surface-border);background:var(--surface-1);color:var(--text-primary);
+  font:inherit;font-size:12px;outline:none;
+}
+.br-inp:focus{border-color:var(--aahl-brand-teal);box-shadow:0 0 0 2px rgba(13,148,136,.16)}
+.br-age-wrap{display:flex;gap:3px}
+.br-age-wrap input{width:54px;text-align:center;padding:6px 4px}
+.br-unit-sel{width:60px;padding:6px 2px;font-size:11.5px}
+.br-sex-btn{
+  width:100%;padding:6px 4px;border-radius:8px;font:inherit;font-size:11.5px;font-weight:800;
+  cursor:pointer;border:1px solid var(--surface-border);transition:.14s;
+}
+.br-sex-btn.is-m{background:var(--status-info-soft);color:var(--status-info);border-color:rgba(37,99,235,.3)}
+.br-sex-btn.is-f{background:#fdf2f8;color:#db2777;border-color:rgba(219,39,119,.3)}
+body.dark-mode .br-sex-btn.is-f{background:rgba(219,39,119,.18);color:#f9a8d4}
+.br-pat-match{
+  margin-top:3px;font-size:10.5px;font-weight:800;color:var(--status-ok);
+  background:var(--status-ok-soft);padding:1px 6px;border-radius:6px;display:inline-block;
+}
+.br-chips-wrap{
+  display:flex;flex-wrap:wrap;gap:4px;margin-bottom:5px;min-height:22px;align-items:center;
+}
+.br-chips-empty{font-size:11px;color:var(--text-muted);font-style:italic}
+.br-chip{
+  display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:999px;
+  font-size:11px;font-weight:800;background:var(--surface-2);color:var(--text-primary);
+  border:1px solid var(--surface-border);
+}
+.br-chip.is-bundle{
+  background:var(--status-ok-soft);color:var(--status-ok);border-color:rgba(16,185,129,.4);
+}
+.br-chip small{font-weight:700;opacity:.85}
+.br-chip button{
+  border:none;background:none;color:var(--status-err);font-weight:900;cursor:pointer;padding:0 1px;line-height:1;font-size:13px;
+}
+.br-test-search-wrap{
+  position:relative;display:flex;gap:5px;align-items:center;
+}
+.br-test-inp{flex:1;min-width:130px}
+.br-copy-btn{
+  white-space:nowrap;border:1px solid var(--surface-border);background:var(--surface-2);
+  color:var(--text-secondary);border-radius:7px;padding:5px 7px;font:inherit;font-size:10.5px;font-weight:800;cursor:pointer;
+}
+.br-copy-btn:hover{border-color:var(--aahl-brand-teal);color:var(--aahl-brand-teal)}
+.br-dd{
+  position:absolute;top:calc(100% + 3px);left:0;right:0;z-index:200;
+  background:var(--surface-1);border:1.5px solid var(--aahl-brand-teal);border-radius:10px;
+  box-shadow:0 12px 30px rgba(15,23,42,.24);max-height:220px;overflow-y:auto;
+}
+.br-dd-item{
+  display:flex;justify-content:space-between;align-items:center;gap:8px;
+  padding:7px 10px;cursor:pointer;border-bottom:1px solid var(--surface-border);font-size:12px;color:var(--text-primary);
+}
+.br-dd-item:last-child{border-bottom:none}
+.br-dd-item:hover,.br-dd-item.active{background:var(--status-ok-soft)}
+.br-dd-tag{
+  font-size:10px;font-weight:800;padding:1px 6px;border-radius:999px;
+  background:var(--status-warn-soft);color:var(--status-warn);margin-right:4px;
+}
+.br-dd-code{font-family:var(--font-mono);font-size:10.5px;color:var(--text-muted);margin-right:4px}
+.br-dd-price{color:var(--status-ok);font-weight:800;white-space:nowrap}
+.br-dd-empty{padding:9px;text-align:center;color:var(--text-muted);font-size:12px}
+.br-price-pill{
+  display:inline-block;padding:4px 8px;border-radius:8px;font-size:12px;font-weight:900;
+  background:var(--status-warn-soft);color:var(--status-warn);white-space:nowrap;
+}
+.br-paid-custom-wrap{display:none;margin-top:4px}
+.br-custom-pay .br-paid-custom-wrap{display:block}
+.br-paid-inp{text-align:center;font-weight:800;padding:4px 5px}
+.br-del-btn{
+  border:none;background:var(--status-err-soft);color:var(--status-err);
+  width:26px;height:26px;border-radius:7px;font-size:15px;font-weight:900;cursor:pointer;
+}
+.br-row-actions{
+  display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:space-between;
+}
+.br-summary-strip{
+  display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-size:12.5px;font-weight:800;color:var(--text-secondary);
+}
+.br-summary-strip strong{color:var(--text-primary)}
+
+

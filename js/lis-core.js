@@ -219,8 +219,10 @@
   }
 
   function getAgeGroup(age, unit){
-    const a = Number(age)||0;
-    if(unit==='Days' || unit==='Months' || a < 14) return 'C';
+    if(unit==='Days' || unit==='Months') return 'C';
+    if(age === '' || age === null || age === undefined || String(age).trim() === '') return 'A';
+    const a = Number(age);
+    if(!isNaN(a) && a < 14) return 'C';
     return 'A';
   }
   function getRefKeyForPatient(patient){
@@ -13945,6 +13947,7 @@
     function setActiveDynamicPartner(pid){
       activeDynamicPartnerId = pid || 'AL_RAHMA';
     }
+    window.getActiveL2LPartnerId = function(){ return activeDynamicPartnerId || 'AL_RAHMA'; };
 
     function getActiveL2LPartner(){
       const list = (state && Array.isArray(state.partners)) ? state.partners : [];
@@ -14812,6 +14815,8 @@
         approveVisitSafely, resizeImageToBase64, preprocessForOcr,
         extractOcrMap, parseShorthandToMap, validateAndCorrectClinicalOcr,
         discoverGeminiFlashModels,
+        getActivePartner, calcVisitSubtotalForPartner,
+        pushVisitCulturesToMicro, SMART_TEST_ALIASES,
         get isElrahmaVisit(){ return window.isElrahmaVisit; }
       });
     }

@@ -3,16 +3,16 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>AAHL Lab — Clinical Laboratory Information System (LIS v4.55)</title>
+<title>AAHL Lab — Clinical Laboratory Information System (LIS v4.56)</title>
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles/tokens.css?v=4.55">
-<link rel="stylesheet" href="styles.css?v=4.55">
-<script src="catalog.js?v=4.55"></script>
+<link rel="stylesheet" href="styles/tokens.css?v=4.56">
+<link rel="stylesheet" href="styles.css?v=4.56">
+<script src="catalog.js?v=4.56"></script>
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#0f172a">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -21,7 +21,7 @@
   <link rel="apple-touch-icon" href="icon-192.png">
 </head>
 <body class="aahl-locked">
-<!-- ==================== AAHL LAB CLINICAL DUOTONE ICON SPRITE (LIS v4.55) ==================== -->
+<!-- ==================== AAHL LAB CLINICAL DUOTONE ICON SPRITE (LIS v4.56) ==================== -->
 <svg id="aahlIconSprite" xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
   <defs>
     <!-- Operations -->
@@ -239,7 +239,7 @@
         <div class="sb-brand-info sb-text">
           <div class="sb-brand-row">
             <h1 id="hdrLabName">AAHL Lab</h1>
-            <span class="badge-lis">LIS v4.55</span>
+            <span class="badge-lis">LIS v4.56</span>
           </div>
           <div class="sb-brand-sub">Command Pro · Live Sync</div>
         </div>
@@ -496,6 +496,7 @@
       <section class="view active" id="view-visits">
         <div class="masar-quick-strip no-print" id="visitsQuickActions">
           <button type="button" class="masar-q-btn q-new" data-qview="register">➕ New Visit</button>
+          <button type="button" class="masar-q-btn q-batch" id="btnQuickBatchReg">👥 Batch Register</button>
           <button type="button" class="masar-q-btn q-ai" data-qview="fasttext">📷 AI Photo Scan</button>
           <button type="button" class="masar-q-btn q-micro" data-qview="micro">🧫 Microbiology</button>
           <button type="button" class="masar-q-btn q-l2l" data-qview="lab2lab">🤝 Partners / الرحمة</button>
@@ -533,7 +534,10 @@
           <div class="card">
             <div class="card-hdr">
               <div class="card-title" id="regFormTitle">1. Patient Demographics &amp; Visit Info</div>
-              <button type="button" class="btn-outline btn-sm" id="resetRegBtn">Clear Form</button>
+              <div style="display:flex;gap:6px;flex-wrap:wrap">
+                <button type="button" class="btn-teal btn-sm" id="btnOpenBatchRegFromReg">👥 تسجيل أكثر من مريض (Batch)</button>
+                <button type="button" class="btn-outline btn-sm" id="resetRegBtn">Clear Form</button>
+              </div>
             </div>
             <div class="l2l-banner">
               <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
@@ -1290,6 +1294,7 @@
                     <span id="rhInboxCountBadge" class="l2l-amber-badge">0 معلّقة</span>
                   </div>
                   <div class="l2l-card-head-actions">
+                    <button type="button" class="bc-btn mini" id="rhBtnAcceptAllInbox" style="display:none;background:linear-gradient(135deg,#059669,#10b981);color:#fff;font-weight:800">✅ استلام الكل دفعة واحدة</button>
                     <button type="button" class="bc-btn mini gold" id="rhBtnRefreshInbox">🔄 فحص الوارد</button>
                     <button type="button" class="bc-btn mini sec" id="rhBtnPushPricesNow" title="رفع قائمة أسعار الشريك الحالية إلى البوابة فوراً">💲 تحديث أسعار البوابة</button>
                   </div>
@@ -1304,6 +1309,9 @@
                   <div>
                     <h3 id="rhPaneTitle" style="margin:0">🏥 الرحمة — حساب يومي فوري</h3>
                     <div id="rhPaneSub" class="l2l-muted-sub" style="margin-top:3px">كل زيارة مسجلة باسم الشريك تظهر هنا تلقائياً لتسوية حساب اليوم فوراً ومزامنة النتائج الجاهزة.</div>
+                  </div>
+                  <div class="l2l-card-head-actions">
+                    <button type="button" class="bc-btn mini teal" id="rhBtnOpenBatchReg" style="font-weight:800">👥 تسجيل دفعة للشريك (Batch)</button>
                   </div>
                 </div>
 
@@ -1994,7 +2002,7 @@
             </div>
           </div>
 
-          <!-- System Health, Offline Outbox & Firebase Diagnostics Monitor (LIS v4.55) -->
+          <!-- System Health, Offline Outbox & Firebase Diagnostics Monitor (LIS v4.56) -->
           <div class="card" id="systemDiagnosticsCard" style="margin-top:14px;border:1.5px solid rgba(16,185,129,0.35)">
             <div class="card-hdr">
               <div class="card-title">🩺 لوحة صحة النظام، طابور المزامنة الأوفلاين وفحص Firebase</div>
@@ -2005,7 +2013,7 @@
               </div>
             </div>
             <div class="diag-grid">
-              <div class="diag-tile"><div class="diag-lbl">الإصدار والمشروع</div><div class="diag-val" id="diagAppVersionLbl">LIS v4.55</div></div>
+              <div class="diag-tile"><div class="diag-lbl">الإصدار والمشروع</div><div class="diag-val" id="diagAppVersionLbl">LIS v4.56</div></div>
               <div class="diag-tile"><div class="diag-lbl">الوحدات المعمارية (Modules)</div><div class="diag-val" id="diagModulesLbl">—</div></div>
               <div class="diag-tile"><div class="diag-lbl">طابور المزامنة الأوفلاين (Outbox)</div><div class="diag-val" id="diagOutboxLbl">—</div></div>
               <div class="diag-tile"><div class="diag-lbl">سجل التنبيهات والأخطاء</div><div class="diag-val" id="diagErrorsLbl">—</div></div>
@@ -2519,6 +2527,102 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
   </div>
 </div>
 
+<!-- Batch Registration Modal (Multi-Patient Grid + Shared Presets + Smart Bulk Paste) -->
+<div class="modal-backdrop no-print" id="batchRegModal" style="z-index:2660" dir="rtl">
+  <div class="modal" style="max-width:1180px;width:96vw">
+    <div class="modal-hdr" style="background:linear-gradient(135deg,#0f2942,#0d9488);color:#fff">
+      <div>
+        <h3 style="color:#fff;margin:0">👥 تسجيل مجمّع (Batch Registration)</h3>
+        <div style="font-size:12px;color:rgba(255,255,255,.88);margin-top:3px">سجّل أكثر من مريض في خطوة واحدة — يدعم التسعير الخاص، شركاء Lab-to-Lab (الرحمة)، واللصق السريع من واتساب أو إكسيل</div>
+      </div>
+      <button type="button" class="btn-outline btn-sm" style="background:rgba(255,255,255,.15);color:#fff;border-color:rgba(255,255,255,.35)" data-close-modal="batchRegModal">✕ إغلاق</button>
+    </div>
+    <div class="modal-body">
+      <!-- Mode / Partner / Payment Controls -->
+      <div class="br-controls-bar">
+        <div class="br-mode-seg" id="brModeSeg">
+          <button type="button" class="active" data-br-mode="private">👤 عادي (Walk-in)</button>
+          <button type="button" data-br-mode="partner">🏥 شريك (Lab-to-Lab)</button>
+        </div>
+        <select id="brPartnerSelect" class="br-inp" style="width:auto;min-width:150px;display:none;font-weight:800"></select>
+        <select id="brPayPolicy" class="br-inp" style="width:auto;min-width:140px;font-weight:700" title="سياسة الدفع للدفعة">
+          <option value="paid_full">💵 مدفوع بالكامل</option>
+          <option value="unpaid">⏳ آجل / غير مدفوع (0)</option>
+          <option value="custom">✏️ مبلغ مخصص لكل صف</option>
+        </select>
+        <select id="brPayMethod" class="br-inp" style="width:auto;min-width:120px" title="طريقة الدفع">
+          <option value="Cash">Cash</option>
+          <option value="InstaPay">InstaPay</option>
+          <option value="Card">Visa / Card</option>
+          <option value="Contract">Contract</option>
+        </select>
+        <input type="text" id="brSharedRefDoc" class="br-inp" style="width:165px" placeholder="الطبيب المحوّل (اختياري)">
+        <button type="button" class="btn-soft btn-sm" id="brTogglePasteBtn" style="margin-right:auto">📋 لصق قائمة سريعة (WhatsApp / Excel)</button>
+      </div>
+
+      <!-- Smart Bulk Paste Drawer -->
+      <div class="br-paste-panel" id="brPastePanel" style="display:none">
+        <div style="font-size:12px;font-weight:800;color:var(--text-primary);margin-bottom:6px">✨ الصق مريضاً في كل سطر (مثال: <code>أحمد محمود 45 cbc cr alt</code> أو <code>فاطمة حسن | 32 | أنثى | 01012345678 | صورة دم كاملة, سكر تراكمي</code>):</div>
+        <textarea id="brPasteInput" class="br-inp" rows="4" placeholder="1- أحمد محمود 45 cbc cr alt&#10;2- فاطمة حسن 32 أنثى صورة دم كاملة, tsh&#10;محمد سعيد - 8 شهور - cbc crp"></textarea>
+        <div style="display:flex;gap:8px;margin-top:8px;align-items:center;flex-wrap:wrap">
+          <button type="button" class="btn-teal btn-sm" id="brParsePasteBtn">✨ تحليل النص ورصّ المرضى في الجدول</button>
+          <span style="font-size:11.5px;color:var(--text-muted)">يدعم العربية والإنجليزية والأرقام الهندية ويميز الجنس والسن تلقائياً</span>
+        </div>
+      </div>
+
+      <!-- Shared Preset Bar -->
+      <div class="br-preset-bar">
+        <div style="font-size:11.5px;font-weight:800;color:var(--text-secondary);margin-bottom:6px">⚡ تحاليل مشتركة (اختر الباقات أو التحاليل مرة واحدة ثم طبقها على كل الصفوف):</div>
+        <div class="br-preset-bundles" id="brPresetBundles"></div>
+        <div class="br-preset-search-row">
+          <div class="br-preset-search-wrap">
+            <input type="text" id="brPresetSearch" class="br-inp" placeholder="+ أضف تحليل أو Profile للمشترك واضغط Enter..." autocomplete="off">
+            <div class="br-dd" id="brPresetDd" style="display:none"></div>
+          </div>
+          <button type="button" class="btn-primary btn-sm" id="brApplyPresetAllBtn" disabled>⚡ إضافة لكل الصفوف</button>
+        </div>
+        <div class="br-preset-chips" id="brPresetChips"></div>
+      </div>
+
+      <!-- Interactive Multi-Patient Table -->
+      <div class="br-table-scroll">
+        <table class="br-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>اسم المريض *</th>
+              <th>السن والوحدة</th>
+              <th>النوع</th>
+              <th>موبايل / ملاحظة</th>
+              <th>التحاليل والباقات (Enter للإضافة السريعة)</th>
+              <th>الإجمالي</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="brRowsTbody"></tbody>
+        </table>
+      </div>
+
+      <div class="br-row-actions">
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button type="button" class="btn-outline btn-sm" id="brAddRowBtn">➕ إضافة صف</button>
+          <button type="button" class="btn-outline btn-sm" id="brAdd5RowsBtn">➕ +5 صفوف</button>
+          <button type="button" class="btn-outline btn-sm" id="brClearRowsBtn">🧹 مسح الجدول</button>
+        </div>
+        <div class="br-summary-strip">
+          <span>حالات جاهزة: <strong id="brSummaryCount">0</strong></span>
+          <span>إجمالي التحاليل: <strong id="brSummaryTests">0</strong></span>
+          <span>الإجمالي الكلي: <strong id="brSummaryTotal">0 EGP</strong></span>
+        </div>
+      </div>
+    </div>
+    <div class="modal-foot" style="justify-content:flex-end;gap:8px;flex-wrap:wrap">
+      <button type="button" class="btn-primary" id="brCommitBenchBtn">🧪 حفظ + البنش</button>
+      <button type="button" class="btn-green" id="brCommitBtn">💾 حفظ الدفعة كاملة</button>
+    </div>
+  </div>
+</div>
+
 <!-- Floating Mobile Results Entry Action Bar -->
 <div class="bench-sticky-bar no-print" id="benchStickyBar">
   <span class="bsb-saved" id="bsbSavedBadge">✓ Saved</span>
@@ -2747,24 +2851,25 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
   <div class="vas-grid" id="visitActionSheetGrid"></div>
 </div>
 
-<script src="js/shared/config.js?v=4.55"></script>
-<script src="js/shared/event-bus.js?v=4.55"></script>
-<script src="js/shared/clinical-engine.js?v=4.55"></script>
-<script src="js/shared/pdf-share.js?v=4.55"></script>
-<script src="js/shared/diagnostics.js?v=4.55"></script>
-<script src="js/modules/sync-outbox.js?v=4.55"></script>
-<script src="js/cloud-auth.js?v=4.55"></script>
-<script src="js/qr-code.js?v=4.55"></script>
-<script src="js/modules/storage-pwa.js?v=4.55"></script>
-<script src="js/modules/command-center.js?v=4.55"></script>
-<script src="js/modules/elrahma-inbox.js?v=4.55"></script>
-<script src="js/modules/cdss-guard.js?v=4.55"></script>
-<script src="js/modules/hdd-backup.js?v=4.55"></script>
-<script src="js/modules/v4-vault-qtv.js?v=4.55"></script>
-<script src="js/modules/diagnostics-panel.js?v=4.55"></script>
-<script src="js/modules/camera-grabber.js?v=4.55"></script>
-<script src="js/lis-core.js?v=4.55"></script>
+<script src="js/shared/config.js?v=4.56"></script>
+<script src="js/shared/event-bus.js?v=4.56"></script>
+<script src="js/shared/clinical-engine.js?v=4.56"></script>
+<script src="js/shared/pdf-share.js?v=4.56"></script>
+<script src="js/shared/diagnostics.js?v=4.56"></script>
+<script src="js/modules/sync-outbox.js?v=4.56"></script>
+<script src="js/cloud-auth.js?v=4.56"></script>
+<script src="js/qr-code.js?v=4.56"></script>
+<script src="js/modules/storage-pwa.js?v=4.56"></script>
+<script src="js/modules/command-center.js?v=4.56"></script>
+<script src="js/modules/elrahma-inbox.js?v=4.56"></script>
+<script src="js/modules/cdss-guard.js?v=4.56"></script>
+<script src="js/modules/hdd-backup.js?v=4.56"></script>
+<script src="js/modules/v4-vault-qtv.js?v=4.56"></script>
+<script src="js/modules/diagnostics-panel.js?v=4.56"></script>
+<script src="js/modules/camera-grabber.js?v=4.56"></script>
+<script src="js/modules/batch-registration.js?v=4.56"></script>
+<script src="js/lis-core.js?v=4.56"></script>
 <div id="microPrintHost"></div>
-<script src="js/auth-gate.js?v=4.55"></script>
+<script src="js/auth-gate.js?v=4.56"></script>
 </body>
 </html>

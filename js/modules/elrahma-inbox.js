@@ -6,14 +6,14 @@
   'use strict';
   if(!root.AAHL || typeof root.AAHL.registerModule !== 'function') return;
   root.AAHL.registerModule('elrahma-inbox', function(ctx){
-  const { BUNDLES, saveState, renderAll, getPatient, getCatalogMap, getEffectiveTestPrice, getEffectiveBundlePrice, isBundleDisabledForPartner, toast, esc, isElrahmaVisit } = ctx;
+  const { BUNDLES, saveState, renderAll, getPatient, getCatalogMap, getEffectiveTestPrice, getEffectiveBundlePrice, isBundleDisabledForPartner, pushVisitCulturesToMicro, toast, esc, isElrahmaVisit } = ctx;
 /* ==================== ELRAHMA TWO-WAY PORTAL INBOX & PRICING ENGINE ==================== */
 (function(){
   const RH_INBOX_URL = (window.AAHL && window.AAHL.config) ? window.AAHL.config.getPortalDocUrl('elrahma_inbox') : 'https://firestore.googleapis.com/v1/projects/aahl-lab/databases/(default)/documents/lis_labs/aahl-lab-v1/lab_to_lab/elrahma_inbox';
   let rhInboxOrders = [];
   let rhInboxBusy = false;
 
-  function getSt(){ return (typeof state !== 'undefined' ? state : window.state); }
+  function getSt(){ return (ctx && ctx.state) ? ctx.state : (typeof state !== 'undefined' ? state : window.state); }
 
   // Compute exact Elrahma per-test/bundle breakdown matching calcVisitSubtotalForPartner
   window.buildElrahmaPriceBreakdown = function(testCodes){
@@ -176,12 +176,25 @@
   function renderRhInbox(){
     const wrap = document.getElementById('rhInboxListWrap');
     const badge = document.getElementById('rhInboxCountBadge');
+    const acceptAllBtn = document.getElementById('rhBtnAcceptAllInbox');
     const pending = rhInboxOrders.filter(o => o.status === 'pending');
     if(badge){
       badge.textContent = pending.length + ' معلّقة';
       badge.style.background = pending.length > 0 ? 'rgba(245,158,11,0.2)' : 'rgba(13,148,136,0.14)';
       badge.style.color = pending.length > 0 ? '#b45309' : 'var(--teal-dark,#0f766e)';
       badge.style.border = pending.length > 0 ? '1px solid rgba(245,158,11,0.45)' : '1px solid rgba(13,148,136,0.3)';
+    }
+    if(acceptAllBtn){
+      if(pending.length >= 2){
+        const pendingTotal = pending.reduce((sum, o) => {
+          const bd = window.buildElrahmaPriceBreakdown(o.tests || []);
+          return sum + Number(bd.total || o.total || 0);
+        }, 0);
+        acceptAllBtn.style.display = '';
+        acceptAllBtn.textContent = `✅ استلام الكل دفعة واحدة (${pending.length} حالات · ${pendingTotal.toLocaleString('en-US')} ج.م)`;
+      } else {
+        acceptAllBtn.style.display = 'none';
+      }
     }
     if(!wrap) return;
     if(!pending.length){
@@ -218,35 +231,72 @@
     }).join('');
   }
 
-  window.rhAcceptInboxOrder = async function(orderId){
+  function initSeqTracker(st){
+    st.settings = st.settings || {};
+    st.patients = Array.isArray(st.patients) ? st.patients : [];
+    st.visits = Array.isArray(st.visits) ? st.visits : [];
+    const maxP = st.patients.reduce((mx, p) => {
+      const m = String((p && p.id) || '').match(/AAHL-(\d+)/);
+      return m ? Math.max(mx, parseInt(m[1], 10)) : mx;
+    }, Math.max(1000, Number(st.settings.nextPatientSeq || 1000)));
+    const maxV = st.visits.reduce((mx, v) => {
+      const m = String((v && v.id) || '').match(/^V-\d{4}-(\d+)$/);
+      return m ? Math.max(mx, parseInt(m[1], 10)) : mx;
+    }, Number(st.settings.nextVisitSeq || 0));
+    return { maxP, maxV };
+  }
+
+  function acceptOrderIntoState(order, seqTracker, nowMs){
     const st = getSt();
-    const order = rhInboxOrders.find(o => String(o.id) === String(orderId));
-    if(!order) return;
-    if((st.visits || []).some(v => v && String(v.elrahmaOrderId) === String(orderId))){
-      if(typeof toast === 'function') toast('هذه الحالة تم استلامها بالفعل!');
-      return;
+    if(!st || !order) return null;
+    if((st.visits || []).some(v => v && String(v.elrahmaOrderId) === String(order.id))){
+      return null;
     }
-    const pid = 'P-' + Date.now().toString().slice(-6) + Math.floor(Math.random()*90+10);
+    const catMap = (typeof getCatalogMap === 'function') ? getCatalogMap() : {};
+    const nowObj = new Date(nowMs);
+    const nowIso = nowObj.toISOString();
+    const todayStr = nowIso.slice(0, 10);
+    const ym = String(nowObj.getFullYear()).slice(-2) + String(nowObj.getMonth() + 1).padStart(2, '0');
+
+    seqTracker.maxP += 1;
+    const pid = 'AAHL-' + seqTracker.maxP;
+    const pUid = (root.crypto && root.crypto.randomUUID)
+      ? root.crypto.randomUUID()
+      : ('p_' + nowMs + '_' + Math.random().toString(36).slice(2, 7));
     const newPat = {
+      uid: pUid,
       id: pid,
       name: String(order.patientName || 'مريض الرحمة').trim(),
-      age: order.age ? String(order.age) : '',
+      age: (order.age !== '' && order.age !== null && order.age !== undefined) ? Number(order.age) : '',
       ageUnit: order.ageUnit || 'Years',
       sex: order.sex || 'Male',
-      phone: order.phone || ''
+      phone: order.phone || '',
+      createdAt: nowIso
     };
     st.patients.unshift(newPat);
 
     const testCodes = Array.isArray(order.tests) ? order.tests.filter(Boolean) : [];
+    if(testCodes.includes('HBA1C') && !testCodes.includes('EAG') && catMap.EAG){
+      testCodes.splice(testCodes.indexOf('HBA1C') + 1, 0, 'EAG');
+    }
+    if(testCodes.includes('PT')){
+      if(!testCodes.includes('PTCON')) testCodes.push('PTCON');
+      if(!testCodes.includes('INR')) testCodes.push('INR');
+    }
     const bd = window.buildElrahmaPriceBreakdown(testCodes);
     const totalPrice = bd.total || Number(order.total || 0);
-    const nowIso = new Date().toISOString();
-    const todayStr = nowIso.slice(0, 10);
-    const vid = (typeof nextVisitId === 'function') ? nextVisitId() : ('V-' + todayStr.replace(/-/g,'').slice(2) + '-' + String(Math.floor(Math.random()*900+100)));
+
+    seqTracker.maxV += 1;
+    const vid = `V-${ym}-${String(seqTracker.maxV).padStart(3, '0')}`;
+    const vUid = (root.crypto && root.crypto.randomUUID)
+      ? root.crypto.randomUUID()
+      : ('v_' + nowMs + '_' + Math.random().toString(36).slice(2, 7));
 
     const newVisit = {
+      uid: vUid,
       id: vid,
       patientId: pid,
+      labToLab: true,
       partnerId: 'AL_RAHMA',
       partnerName: 'الرحمة',
       elrahmaOrderId: String(order.id),
@@ -264,17 +314,40 @@
       sampleReceivedAt: nowIso,
       subtotal: totalPrice,
       total: totalPrice,
+      net: totalPrice,
       paid: 0,
       discount: 0,
+      payMethod: 'Cash',
       customOverrides: {}
     };
     st.visits.unshift(newVisit);
+
+    st.settings.nextPatientSeq = seqTracker.maxP;
+    st.settings.nextVisitSeq = seqTracker.maxV;
 
     order.status = 'received';
     order.receivedAt = nowIso;
     order.visitId = vid;
     order.total = totalPrice;
     order.priceBreakdown = bd.items;
+
+    if(typeof pushVisitCulturesToMicro === 'function'){
+      try{ pushVisitCulturesToMicro(newVisit, newPat); }catch(_){}
+    }
+    return { visit: newVisit, patient: newPat, totalPrice };
+  }
+
+  window.rhAcceptInboxOrder = async function(orderId){
+    const st = getSt();
+    const order = rhInboxOrders.find(o => String(o.id) === String(orderId));
+    if(!order) return;
+    if((st.visits || []).some(v => v && String(v.elrahmaOrderId) === String(orderId))){
+      if(typeof toast === 'function') toast('هذه الحالة تم استلامها بالفعل!');
+      return;
+    }
+    const seqTracker = initSeqTracker(st);
+    const created = acceptOrderIntoState(order, seqTracker, Date.now());
+    if(!created) return;
 
     saveState();
     renderRhInbox();
@@ -284,10 +357,50 @@
     try{
       await rhSaveInboxToCloud(rhInboxOrders);
       if(typeof window.rhPushToFirebase === 'function') await window.rhPushToFirebase(true, true);
-      if(typeof toast === 'function') toast(`✅ تم استلام عينة «${newPat.name}» (${vid}) وإدخالها للشغل بقيمة ${totalPrice} ج.م`);
+      if(typeof toast === 'function') toast(`✅ تم استلام عينة «${created.patient.name}» (${created.visit.id}) وإدخالها للشغل بقيمة ${created.totalPrice} ج.م`);
     }catch(err){
       if(typeof toast === 'function') toast('تم إدخال الحالة للبرنامج محلياً، تعذر تحديث حالة البوابة: ' + (err.message || err));
     }
+  };
+
+  window.rhAcceptAllInboxOrders = async function(){
+    const st = getSt();
+    const pending = rhInboxOrders.filter(o => o && o.status === 'pending');
+    if(!pending.length){
+      if(typeof toast === 'function') toast('لا توجد حالات معلّقة للاستلام حالياً.');
+      return { ok: false, count: 0 };
+    }
+    const seqTracker = initSeqTracker(st);
+    const baseMs = Date.now();
+    const accepted = [];
+    let grandTotal = 0;
+
+    pending.forEach((order, idx) => {
+      const res = acceptOrderIntoState(order, seqTracker, baseMs + idx);
+      if(res){
+        accepted.push(res);
+        grandTotal += res.totalPrice;
+      }
+    });
+
+    if(!accepted.length){
+      if(typeof toast === 'function') toast('جميع الحالات المعلّقة تم استلامها بالفعل.');
+      return { ok: false, count: 0 };
+    }
+
+    saveState();
+    renderRhInbox();
+    if(typeof window.rhRenderVisits === 'function') try{ window.rhRenderVisits(); }catch(_){}
+    if(typeof renderAll === 'function') try{ renderAll(); }catch(_){}
+
+    try{
+      await rhSaveInboxToCloud(rhInboxOrders);
+      if(typeof window.rhPushToFirebase === 'function') await window.rhPushToFirebase(true, true);
+      if(typeof toast === 'function') toast(`✅ تم استلام ${accepted.length} حالات دفعة واحدة وإدخالها للشغل (إجمالي ${grandTotal.toLocaleString('en-US')} ج.م)`, 'ok');
+    }catch(err){
+      if(typeof toast === 'function') toast(`تم استلام ${accepted.length} حالات محلياً، تعذر تحديث حالة البوابة: ` + (err.message || err));
+    }
+    return { ok: true, count: accepted.length, total: grandTotal, visits: accepted.map(a => a.visit) };
   };
 
   window.rhRejectInboxOrder = async function(orderId){
@@ -438,6 +551,7 @@
 
   function bindRhInboxEvents(){
     document.getElementById('rhBtnRefreshInbox')?.addEventListener('click', () => window.rhFetchInbox(false));
+    document.getElementById('rhBtnAcceptAllInbox')?.addEventListener('click', () => window.rhAcceptAllInboxOrders());
     document.getElementById('rhBtnPushPricesNow')?.addEventListener('click', () => {
       if(typeof window.rhPushToFirebase === 'function') window.rhPushToFirebase(false, true);
     });
