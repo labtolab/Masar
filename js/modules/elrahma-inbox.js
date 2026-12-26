@@ -105,21 +105,28 @@
     }catch(_e){}
   };
 
+  function localDateISO(ms){
+    const d = ms ? new Date(ms) : new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
+  async function fetchLatestInboxOrdersRaw(){
+    const res = await fetch(RH_INBOX_URL + '?t=' + Date.now(), { cache: 'no-store' });
+    if(res.status === 404) return [];
+    if(!res.ok) throw new Error('HTTP ' + res.status);
+    const doc = await res.json();
+    const raw = doc && doc.fields && doc.fields.ordersJson && doc.fields.ordersJson.stringValue;
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  }
+
   window.rhFetchInbox = async function(silent){
     if(rhInboxBusy) return rhInboxOrders;
     rhInboxBusy = true;
     const stEl = document.getElementById('rhInboxStatusLine');
     if(!silent && stEl) stEl.textContent = '⏳ جاري فحص الحالات الواردة والتعديلات من بوابة الرحمة...';
     try{
-      const res = await fetch(RH_INBOX_URL + '?t=' + Date.now(), { cache: 'no-store' });
-      if(res.status === 404){
-        rhInboxOrders = [];
-      } else if(res.ok){
-        const doc = await res.json();
-        const raw = doc && doc.fields && doc.fields.ordersJson && doc.fields.ordersJson.stringValue;
-        rhInboxOrders = raw ? JSON.parse(raw) : [];
-        if(!Array.isArray(rhInboxOrders)) rhInboxOrders = [];
-      }
+      rhInboxOrders = await fetchLatestInboxOrdersRaw();
       const st = getSt();
       const visitsArr = (st && Array.isArray(st.visits)) ? st.visits : [];
       const visitByOrderId = new Map();
@@ -132,19 +139,30 @@
         const v = visitByOrderId.get(String(o.id));
         if(v){
           if(o.status === 'pending') o.status = 'received';
-          // Apply post-receipt edits/test-deletions made from the Portal!
+          // Apply post-receipt edits/test-deletions made from the Portal (never delete already-approved visits)
           if(o.lastEditedBy === 'portal' && o.updatedAt && String(o.updatedAt) > String(v.portalSyncedAt || '')){
             if(o.status === 'cancelled_by_portal'){
               if(v.status !== 'approved'){
+                // Record tombstone so cloud sync never resurrects cancelled visit
+                st.deletedVisitIds = Array.isArray(st.deletedVisitIds) ? st.deletedVisitIds : [];
+                if(!st.deletedVisitIds.includes(v.id)){
+                  st.deletedVisitIds.push(v.id);
+                  if(st.deletedVisitIds.length > 500) st.deletedVisitIds = st.deletedVisitIds.slice(-500);
+                }
                 st.visits = st.visits.filter(x => x.id !== v.id);
+                if(typeof ctx.deleteVisitFromFirebaseCloud === 'function'){
+                  try{ ctx.deleteVisitFromFirebaseCloud(v.id); }catch(_){}
+                }
                 localSyncedChanges++;
               }
             } else if(Array.isArray(o.tests)){
               v.tests = [...o.tests];
               const bd = window.buildElrahmaPriceBreakdown(v.tests);
               v.subtotal = bd.total;
-              v.total = Math.max(0, bd.total - Number(v.discount || 0));
+              v.net = Math.max(0, bd.total - Number(v.discount || 0));
+              v.total = v.net;
               v.portalSyncedAt = o.updatedAt;
+              v.updatedAt = o.updatedAt;
               localSyncedChanges++;
             }
           }
@@ -255,7 +273,7 @@
     const catMap = (typeof getCatalogMap === 'function') ? getCatalogMap() : {};
     const nowObj = new Date(nowMs);
     const nowIso = nowObj.toISOString();
-    const todayStr = nowIso.slice(0, 10);
+    const todayStr = localDateISO(nowMs);
     const ym = String(nowObj.getFullYear()).slice(-2) + String(nowObj.getMonth() + 1).padStart(2, '0');
 
     seqTracker.maxP += 1;
@@ -271,7 +289,8 @@
       ageUnit: order.ageUnit || 'Years',
       sex: order.sex || 'Male',
       phone: order.phone || '',
-      createdAt: nowIso
+      createdAt: nowIso,
+      updatedAt: nowIso
     };
     st.patients.unshift(newPat);
 
@@ -303,6 +322,7 @@
       portalSyncedAt: order.updatedAt || nowIso,
       date: todayStr,
       createdAt: nowIso,
+      updatedAt: nowIso,
       refDoc: 'معمل الرحمة',
       branch: 'Main Lab',
       notes: order.notes || 'واردة من بوابة معمل الرحمة',
@@ -339,6 +359,8 @@
 
   window.rhAcceptInboxOrder = async function(orderId){
     const st = getSt();
+    // Refresh latest inbox first so concurrent partner submissions are never clobbered
+    try{ rhInboxOrders = await fetchLatestInboxOrdersRaw(); }catch(_){}
     const order = rhInboxOrders.find(o => String(o.id) === String(orderId));
     if(!order) return;
     if((st.visits || []).some(v => v && String(v.elrahmaOrderId) === String(orderId))){
@@ -365,6 +387,7 @@
 
   window.rhAcceptAllInboxOrders = async function(){
     const st = getSt();
+    try{ rhInboxOrders = await fetchLatestInboxOrdersRaw(); }catch(_){}
     const pending = rhInboxOrders.filter(o => o && o.status === 'pending');
     if(!pending.length){
       if(typeof toast === 'function') toast('لا توجد حالات معلّقة للاستلام حالياً.');
@@ -404,6 +427,7 @@
   };
 
   window.rhRejectInboxOrder = async function(orderId){
+    try{ rhInboxOrders = await fetchLatestInboxOrdersRaw(); }catch(_){}
     const order = rhInboxOrders.find(o => String(o.id) === String(orderId));
     if(!order) return;
     if(!confirm(`رفض/إلغاء الطلب الوارد للمريض «${order.patientName}»؟`)) return;
@@ -462,7 +486,7 @@
   }
 
   function openElrahmaWorklistPrint(){
-    const dateStr = document.getElementById('rhDayDate')?.value || new Date().toISOString().slice(0, 10);
+    const dateStr = document.getElementById('rhDayDate')?.value || localDateISO();
     const list = collectElrahmaWorklistForDate(dateStr);
     if(!list.length){
       if(typeof toast === 'function') toast(`لا توجد حالات للرحمة بتاريخ ${dateStr} لإنشاء Worklist`);
@@ -521,7 +545,7 @@
   }
 
   function sendElrahmaWorklistWhatsApp(){
-    const dateStr = document.getElementById('rhDayDate')?.value || new Date().toISOString().slice(0, 10);
+    const dateStr = document.getElementById('rhDayDate')?.value || localDateISO();
     const list = collectElrahmaWorklistForDate(dateStr);
     if(!list.length){
       if(typeof toast === 'function') toast(`لا توجد حالات للرحمة بتاريخ ${dateStr} لإرسال Worklist`);

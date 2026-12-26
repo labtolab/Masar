@@ -194,7 +194,7 @@
         'Return ONLY a JSON array of objects: [{"code":"CODE","value":"VALUE"}, ...] with NO markdown commentary.',
         visitSpecLines ? ('PRIORITY TESTS REGISTERED FOR THIS PATIENT: ' + visitSpecLines) : '',
         'FULL SUPPORTED CATALOG CODES: ' + allCodes,
-        'COMMON ANALYZER ALIASES: HGB/Hemoglobin->HB, TLC/WBC->WBC, PCV/HCT->HCT, RDW-CV->RDW, NEU%/GRA%/SEG%->NEUT, LYM%->LYMPH, MON%/MID%->MONO, EOS%/EO%->EOS, BAS%/BA%->BASO, SGPT/GPT->ALT, SGOT/GOT->AST, CREA/CR->CREAT, Blood Urea->UREA, GLU/FBG->FBS, Total Bilirubin->TBIL, Direct Bilirubin->DBIL, Total Cholesterol->CHOL, Triglycerides/TRIG->TG, Free T3->FT3, Free T4->FT4, Vitamin D/25-OH Vit D->VITD, Vitamin B12->B12, Ferritin->FERR, Serum Iron->FE, Beta-hCG->BHCG, D-Dimer->DDIM, HBsAg->HBSAG, HCV Ab->HCV, HIV->HIV, H. pylori Ag->HPYL_AG.',
+        'COMMON ANALYZER ALIASES: HGB/Hemoglobin->HB, TLC/WBC->WBC, PCV/HCT->HCT, RDW-CV->RDW, NEU%/GRA%/SEG%->NEUT, LYM%->LYMPH, MON%/MID%->MONO, EOS%/EO%->EOS, BAS%/BA%->BASO, SGPT/GPT->ALT, SGOT/GOT->AST, CREA/CR->CREAT, Blood Urea->UREA, GLU/FBG->FBS, Total Bilirubin->TBIL, Direct Bilirubin->DBIL, Total Cholesterol->CHOL, Triglycerides/TRIG->TG, Free T3->FT3, Free T4->FT4, Vitamin D/25-OH Vit D->VITD, Vitamin B12->B12, Ferritin->FERR, Serum Iron->FE, Beta-hCG->BHCG, D-Dimer->DDIM, HBsAg->HBSAG, HCV Ab->HCV, HIV->HIV, H. pylori Ag->HPYL.',
         'STRICT CLINICAL RULES:',
         '1. WBC Differential: output ONLY percentage (%) values into NEUT, LYMPH, MONO, EOS, BASO — NEVER absolute (#) counts.',
         '2. RDW: output ONLY RDW-CV (%) into RDW — NEVER RDW-SD (fL).',
@@ -491,11 +491,13 @@
             const parsed = parseVisionPayloadToMap(rawResp, parseShorthandToMap, catalogMap);
             if(parsed.order.length > 0){
               const fixes = (typeof validateAndCorrectClinicalOcr === 'function') ? validateAndCorrectClinicalOcr(parsed.map) : [];
+              const batchId = 'b_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
               const holder = newItems[newItems.length - 1];
               holder.extractedMap = parsed.map;
               holder.extractedOrder = parsed.order;
               holder.fixes = fixes;
               newItems.forEach(it => {
+                it.batchId = batchId;
                 it.status = 'done';
                 it.count = parsed.order.length;
               });
@@ -583,8 +585,10 @@
             ? Number(getEffectiveTestPrice(map[code], visit.partnerId) || 0)
             : Number(map[code].price || 0);
           if(price > 0){
-            visit.subtotal = (Number(visit.subtotal) || 0) + price;
-            visit.net = (Number(visit.net) || 0) + price;
+            const baseSub = Number(visit.subtotal ?? visit.net ?? visit.total ?? 0);
+            const disc = Number(visit.discount || 0);
+            visit.subtotal = baseSub + price;
+            visit.net = Math.max(0, visit.subtotal - disc);
             visit.total = visit.net;
           }
           addedTestsCount++;
@@ -731,7 +735,16 @@
       const rmBtn = e.target.closest('[data-cg-rm]');
       if(rmBtn){
         const id = rmBtn.getAttribute('data-cg-rm');
+        const removed = cgPhotos.find(p => p.id === id);
         cgPhotos = cgPhotos.filter(p => p.id !== id);
+        if(removed && removed.batchId && removed.extractedMap && Object.keys(removed.extractedMap).length){
+          const sibling = cgPhotos.find(p => p.batchId === removed.batchId);
+          if(sibling){
+            sibling.extractedMap = removed.extractedMap;
+            sibling.extractedOrder = removed.extractedOrder || [];
+            sibling.fixes = removed.fixes || [];
+          }
+        }
         renderPhotoStrip();
         rebuildMergedRows();
         if(!cgPhotos.length) setStatusBanner('', '');

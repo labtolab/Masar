@@ -91,26 +91,30 @@
     </div>
   </div>
 
-<script src="js/shared/config.js?v=4.56"></script>
+<script src="js/shared/config.js?v=4.57"></script>
 <script>
 (function(){
   'use strict';
   const params = new URLSearchParams(location.search);
   const rawId = (params.get('id') || '').trim().replace(/[^a-zA-Z0-9_-]/g, '');
   const rawTok = (params.get('t') || '').trim().replace(/[^a-zA-Z0-9_-]/g, '');
-  const proj = (params.get('p') || 'aahl-lab').trim().replace(/[^a-zA-Z0-9_-]/g, '') || 'aahl-lab';
+  // Security: lock Firestore verification project strictly to official AAHL Lab project (ignore untrusted ?p= param)
+  const proj = (window.AAHL && window.AAHL.config && window.AAHL.config.FIREBASE_PROJECT) || 'aahl-lab';
 
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
   function sanitizeMicroHtml(html){
     const tpl = document.createElement('template');
     tpl.innerHTML = String(html || '');
-    tpl.content.querySelectorAll('script,iframe,object,embed,link,style,meta,base,form').forEach(n => n.remove());
+    tpl.content.querySelectorAll('script,iframe,object,embed,link,style,meta,base,form,svg,math,template').forEach(n => n.remove());
     tpl.content.querySelectorAll('*').forEach(el => {
       Array.from(el.attributes || []).forEach(attr => {
         const n = attr.name.toLowerCase();
-        const v = String(attr.value || '').trim().toLowerCase();
-        if(n.startsWith('on') || ((n === 'href' || n === 'src' || n === 'xlink:href') && /^(javascript|vbscript|data):/i.test(v))){
+        const vNorm = String(attr.value || '').replace(/[\u0000-\u0020]+/g, '').toLowerCase();
+        if(n.startsWith('on') || n === 'srcdoc' || n === 'formaction' ||
+           ((n === 'href' || n === 'src' || n === 'xlink:href' || n === 'action') && /^(javascript|vbscript|data):/i.test(vNorm))){
+          el.removeAttribute(attr.name);
+        }else if(n === 'style' && /(expression\s*\(|javascript:|vbscript:|url\s*\()/i.test(vNorm)){
           el.removeAttribute(attr.name);
         }
       });
@@ -152,9 +156,9 @@
             <thead><tr><th style="width:36%">Test Name</th><th style="width:20%">Result</th><th style="width:12%">Unit</th><th style="width:22%">Reference Range</th><th style="width:10%">Flag</th></tr></thead>
             <tbody>` +
           stdRows.map(r => {
-            const fl = String(r.flag || '').toUpperCase();
-            const cls = (fl === 'HIGH' || fl === 'CRIT' || fl === 'CRITICAL' || fl === 'ABNORMAL') ? 'hi' : (fl === 'LOW' || fl === 'BORDERLINE') ? 'lo' : 'ok';
-            const lbl = fl === 'HIGH' ? 'High' : fl === 'LOW' ? 'Low' : fl === 'CRIT' || fl === 'CRITICAL' ? 'Critical' : fl === 'ABNORMAL' ? 'Abnormal' : fl === 'BORDERLINE' ? 'Borderline' : fl === 'OK' ? 'Normal' : esc(r.flag || '');
+            const fl = String(r.flag || '').toUpperCase().trim();
+            const cls = (fl === 'H' || fl === 'HIGH' || fl === 'CH' || fl === 'CL' || fl === 'CRIT' || fl === 'CRITICAL' || fl === 'A' || fl === 'ABNORMAL') ? 'hi' : (fl === 'L' || fl === 'LOW' || fl === 'BORDERLINE') ? 'lo' : 'ok';
+            const lbl = (fl === 'CH' || fl === 'CRIT' || fl === 'CRITICAL') ? 'Critical' : fl === 'CL' ? 'Crit Low' : (fl === 'H' || fl === 'HIGH') ? 'High' : (fl === 'L' || fl === 'LOW') ? 'Low' : (fl === 'A' || fl === 'ABNORMAL') ? 'Abnormal' : fl === 'BORDERLINE' ? 'Borderline' : (fl === 'N' || fl === 'OK' || fl === 'NORMAL') ? 'Normal' : esc(r.flag || '');
             return `<tr>
               <td><b>${esc(r.name)}</b></td>
               <td class="t-res ${cls}">${esc(r.result)}</td>
@@ -201,7 +205,7 @@
   }
 
   async function init(){
-    if(!rawId || !rawTok || rawTok.length < 12){
+    if(!rawId || !rawTok || rawTok.length < 16){
       showError('رابط التحقق غير مكتمل', 'برجاء مسح رمز الـ QR المطبوع على التقرير الرسمي الصادر من المعمل.');
       return;
     }

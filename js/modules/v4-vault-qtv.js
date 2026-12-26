@@ -6,7 +6,7 @@
   'use strict';
   if(!root.AAHL || typeof root.AAHL.registerModule !== 'function') return;
   root.AAHL.registerModule('v4-vault-qtv', function(ctx){
-  const { STORAGE_KEY, saveState, renderAll, getPatient, getCatalogMap, toast, esc, lsGet, triggerBlobDownload } = ctx;
+  const { STORAGE_KEY, saveState, renderAll, getPatient, getCatalogMap, countVisitCompletedTests, toast, esc, lsGet, triggerBlobDownload } = ctx;
   /* ==================== LIS v4.0: DUAL-SCREEN LIVE SYNC + QUEUE TV + TIME-MACHINE + AES-256 VAULT ==================== */
   (function initAahlV4Engine(){
     const TAB_ID = 'tab_' + Math.random().toString(36).slice(2, 10) + '_' + Date.now();
@@ -17,6 +17,7 @@
     let qtvPrivacyOn = false;
     let qtvClockTimer = null;
     let qtvKnownApproved = new Set();
+    let sharedAudioCtx = null;
 
     // ---------- A. 0ms Multi-Window Live Sync (BroadcastChannel + storage fallback) ----------
     try{
@@ -72,19 +73,25 @@
       try{
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if(!AudioCtx) return;
-        const ctx = new AudioCtx();
+        if(!sharedAudioCtx || sharedAudioCtx.state === 'closed'){
+          sharedAudioCtx = new AudioCtx();
+        }
+        if(sharedAudioCtx.state === 'suspended' && typeof sharedAudioCtx.resume === 'function'){
+          sharedAudioCtx.resume().catch(() => {});
+        }
+        const aCtx = sharedAudioCtx;
         const notes = [523.25, 659.25, 783.99];
         notes.forEach((freq, idx) => {
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
+          const osc = aCtx.createOscillator();
+          const gain = aCtx.createGain();
           osc.type = 'sine';
-          osc.frequency.setValueAtTime(freq, ctx.currentTime + idx * 0.16);
-          gain.gain.setValueAtTime(0.14, ctx.currentTime + idx * 0.16);
-          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.16 + 0.45);
+          osc.frequency.setValueAtTime(freq, aCtx.currentTime + idx * 0.16);
+          gain.gain.setValueAtTime(0.14, aCtx.currentTime + idx * 0.16);
+          gain.gain.exponentialRampToValueAtTime(0.001, aCtx.currentTime + idx * 0.16 + 0.45);
           osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.start(ctx.currentTime + idx * 0.16);
-          osc.stop(ctx.currentTime + idx * 0.16 + 0.46);
+          gain.connect(aCtx.destination);
+          osc.start(aCtx.currentTime + idx * 0.16);
+          osc.stop(aCtx.currentTime + idx * 0.16 + 0.46);
         });
       }catch(_e){}
     }
@@ -115,6 +122,25 @@
       return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
     }
 
+    function computeVisitProgress(v, map){
+      if(typeof countVisitCompletedTests === 'function'){
+        return countVisitCompletedTests(v, map);
+      }
+      const tests = Array.isArray(v && v.tests) ? v.tests : [];
+      const res = (v && v.results) || {};
+      let done = 0;
+      tests.forEach(c => {
+        const val = res[c];
+        if(val && typeof val === 'object'){
+          if(Object.values(val).some(x => String(x || '').trim() !== '')) done++;
+        } else if(val !== undefined && val !== null && String(val).trim() !== ''){
+          done++;
+        }
+      });
+      const total = tests.length;
+      return { done, total, pct: total ? Math.round((done / total) * 100) : 0 };
+    }
+
     function renderQueueTvBoard(detectNewApproved){
       const overlay = document.getElementById('queueTvOverlay');
       if(!overlay) return;
@@ -125,7 +151,7 @@
       const todayStr = getTodayIsoPrefix();
       const map = (typeof getCatalogMap === 'function') ? getCatalogMap() : {};
       const visits = ((state && Array.isArray(state.visits)) ? state.visits : [])
-        .filter(v => v && !v.demo && String(v.createdAt || v.date || '').startsWith(todayStr));
+        .filter(v => v && !v.demo && String(v.date || v.createdAt || '').startsWith(todayStr));
 
       const ready = visits.filter(v => v.status === 'approved')
         .sort((a,b) => String(b.approvedAt || b.updatedAt || b.createdAt || '').localeCompare(String(a.approvedAt || a.updatedAt || a.createdAt || '')));
@@ -169,7 +195,7 @@
         progEl.innerHTML = inProg.length ? inProg.map(v => {
           const pat = (typeof getPatient === 'function' ? getPatient(v.patientId) : null) || { name: v.id };
           const dispName = qtvPrivacyOn ? maskNameForPrivacy(pat.name) : (pat.name || v.id);
-          const prog = (typeof countCompletedTests === 'function') ? countCompletedTests(v, map) : { done: 0, total: (v.tests||[]).length, pct: 0 };
+          const prog = computeVisitProgress(v, map);
           const stLbl = v.status === 'review' ? '🔍 قيد المراجعة الطبية' : '🔬 جاري التحليل';
           return `<div class="qtv-card qtv-card-prog">
             <div class="qtv-card-main">
@@ -199,7 +225,7 @@
       // Seed known approved so we don't announce old visits on open
       const todayStr = getTodayIsoPrefix();
       qtvKnownApproved = new Set(((state && state.visits) || [])
-        .filter(v => v && v.status === 'approved' && String(v.createdAt || v.date || '').startsWith(todayStr))
+        .filter(v => v && v.status === 'approved' && String(v.date || v.createdAt || '').startsWith(todayStr))
         .map(v => v.id));
       renderQueueTvBoard(false);
       updateQtvClock();
@@ -253,7 +279,7 @@
 
     // ---------- C. Local Time-Machine (Rolling 30 IndexedDB Snapshots) ----------
     const TM_IDB_NAME = 'AAHL_LAB_DB_v1';
-    const TM_IDB_STORE = 'kv_state';
+    const TM_IDB_STORE = 'kv_store';
     const TM_INDEX_KEY = 'aahl_tm_snapshots_v1';
     const TM_MAX_SNAPS = 30;
     let lastTmHash = '';

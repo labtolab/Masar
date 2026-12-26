@@ -64,7 +64,12 @@ def main() -> None:
         elif choice == "4":
             port_str = input("رقم المنفذ TCP Port [افتراضي: 5000]: ").strip() or "5000"
             try:
-                start_tcp_listener(port=int(port_str))
+                port = int(port_str)
+                if not (1 <= port <= 65535):
+                    raise ValueError("out of range")
+                start_tcp_listener(port=port)
+            except ValueError:
+                print("[!] رقم المنفذ غير صحيح (يرجى إدخال رقم بين 1 و 65535).")
             except KeyboardInterrupt:
                 print("\nتم إيقاف الاستماع.")
         elif choice == "5":
@@ -82,13 +87,20 @@ def main() -> None:
                     pt_t = float(input("زمن PT بالثانية (مثلاً 14.5): ").strip())
                     pt_c = float(input("زمن Control [افتراضي 12.5]: ").strip() or "12.5")
                     hit = lookup_pt_inr(pt_t, pt_c)
-                    print(f"[OK] PT={hit['pt_time']}s (Ctrl {hit['pt_control']}s) -> Conc={hit['pt_conc']}% | INR={hit['inr']} | ISI={hit['isi']}")
+                    if not hit:
+                        print("[!] لا توجد قيمة مطابقة في جدول PT/INR.")
+                    else:
+                        print(f"[OK] PT={hit['pt_time']}s (Ctrl {hit['pt_control']}s) -> Conc={hit['pt_conc']}% | INR={hit['inr']} | ISI={hit['isi']}")
                 except Exception as exc:
                     print(f"[!] خطأ: {exc}")
             elif q:
                 sex = input("النوع (male/female/all) [all]: ").strip() or "all"
                 age_s = input("السن بالسنوات (اتركه فارغاً للكل): ").strip()
-                age = float(age_s) if age_s else None
+                try:
+                    age = float(age_s) if age_s else None
+                except ValueError:
+                    print("[!] يرجى إدخال رقم صحيح للسن.")
+                    continue
                 hits = search_reference_ranges(q, sex=sex, age_years=age)
                 if not hits:
                     print("لا توجد نتائج مطابقة.")

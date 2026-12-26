@@ -384,9 +384,11 @@ service cloud.firestore {
     async function getValidIdToken(forceRefresh){
       const cur = load();
       if(!cur || !cur.idToken) return '';
-      if(!forceRefresh && cur.expiresAt && Date.now() < cur.expiresAt) return cur.idToken;
+      const isExpired = !!(cur.expiresAt && Date.now() >= cur.expiresAt);
+      if(!forceRefresh && !isExpired) return cur.idToken;
       const refreshed = await refreshToken();
-      return refreshed || cur.idToken || '';
+      if(refreshed) return refreshed;
+      return isExpired ? '' : (cur.idToken || '');
     }
     function signOut(){
       save(null);
@@ -399,8 +401,9 @@ service cloud.firestore {
     function getStatus(){
       const cur = load();
       const defCfg = getDefaultFirebaseConfig();
+      const hasValidSession = !!(cur && cur.idToken && (!cur.expiresAt || Date.now() < cur.expiresAt || cur.refreshToken));
       return {
-        signedIn: !!(cur && cur.idToken),
+        signedIn: hasValidSession,
         email: cur ? (cur.email || '') : '',
         apiKey: (cur && cur.apiKey) || defCfg.apiKey || '',
         provider: cur ? (cur.provider || 'password') : ''
@@ -413,10 +416,20 @@ service cloud.firestore {
     };
   })();
 
-  // Transparent Firestore Auth Interceptor: attaches Bearer token to EVERY Firestore call
+  function isOfficialFirestoreHost(urlStr){
+    try{
+      const base = (typeof location !== 'undefined' && location && location.origin && location.origin !== 'null') ? location.origin : 'https://localhost';
+      const parsed = new URL(urlStr, base);
+      return parsed.protocol === 'https:' && parsed.hostname === 'firestore.googleapis.com';
+    }catch(_){
+      return false;
+    }
+  }
+
+  // Transparent Firestore Auth Interceptor: attaches Bearer token strictly to official firestore.googleapis.com calls
   window.fetch = async function(input, init){
     const urlStr = typeof input === 'string' ? input : (input && input.url ? input.url : '');
-    if(!urlStr || !urlStr.includes('firestore.googleapis.com')){
+    if(!urlStr || !isOfficialFirestoreHost(urlStr)){
       return _nativeFetch(input, init);
     }
     const token = await window.AAHLAuth.getValidIdToken(false);
@@ -430,11 +443,13 @@ service cloud.firestore {
       next.headers = hdrs;
       return next;
     };
+    const isReqObj = (typeof Request !== 'undefined' && input instanceof Request);
+    const retryInput = isReqObj ? input.clone() : input;
     let res = await _nativeFetch(input, buildOpts(token));
     if(res.status === 401){
       const fresh = await window.AAHLAuth.getValidIdToken(true);
       if(fresh && fresh !== token){
-        res = await _nativeFetch(input, buildOpts(fresh));
+        res = await _nativeFetch(retryInput, buildOpts(fresh));
       }
     }
     return res;

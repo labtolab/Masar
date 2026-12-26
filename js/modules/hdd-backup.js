@@ -98,27 +98,38 @@
     setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1500);
   }
 
+  function localDateISO(){
+    const d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
   function buildBackupPayloadString(){
-    const st = (typeof state !== 'undefined' ? state : window.state) || {};
-    const safeSettings = Object.assign({}, st.settings || {}, { geminiKey: '', geminiApiKey: '' });
+    const st = (ctx && ctx.state) || (typeof state !== 'undefined' ? state : window.state) || {};
+    const safeSettings = Object.assign({}, st.settings || {}, { geminiKey: '', geminiApiKey: '', fbApiKey: '' });
     return JSON.stringify({
       exportedAt: new Date().toISOString(),
-      app: 'AAHL Lab LIS v3.9',
+      app: 'AAHL Lab LIS v' + ((root.AAHL && root.AAHL.config && root.AAHL.config.APP_VERSION) || '4'),
       visits: st.visits || [],
       patients: st.patients || [],
+      deletedVisitIds: st.deletedVisitIds || [],
       partners: st.partners || [],
+      doctorRates: st.doctorRates || {},
+      homeVisits: st.homeVisits || [],
+      outlabs: st.outlabs || [],
+      catalog: st.catalog || [],
       catalogOverrides: st.catalogOverrides || {},
       customFormulas: st.customFormulas || {},
       qcControls: st.qcControls || [],
       qcLogs: st.qcLogs || [],
       expenses: st.expenses || [],
       reagents: st.reagents || [],
+      auditLog: st.auditLog || [],
       settings: safeSettings
     }, null, 2);
   }
 
   window.aahlRunHddBackup = async function(silent, askPermission){
-    const todayStr = new Date().toISOString().slice(0, 10);
+    const todayStr = localDateISO();
     const payload = buildBackupPayloadString();
     const kb = (payload.length / 1024).toFixed(1);
 
@@ -164,15 +175,15 @@
   };
 
   async function exportDailyCsvToHdd(){
-    const st = (typeof state !== 'undefined' ? state : window.state) || {};
-    const todayStr = new Date().toISOString().slice(0, 10);
+    const st = (ctx && ctx.state) || (typeof state !== 'undefined' ? state : window.state) || {};
+    const todayStr = localDateISO();
     const visits = (st.visits || []).filter(v => String(v.date || v.createdAt || '').slice(0, 10) === todayStr);
     const rows = [['Visit ID', 'Date', 'Patient Name', 'Partner', 'Tests Count', 'Total (EGP)', 'Paid (EGP)', 'Status']];
     visits.forEach(v => {
       const p = (typeof getPatient === 'function') ? (getPatient(v.patientId) || {}) : {};
       rows.push([
         v.id || '', todayStr, p.name || '', v.partnerName || 'Walk-in',
-        (v.tests || []).length, Number(v.total || 0), Number(v.paid || 0), v.status || ''
+        (v.tests || []).length, Number(v.net ?? v.total ?? v.subtotal ?? 0), Number(v.paid || 0), v.status || ''
       ]);
     });
     const csv = '\uFEFF' + rows.map(r => r.map(x => `"${String(x).replace(/"/g, '""')}"`).join(',')).join('\n');

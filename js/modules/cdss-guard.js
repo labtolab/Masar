@@ -11,7 +11,12 @@
 (function(){
   function getNum(r, code){
     if(!r || r[code] === undefined || r[code] === null || r[code] === '') return null;
-    const x = parseFloat(String(r[code]).replace(/,/g, ''));
+    if(root.AAHL && root.AAHL.clinical && typeof root.AAHL.clinical.parseClinicalNumericResult === 'function'){
+      const p = root.AAHL.clinical.parseClinicalNumericResult(r[code]);
+      return p ? p.num : null;
+    }
+    const s = String(r[code]).replace(/^[<>≤≥=\s]+/, '').replace(/,/g, '');
+    const x = parseFloat(s);
     return isNaN(x) ? null : x;
   }
 
@@ -166,7 +171,7 @@
           level: 'info', code: 'ANEMIA_MACRO',
           title: `نمط أنيميا ماكروسيتيك (MCV = ${n('MCV')} fL)`,
           detail: 'يُنصح بتقييم Vitamin B12 و Folic Acid ووظائف الغدة الدرقية.',
-          reflexCode: !tests.includes('VITB12') ? 'VITB12' : null,
+          reflexCode: !tests.includes('B12') ? 'B12' : null,
           reflexLabel: '+ إضافة Vitamin B12'
         });
       }
@@ -324,14 +329,19 @@
     box.querySelectorAll('[data-cdss-reflex]').forEach(btn => {
       btn.addEventListener('click', () => {
         const code = btn.dataset.cdssReflex;
+        const map = getCatalogMap();
+        if(!code || !map[code]){
+          if(typeof toast === 'function') toast(`⚠️ كود التحليل (${code}) غير موجود في الكتالوج`, 'err');
+          return;
+        }
         if(!visit.tests.includes(code)){
           visit.tests.push(code);
-          const map = getCatalogMap();
-          if(map[code]){
-            const addP = (typeof getEffectiveTestPrice === 'function') ? Number(getEffectiveTestPrice(map[code], visit.partnerId) || 0) : Number(map[code].price || 0);
-            visit.subtotal = Number(visit.subtotal || visit.total || 0) + addP;
-            visit.total = Math.max(0, visit.subtotal - Number(visit.discount || 0));
-          }
+          const addP = (typeof getEffectiveTestPrice === 'function') ? Number(getEffectiveTestPrice(map[code], visit.partnerId) || 0) : Number(map[code].price || 0);
+          const baseSub = Number(visit.subtotal ?? visit.net ?? visit.total ?? 0);
+          visit.subtotal = baseSub + addP;
+          visit.net = Math.max(0, visit.subtotal - Number(visit.discount || 0));
+          visit.total = visit.net;
+          visit.updatedAt = new Date().toISOString();
           saveState();
           if(typeof renderBench === 'function') renderBench();
           if(typeof toast === 'function') toast(`✅ تم إضافة التحليل الانعكاسي (${code}) للزيارة بنجاح`);

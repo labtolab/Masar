@@ -108,8 +108,10 @@
     const r = visit.results;
     const varMap = {};
     Object.keys(r).forEach(k => {
-      const n = parseFloat(r[k]);
-      if(!isNaN(n)) varMap[k] = n;
+      const parsed = (window.AAHL && window.AAHL.clinical && typeof window.AAHL.clinical.parseClinicalNumericResult === 'function')
+        ? window.AAHL.clinical.parseClinicalNumericResult(r[k])
+        : parseFloat(String(r[k] ?? '').replace(/,/g, ''));
+      if(parsed !== null && !Number.isNaN(parsed)) varMap[k] = parsed;
     });
     if(pat){
       varMap.AGE = Number(pat.age) || 30;
@@ -378,7 +380,7 @@
       refText: (document.getElementById('scTestRefText').value || '').trim(),
       note: (document.getElementById('scTestNote').value || '').trim()
     });
-    if(crL !== null && crH !== null) updated.crit = [crL, crH]; else delete updated.crit;
+    if(crL !== null || crH !== null) updated.crit = [crL, crH]; else delete updated.crit;
     if(optsRaw) updated.options = optsRaw.split(',').map(s => s.trim()).filter(Boolean); else delete updated.options;
 
     if(!state.catalogOverrides || typeof state.catalogOverrides !== 'object') state.catalogOverrides = {};
@@ -551,7 +553,10 @@
         if(tab === 'tests'){ populateDeptControls(); renderTestsTable(); }
         if(tab === 'formulas'){ renderFormulasTable(); renderFormulaTester(); }
         if(tab === 'system'){ renderSystemControlTab(); }
-        if(tab === 'cloud' && typeof refreshCloudSizeMeter === 'function'){ try{ refreshCloudSizeMeter(); }catch(_){} }
+        if(tab === 'cloud'){
+          const fn = ctx.updateCloudSizeMeterUI || window.updateCloudSizeMeterUI;
+          if(typeof fn === 'function'){ try{ fn(); }catch(_){} }
+        }
       });
     });
 
@@ -690,7 +695,8 @@
         state.settings.autoRunFormulas = !!document.getElementById('scToggleAutoFormulas').checked;
         state.settings.criticalValueGuard = !!document.getElementById('scToggleCritGuard').checked;
         state.settings.sidebarCollapsed = !!document.getElementById('scToggleCompactSb').checked;
-        state.settings.showDelta = !!document.getElementById('setShowDelta').checked;
+        const _deltaEl = document.getElementById('setShowDelta');
+        if(_deltaEl) state.settings.showDeltaOnReport = !!_deltaEl.checked;
         applySidebarCollapsed(state.settings.sidebarCollapsed);
         saveState();
         if(typeof toast === 'function') toast('✅ تم حفظ إعدادات التحكم في البرنامج!');

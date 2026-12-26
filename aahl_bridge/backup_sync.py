@@ -5,13 +5,15 @@ Supports both Phase 2 Firebase Auth + Scalable Collections (`patients/`, `visits
 and legacy `meta/snapshot` documents.
 """
 import json
+import logging
+import math
 import os
 import sqlite3
 import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 from .config import (
     BACKUP_DIR,
@@ -23,6 +25,24 @@ from .config import (
     PROJECT_ID,
     SQLITE_DB_PATH,
 )
+
+logger = logging.getLogger(__name__)
+
+
+def _safe_float(val: Any) -> float:
+    """Safely coerce string/number values (including thousands commas or 'N/A') to finite float."""
+    if val is None or isinstance(val, bool):
+        return 0.0
+    if isinstance(val, (int, float)):
+        return float(val) if math.isfinite(val) else 0.0
+    try:
+        cleaned = str(val).replace(",", "").strip()
+        if not cleaned:
+            return 0.0
+        num = float(cleaned)
+        return num if math.isfinite(num) else 0.0
+    except (ValueError, TypeError):
+        return 0.0
 
 
 def unwrap_firestore_value(val: Dict[str, Any]) -> Any:
@@ -53,8 +73,8 @@ def unwrap_firestore_doc(raw_doc: Dict[str, Any]) -> Dict[str, Any]:
     """Unwrap top-level Firestore document fields and decode embedded JSON payloads."""
     fields = raw_doc.get("fields", {})
     out = {k: unwrap_firestore_value(v) for k, v in fields.items()}
-    # Many AAHL Lab docs store serialized JSON inside `dataJson`, `payload`, `data`, or `json`
-    for key in ("dataJson", "payload", "data", "json"):
+    # Many AAHL Lab docs store serialized JSON inside these keys
+    for key in ("dataJson", "payload", "data", "json", "ordersJson", "monthsJson"):
         if isinstance(out.get(key), str):
             try:
                 out[key + "_parsed"] = json.loads(out[key])
@@ -173,12 +193,21 @@ def fetch_firestore_collection(
         page_token = raw.get("nextPageToken", "")
         if not page_token:
             break
+    if page_token:
+        logger.warning(
+            "Firestore pagination reached max_pages=%d for %s with more documents remaining (loaded %d).",
+            max_pages,
+            url,
+            len(items),
+        )
     return items
 
 
 def init_sqlite_db(db_path: str = SQLITE_DB_PATH) -> sqlite3.Connection:
     """Create local SQLite schema for fast lab analytics and permanent offline archiving."""
-    os.makedirs(os.path.dirname(db_path), exist_ok=True)
+    parent_dir = os.path.dirname(db_path)
+    if parent_dir:
+        os.makedirs(parent_dir, exist_ok=True)
     conn = sqlite3.connect(db_path)
     conn.executescript(
         """
@@ -236,11 +265,31 @@ def init_sqlite_db(db_path: str = SQLITE_DB_PATH) -> sqlite3.Connection:
     return conn
 
 
-def _extract_entities_from_bundle(bundle: Dict[str, Any]) -> tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
-    """Merge patients and visits from Phase 2 collections and legacy snapshot (collections take precedence)."""
+def _extract_entities_from_bundle(
+    bundle: Dict[str, Any],
+) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]], Set[str]]:
+    """Merge patients and visits from archives, legacy snapshot, and Phase 2 collections, pruning deletedVisitIds."""
     patients_by_id: Dict[str, Dict[str, Any]] = {}
     visits_by_id: Dict[str, Dict[str, Any]] = {}
+    deleted_visit_ids: Set[str] = set()
 
+    cols = bundle.get("collections") or {}
+
+    # 1. Archived monthly buckets (base historical layer)
+    for arch in cols.get("archives") or []:
+        if not isinstance(arch, dict):
+            continue
+        arch_data = arch.get("dataJson_parsed") or arch.get("payload_parsed") or arch.get("data_parsed") or arch
+        if not isinstance(arch_data, dict):
+            continue
+        for p in arch_data.get("patients") or []:
+            if isinstance(p, dict) and p.get("id"):
+                patients_by_id[str(p["id"])] = p
+        for v in arch_data.get("visits") or []:
+            if isinstance(v, dict) and v.get("id"):
+                visits_by_id[str(v["id"])] = v
+
+    # 2. Legacy/meta snapshot layer
     snap_doc = bundle.get("snapshot") or {}
     snap = (
         snap_doc.get("dataJson_parsed")
@@ -249,6 +298,9 @@ def _extract_entities_from_bundle(bundle: Dict[str, Any]) -> tuple[List[Dict[str
         or snap_doc
     )
     if isinstance(snap, dict):
+        for dv in snap.get("deletedVisitIds") or []:
+            if dv:
+                deleted_visit_ids.add(str(dv))
         for p in snap.get("patients") or []:
             if isinstance(p, dict) and p.get("id"):
                 patients_by_id[str(p["id"])] = p
@@ -256,8 +308,7 @@ def _extract_entities_from_bundle(bundle: Dict[str, Any]) -> tuple[List[Dict[str
             if isinstance(v, dict) and v.get("id"):
                 visits_by_id[str(v["id"])] = v
 
-    # Phase 2 per-entity collections override legacy snapshot records
-    cols = bundle.get("collections") or {}
+    # 3. Phase 2 per-entity collections override older layers
     for p in cols.get("patients") or []:
         if isinstance(p, dict) and p.get("id"):
             patients_by_id[str(p["id"])] = p
@@ -265,82 +316,91 @@ def _extract_entities_from_bundle(bundle: Dict[str, Any]) -> tuple[List[Dict[str
         if isinstance(v, dict) and v.get("id"):
             visits_by_id[str(v["id"])] = v
 
-    return list(patients_by_id.values()), list(visits_by_id.values())
+    # 4. Prune tombstoned visits
+    for dv in deleted_visit_ids:
+        visits_by_id.pop(dv, None)
+
+    return list(patients_by_id.values()), list(visits_by_id.values()), deleted_visit_ids
 
 
 def index_bundle_to_sqlite(bundle: Dict[str, Any], backup_file: str, db_path: str = SQLITE_DB_PATH) -> Dict[str, int]:
     """Index downloaded cloud bundle into local SQLite tables."""
     conn = init_sqlite_db(db_path)
-    cur = conn.cursor()
-    now_iso = datetime.now().isoformat(timespec="seconds")
+    try:
+        cur = conn.cursor()
+        now_iso = datetime.now().isoformat(timespec="seconds")
 
-    patients, visits = _extract_entities_from_bundle(bundle)
+        patients, visits, deleted_visit_ids = _extract_entities_from_bundle(bundle)
 
-    for p in patients:
+        for p in patients:
+            cur.execute(
+                """INSERT OR REPLACE INTO patients (id, name, age, sex, phone, updated_at)
+                   VALUES (?, ?, ?, ?, ?, ?)""",
+                (
+                    str(p.get("id", "")),
+                    str(p.get("name", "")),
+                    f"{p.get('age', '')} {p.get('ageUnit', '')}".strip(),
+                    str(p.get("sex", "")),
+                    str(p.get("phone", "")),
+                    now_iso,
+                ),
+            )
+
+        for v in visits:
+            cur.execute(
+                """INSERT OR REPLACE INTO visits (id, patient_id, status, created_at, approved_at, total_price, tests_json)
+                   VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                (
+                    str(v.get("id", "")),
+                    str(v.get("patientId", "")),
+                    str(v.get("status", "")),
+                    str(v.get("createdAt", "")),
+                    str(v.get("approvedAt", "")),
+                    _safe_float(v.get("net", v.get("total", v.get("netTotal", 0)))),
+                    json.dumps(v.get("tests", []), ensure_ascii=False),
+                ),
+            )
+
+        if deleted_visit_ids:
+            cur.executemany("DELETE FROM visits WHERE id = ?", [(dv,) for dv in deleted_visit_ids])
+
+        bc_doc = bundle.get("blockchain") or {}
+        bc = bc_doc.get("dataJson_parsed") or bc_doc.get("payload_parsed") or bc_doc.get("data_parsed") or bc_doc
+        bc_batches = bc.get("batches", []) if isinstance(bc, dict) else []
+        bc_claims = bc.get("claims", []) if isinstance(bc, dict) else []
+        if not isinstance(bc_batches, list):
+            bc_batches = []
+        if not isinstance(bc_claims, list):
+            bc_claims = []
+
+        for cl in bc_claims:
+            if not isinstance(cl, dict):
+                continue
+            cur.execute(
+                """INSERT OR REPLACE INTO blockchain_claims
+                   (id, ref, date_key, date_ar, cases_count, grand_total, paid, paid_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                (
+                    str(cl.get("id", "")),
+                    str(cl.get("ref", "")),
+                    str(cl.get("dateKey", "")),
+                    str(cl.get("dateAr", "")),
+                    len(cl.get("cases", []) or []),
+                    _safe_float(cl.get("grandTotal", 0)),
+                    1 if cl.get("paid") else 0,
+                    str(cl.get("paidAt", "") or ""),
+                ),
+            )
+
         cur.execute(
-            """INSERT OR REPLACE INTO patients (id, name, age, sex, phone, updated_at)
+            """INSERT INTO sync_runs
+               (synced_at, backup_file, patients_count, visits_count, blockchain_batches, blockchain_claims)
                VALUES (?, ?, ?, ?, ?, ?)""",
-            (
-                str(p.get("id", "")),
-                str(p.get("name", "")),
-                f"{p.get('age', '')} {p.get('ageUnit', '')}".strip(),
-                str(p.get("sex", "")),
-                str(p.get("phone", "")),
-                now_iso,
-            ),
+            (now_iso, backup_file, len(patients), len(visits), len(bc_batches), len(bc_claims)),
         )
-
-    for v in visits:
-        cur.execute(
-            """INSERT OR REPLACE INTO visits (id, patient_id, status, created_at, approved_at, total_price, tests_json)
-               VALUES (?, ?, ?, ?, ?, ?, ?)""",
-            (
-                str(v.get("id", "")),
-                str(v.get("patientId", "")),
-                str(v.get("status", "")),
-                str(v.get("createdAt", "")),
-                str(v.get("approvedAt", "")),
-                float(v.get("net", v.get("total", v.get("netTotal", 0))) or 0),
-                json.dumps(v.get("tests", []), ensure_ascii=False),
-            ),
-        )
-
-    bc_doc = bundle.get("blockchain") or {}
-    bc = bc_doc.get("dataJson_parsed") or bc_doc.get("payload_parsed") or bc_doc.get("data_parsed") or bc_doc
-    bc_batches = bc.get("batches", []) if isinstance(bc, dict) else []
-    bc_claims = bc.get("claims", []) if isinstance(bc, dict) else []
-    if not isinstance(bc_batches, list):
-        bc_batches = []
-    if not isinstance(bc_claims, list):
-        bc_claims = []
-
-    for cl in bc_claims:
-        if not isinstance(cl, dict):
-            continue
-        cur.execute(
-            """INSERT OR REPLACE INTO blockchain_claims
-               (id, ref, date_key, date_ar, cases_count, grand_total, paid, paid_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
-            (
-                str(cl.get("id", "")),
-                str(cl.get("ref", "")),
-                str(cl.get("dateKey", "")),
-                str(cl.get("dateAr", "")),
-                len(cl.get("cases", []) or []),
-                float(cl.get("grandTotal", 0) or 0),
-                1 if cl.get("paid") else 0,
-                str(cl.get("paidAt", "") or ""),
-            ),
-        )
-
-    cur.execute(
-        """INSERT INTO sync_runs
-           (synced_at, backup_file, patients_count, visits_count, blockchain_batches, blockchain_claims)
-           VALUES (?, ?, ?, ?, ?, ?)""",
-        (now_iso, backup_file, len(patients), len(visits), len(bc_batches), len(bc_claims)),
-    )
-    conn.commit()
-    conn.close()
+        conn.commit()
+    finally:
+        conn.close()
 
     micro_cnt = len((bundle.get("collections") or {}).get("micro_records") or [])
     return {
@@ -386,15 +446,17 @@ def get_sqlite_summary(db_path: str = SQLITE_DB_PATH) -> Dict[str, Any]:
     if not os.path.exists(db_path):
         return {"exists": False}
     conn = sqlite3.connect(db_path)
-    cur = conn.cursor()
-    patients_cnt = cur.execute("SELECT COUNT(*) FROM patients").fetchone()[0]
-    visits_cnt = cur.execute("SELECT COUNT(*) FROM visits").fetchone()[0]
-    claims_tot, claims_paid = cur.execute(
-        "SELECT COALESCE(SUM(grand_total),0), COALESCE(SUM(CASE WHEN paid=1 THEN grand_total ELSE 0 END),0) FROM blockchain_claims"
-    ).fetchone()
-    last_sync = cur.execute("SELECT synced_at, backup_file FROM sync_runs ORDER BY id DESC LIMIT 1").fetchone()
-    imports_cnt = cur.execute("SELECT COUNT(*) FROM analyzer_imports").fetchone()[0]
-    conn.close()
+    try:
+        cur = conn.cursor()
+        patients_cnt = cur.execute("SELECT COUNT(*) FROM patients").fetchone()[0]
+        visits_cnt = cur.execute("SELECT COUNT(*) FROM visits").fetchone()[0]
+        claims_tot, claims_paid = cur.execute(
+            "SELECT COALESCE(SUM(grand_total),0), COALESCE(SUM(CASE WHEN paid=1 THEN grand_total ELSE 0 END),0) FROM blockchain_claims"
+        ).fetchone()
+        last_sync = cur.execute("SELECT synced_at, backup_file FROM sync_runs ORDER BY id DESC LIMIT 1").fetchone()
+        imports_cnt = cur.execute("SELECT COUNT(*) FROM analyzer_imports").fetchone()[0]
+    finally:
+        conn.close()
     return {
         "exists": True,
         "patients": patients_cnt,

@@ -936,6 +936,128 @@ test('r.html batch controller submits schema-valid inbox batch and rhAcceptAllIn
   assert.ok(updatedOrders.every(o => o.status === 'received' && o.visitId));
 });
 
+test('Wave 1: BIOGENIUS_PT_TABLE curves are strictly monotonic and critical ranges exist for high-risk analytes', () => {
+  const ctx = vm.createContext({ window: {} });
+  vm.runInContext(read('catalog.js'), ctx);
+  const tbl = ctx.window.BIOGENIUS_PT_TABLE;
+  assert.ok(tbl && Object.keys(tbl).length >= 15, 'BIOGENIUS_PT_TABLE must contain all calibrated curves');
+
+  for(const [ctrlKey, pts] of Object.entries(tbl)){
+    assert.ok(Array.isArray(pts) && pts.length >= 20, `Curve ${ctrlKey} must have >= 20 points`);
+    for(let i = 1; i < pts.length; i++){
+      assert.ok(pts[i][0] > pts[i - 1][0], `PT time inversion on curve ${ctrlKey} at index ${i}`);
+      assert.ok(pts[i][1] <= pts[i - 1][1], `PT% inversion on curve ${ctrlKey} at index ${i}`);
+      assert.ok(pts[i][2] >= pts[i - 1][2], `INR inversion on curve ${ctrlKey} at index ${i}`);
+    }
+  }
+
+  const atCtrl = ctx.window.lookupCalibratedPT(12.5, 12.5, 1.0);
+  assert.equal(atCtrl.conc, 100);
+  assert.equal(atCtrl.inr, 1);
+
+  const prolong = ctx.window.lookupCalibratedPT(14.0, 12.5, 1.0);
+  assert.ok(prolong.conc > 50 && prolong.conc < 100, `Expected realistic PT% for 14.0/12.5, got ${prolong.conc}`);
+  assert.ok(prolong.inr > 1.0 && prolong.inr < 1.5, `Expected realistic INR for 14.0/12.5, got ${prolong.inr}`);
+
+  const belowCtrl = ctx.window.lookupCalibratedPT(10.5, 12.5, 1.0);
+  assert.equal(belowCtrl.conc, 100);
+  assert.ok(belowCtrl.inr > 0 && belowCtrl.inr <= 1.0);
+
+  const catMap = Object.fromEntries(ctx.window.AAHL_DEFAULT_CATALOG.map(t => [t.code, t]));
+  for(const code of ['TROP_T', 'CARBAM', 'DIGOX', 'LITHIUM', 'PHENYT', 'VALPRO']){
+    assert.ok(catMap[code] && Array.isArray(catMap[code].crit) && catMap[code].crit.length === 2, `${code} must define crit range`);
+  }
+});
+
+test('Wave 1: AAHL.clinical handles thousands commas, < min LOW flag, and Arabic qualitative positives', () => {
+  const { win } = loadSharedModules();
+  const cl = win.AAHL.clinical;
+
+  assert.deepEqual(plain(cl.parseClinicalNumericResult('1,250')), { op: '', num: 1250, raw: '1250' });
+  assert.deepEqual(plain(cl.parseClinicalNumericResult('1,250.5')), { op: '', num: 1250.5, raw: '1250.5' });
+  assert.deepEqual(plain(cl.parseClinicalNumericResult('12,5')), { op: '', num: 12.5, raw: '12.5' });
+
+  const glu = { type: 'numeric', min: 70, max: 110 };
+  assert.equal(cl.evalFlag('< 70', glu), 'LOW', '< min must flag as LOW, not NORMAL');
+  assert.equal(cl.evalFlag('<= 70', glu), 'NORMAL');
+  assert.equal(cl.evalFlag('> 110', glu), 'HIGH');
+
+  const qual = { type: 'qual' };
+  for(const pos of ['موجب', 'إيجابي', 'ايجابي', '+', '++', '+++']){
+    assert.equal(cl.evalFlag(pos, qual), 'ABNORMAL', `Qualitative '${pos}' must flag ABNORMAL`);
+  }
+  for(const neg of ['سالب', 'سلبي', 'Negative', 'Non-Reactive']){
+    assert.equal(cl.evalFlag(neg, qual), 'NORMAL', `Qualitative '${neg}' must flag NORMAL`);
+  }
+});
+
+test('Wave 2: AAHL.outbox preserves tasks enqueued concurrently during an async flush()', async () => {
+  const { win } = loadSharedModules();
+  const outbox = win.AAHL.outbox;
+  let callCount = 0;
+
+  outbox.registerExecutor('sync', async (meta) => {
+    callCount++;
+    if(meta.step === 1){
+      // Simulate user saving another edit while first flush is still awaiting network
+      outbox.enqueue('sync', 'task-2', { step: 2 });
+    }
+    return true;
+  });
+
+  outbox.enqueue('sync', 'task-1', { step: 1 });
+  const r1 = await outbox.flush();
+  assert.equal(r1.flushed, 1);
+  assert.equal(outbox.count(), 1, 'Task enqueued during flush() must not be dropped');
+
+  const r2 = await outbox.flush();
+  assert.equal(r2.flushed, 1);
+  assert.equal(outbox.count(), 0);
+  assert.equal(callCount, 2);
+});
+
+test('Wave 2 & 3: Security, persistence, sync, portal, and Service Worker audit invariants hold', () => {
+  const coreJs = read('js/lis-core.js');
+  assert.ok(coreJs.includes('state.deletedVisitIds'), 'loadState must restore deletedVisitIds');
+  assert.ok(coreJs.includes('state.catalogOverrides'), 'loadState must restore catalogOverrides');
+  assert.ok(coreJs.includes('state.customFormulas'), 'loadState must restore customFormulas');
+  assert.ok(coreJs.includes('state.qcControls'), 'loadState must restore qcControls');
+  assert.ok(!coreJs.includes('partner && partner.useGlobalWholesale'), 'renderElrahmaPriceModal must not reference undefined partner variable');
+  assert.ok(coreJs.includes("v.status === 'approved'"), 'Partner portal payloads must gate results to approved visits');
+  assert.ok(coreJs.includes("'CL'") && coreJs.includes("'CH'"), 'Partner portal flags must distinguish CL vs CH');
+
+  const vaultJs = read('js/modules/v4-vault-qtv.js');
+  assert.ok(vaultJs.includes("'kv_store'") && !vaultJs.includes("'kv_state'"), 'Time-Machine must read kv_store, not kv_state');
+
+  const cdssJs = read('js/modules/cdss-guard.js');
+  assert.ok(!cdssJs.includes("'VITB12'"), 'CDSS must use catalog code B12, not VITB12');
+
+  const camJs = read('js/modules/camera-grabber.js');
+  assert.ok(!camJs.includes("'HPYL_AG'"), 'Camera grabber must map H. pylori to HPYL, not HPYL_AG');
+
+  const cloudAuthJs = read('js/cloud-auth.js');
+  assert.ok(cloudAuthJs.includes("=== 'firestore.googleapis.com'"), 'cloud-auth.js must check exact firestore.googleapis.com hostname');
+
+  const vHtml = read('v.html');
+  assert.ok(!vHtml.includes("qs.get('p')"), 'v.html must lock Firestore project ID and ignore ?p= override');
+  assert.ok(vHtml.includes('rawTok.length < 16') || vHtml.includes('rawTok.length >= 16'), 'v.html must enforce minimum verification token length');
+
+  for(const portalFile of ['r.html', 'p.html', 'b.html']){
+    const html = read(portalFile);
+    assert.ok(html.includes('verifyGoogleStaffAccess'), `${portalFile} must verify Google staff access via meta/auth before bypassing PIN`);
+    assert.ok(html.includes('meta/auth'), `${portalFile} must probe meta/auth for staff verification`);
+  }
+
+  const microHtml = read('micro.html');
+  assert.ok(microHtml.includes('ev.origin !== window.location.origin'), 'micro.html must validate postMessage origin');
+  assert.ok(microHtml.includes("classList.contains('aahl-locked')"), 'micro.html must block MICRO_REPORT_SAVED while auth-locked');
+  assert.ok(microHtml.includes("MICRO_REPORT_SAVED', silent: true, payload: buildMicroPayload(rep, linkedReg) }, sameOriginTarget())"), 'micro.html must post MICRO_REPORT_SAVED with sameOriginTarget()');
+
+  const swJs = read('sw.js');
+  assert.ok(swJs.includes('firebaseapp.com') && swJs.includes('accounts.google.com'), 'sw.js must bypass Firebase/Google Auth hosts');
+  assert.ok(swJs.includes("req.mode === 'navigate'"), 'sw.js must restrict index.html fallback strictly to navigation requests');
+});
+
 
 
 

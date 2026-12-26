@@ -102,17 +102,19 @@ def search_reference_ranges(
 
     q = f"%{(query or '').strip()}%"
     conn = _conn()
-    rows = conn.execute(
-        """SELECT r.test_name, r.low_val, r.high_val, r.unit, r.sex, r.age_from, r.age_to, r.age_unit, r.normal_text,
-                  t.abre, t.tube, t.profname
-           FROM reference_ranges r
-           LEFT JOIN tests t ON t.code = r.code
-           WHERE (r.test_name LIKE ? OR t.testname LIKE ? OR t.abre LIKE ?)
-             AND (r.normal_text != '' OR r.low_val != 0 OR r.high_val != 0)
-           LIMIT 200""",
-        (q, q, q),
-    ).fetchall()
-    conn.close()
+    try:
+        rows = conn.execute(
+            """SELECT r.test_name, r.low_val, r.high_val, r.unit, r.sex, r.age_from, r.age_to, r.age_unit, r.normal_text,
+                      t.abre, t.tube, t.profname
+               FROM reference_ranges r
+               LEFT JOIN tests t ON t.code = r.code
+               WHERE (r.test_name LIKE ? OR t.testname LIKE ? OR t.abre LIKE ?)
+                 AND (r.normal_text != '' OR r.low_val != 0 OR r.high_val != 0)
+               LIMIT 200""",
+            (q, q, q),
+        ).fetchall()
+    finally:
+        conn.close()
 
     out = []
     seen = set()
@@ -123,9 +125,21 @@ def search_reference_ranges(
                 sex_norm.startswith("f") and r_sex.startswith("f")
             ):
                 continue
-        if age_years is not None and (row["age_unit"] or "").lower() in ("all", "year", "years", "y", ""):
-            if row["age_to"] and not (row["age_from"] <= age_years <= row["age_to"]):
-                continue
+        age_u = (row["age_unit"] or "").strip().lower()
+        if age_years is not None and age_u in ("all", "year", "years", "y", ""):
+            a_from = row["age_from"]
+            a_to = row["age_to"]
+            if a_from is not None and a_to is not None:
+                # Treat (0, 0) with unit 'all'/'' as unspecified; enforce (0, 0) when unit is explicitly years (newborn)
+                if not (a_from == 0 and a_to == 0 and age_u in ("all", "")):
+                    if not (a_from <= age_years <= a_to):
+                        continue
+            elif a_from is not None:
+                if age_years < a_from:
+                    continue
+            elif a_to is not None:
+                if age_years > a_to:
+                    continue
         key = (row["test_name"], row["low_val"], row["high_val"], row["unit"], row["sex"], row["normal_text"])
         if key in seen:
             continue
@@ -153,14 +167,16 @@ def lookup_pt_inr(pt_time: float, pt_control: float = 12.5, isi: float = 1.0) ->
             "source": "formula",
         }
     conn = _conn()
-    row = conn.execute(
-        """SELECT pt_control, pt_time, pt_conc, inr, isi
-           FROM pt_inr_table
-           ORDER BY ABS(pt_control - ?) * 5 + ABS(pt_time - ?) ASC
-           LIMIT 1""",
-        (pt_control, pt_time),
-    ).fetchone()
-    conn.close()
+    try:
+        row = conn.execute(
+            """SELECT pt_control, pt_time, pt_conc, inr, isi
+               FROM pt_inr_table
+               ORDER BY ABS(pt_control - ?) * 5 + ABS(pt_time - ?) ASC
+               LIMIT 1""",
+            (pt_control, pt_time),
+        ).fetchone()
+    finally:
+        conn.close()
     return dict(row) if row else None
 
 
@@ -169,17 +185,19 @@ def list_reagents(query: str = "") -> List[Dict[str, Any]]:
     if not has_knowledge_db():
         return []
     conn = _conn()
-    if query.strip():
-        q = f"%{query.strip()}%"
-        rows = conn.execute(
-            "SELECT id, material, submaterial, tests_per_kit, packs_in_stock, min_alert_packs FROM reagents WHERE material LIKE ? OR submaterial LIKE ? ORDER BY id",
-            (q, q),
-        ).fetchall()
-    else:
-        rows = conn.execute(
-            "SELECT id, material, submaterial, tests_per_kit, packs_in_stock, min_alert_packs FROM reagents ORDER BY id"
-        ).fetchall()
-    conn.close()
+    try:
+        if query.strip():
+            q = f"%{query.strip()}%"
+            rows = conn.execute(
+                "SELECT id, material, submaterial, tests_per_kit, packs_in_stock, min_alert_packs FROM reagents WHERE material LIKE ? OR submaterial LIKE ? ORDER BY id",
+                (q, q),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT id, material, submaterial, tests_per_kit, packs_in_stock, min_alert_packs FROM reagents ORDER BY id"
+            ).fetchall()
+    finally:
+        conn.close()
     return [dict(r) for r in rows]
 
 
@@ -188,10 +206,12 @@ def update_reagent_stock(reagent_id: int, new_packs: int) -> bool:
     if not has_knowledge_db():
         return False
     conn = _conn()
-    cur = conn.execute("UPDATE reagents SET packs_in_stock = ? WHERE id = ?", (int(new_packs), int(reagent_id)))
-    conn.commit()
-    changed = cur.rowcount > 0
-    conn.close()
+    try:
+        cur = conn.execute("UPDATE reagents SET packs_in_stock = ? WHERE id = ?", (int(new_packs), int(reagent_id)))
+        conn.commit()
+        changed = cur.rowcount > 0
+    finally:
+        conn.close()
     return changed
 
 
@@ -208,16 +228,18 @@ def get_kb_stats() -> Dict[str, Any]:
             "default_results": 0,
         }
     conn = _conn()
-    stats = {
-        "source": "biogenius_knowledge.db",
-        "tests": conn.execute("SELECT COUNT(*) FROM tests").fetchone()[0],
-        "reference_ranges": conn.execute("SELECT COUNT(*) FROM reference_ranges").fetchone()[0],
-        "pt_inr_rows": conn.execute("SELECT COUNT(*) FROM pt_inr_table").fetchone()[0],
-        "profiles": conn.execute("SELECT COUNT(*) FROM profiles").fetchone()[0],
-        "reagents": conn.execute("SELECT COUNT(*) FROM reagents").fetchone()[0],
-        "default_results": conn.execute("SELECT COUNT(*) FROM default_results").fetchone()[0],
-    }
-    conn.close()
+    try:
+        stats = {
+            "source": "biogenius_knowledge.db",
+            "tests": conn.execute("SELECT COUNT(*) FROM tests").fetchone()[0],
+            "reference_ranges": conn.execute("SELECT COUNT(*) FROM reference_ranges").fetchone()[0],
+            "pt_inr_rows": conn.execute("SELECT COUNT(*) FROM pt_inr_table").fetchone()[0],
+            "profiles": conn.execute("SELECT COUNT(*) FROM profiles").fetchone()[0],
+            "reagents": conn.execute("SELECT COUNT(*) FROM reagents").fetchone()[0],
+            "default_results": conn.execute("SELECT COUNT(*) FROM default_results").fetchone()[0],
+        }
+    finally:
+        conn.close()
     return stats
 
 
@@ -226,15 +248,17 @@ def list_antibiotics(query: str = "") -> List[Dict[str, Any]]:
     if not has_knowledge_db():
         return []
     conn = _conn()
-    if query.strip():
-        q = f"%{query.strip()}%"
-        rows = conn.execute(
-            "SELECT abrev, antibiotic, commercial_name FROM antibiotics WHERE antibiotic LIKE ? OR commercial_name LIKE ? OR abrev LIKE ? ORDER BY antibiotic",
-            (q, q, q),
-        ).fetchall()
-    else:
-        rows = conn.execute("SELECT abrev, antibiotic, commercial_name FROM antibiotics ORDER BY antibiotic").fetchall()
-    conn.close()
+    try:
+        if query.strip():
+            q = f"%{query.strip()}%"
+            rows = conn.execute(
+                "SELECT abrev, antibiotic, commercial_name FROM antibiotics WHERE antibiotic LIKE ? OR commercial_name LIKE ? OR abrev LIKE ? ORDER BY antibiotic",
+                (q, q, q),
+            ).fetchall()
+        else:
+            rows = conn.execute("SELECT abrev, antibiotic, commercial_name FROM antibiotics ORDER BY antibiotic").fetchall()
+    finally:
+        conn.close()
     return [dict(r) for r in rows]
 
 
@@ -243,13 +267,15 @@ def search_clinical_comments(query: str = "") -> List[Dict[str, Any]]:
     if not has_knowledge_db():
         return []
     conn = _conn()
-    if query.strip():
-        q = f"%{query.strip()}%"
-        rows = conn.execute(
-            "SELECT category, comment_text FROM clinical_comments WHERE category LIKE ? OR comment_text LIKE ? LIMIT 30",
-            (q, q),
-        ).fetchall()
-    else:
-        rows = conn.execute("SELECT category, comment_text FROM clinical_comments LIMIT 30").fetchall()
-    conn.close()
+    try:
+        if query.strip():
+            q = f"%{query.strip()}%"
+            rows = conn.execute(
+                "SELECT category, comment_text FROM clinical_comments WHERE category LIKE ? OR comment_text LIKE ? LIMIT 30",
+                (q, q),
+            ).fetchall()
+        else:
+            rows = conn.execute("SELECT category, comment_text FROM clinical_comments LIMIT 30").fetchall()
+    finally:
+        conn.close()
     return [dict(r) for r in rows]

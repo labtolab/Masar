@@ -53,6 +53,16 @@
     return diff === 0;
   }
 
+  function computeFallbackHash(plainPwd, saltB64){
+    const msg = saltB64 + ':' + String(plainPwd);
+    let h1 = 2166136261, h2 = 0x811c9dc5;
+    for(let i = 0; i < msg.length; i++){
+      h1 ^= msg.charCodeAt(i); h1 = Math.imul(h1, 16777619);
+      h2 ^= msg.charCodeAt(msg.length - 1 - i); h2 = Math.imul(h2, 16777619);
+    }
+    return { passwordHash: 'fb_' + (h1 >>> 0).toString(36) + '_' + (h2 >>> 0).toString(36), salt: saltB64, hashAlgo: 'FALLBACK' };
+  }
+
   async function hashPasswordPbkdf2(plainPwd, saltB64){
     const subtle = (window.crypto && window.crypto.subtle) ? window.crypto.subtle : null;
     const saltBytes = saltB64 ? b64ToBuf(saltB64) : window.crypto.getRandomValues(new Uint8Array(16));
@@ -68,19 +78,19 @@
       return { passwordHash: bufToB64(bits), salt: finalSaltB64, hashAlgo: HASH_ALGO };
     }
     // Non-HTTPS localhost fallback (deterministic salted FNV-mix only when WebCrypto unavailable)
-    const msg = finalSaltB64 + ':' + String(plainPwd);
-    let h1 = 2166136261, h2 = 0x811c9dc5;
-    for(let i = 0; i < msg.length; i++){
-      h1 ^= msg.charCodeAt(i); h1 = Math.imul(h1, 16777619);
-      h2 ^= msg.charCodeAt(msg.length - 1 - i); h2 = Math.imul(h2, 16777619);
-    }
-    return { passwordHash: 'fb_' + (h1 >>> 0).toString(36) + '_' + (h2 >>> 0).toString(36), salt: finalSaltB64, hashAlgo: 'FALLBACK' };
+    return computeFallbackHash(plainPwd, finalSaltB64);
   }
 
   async function verifyPasswordAgainstRecord(typedPwd, rec){
     if(!rec || !typedPwd) return false;
     if(rec.passwordHash && rec.salt){
+      const algo = String(rec.hashAlgo || HASH_ALGO);
+      if(algo === 'FALLBACK'){
+        const fb = computeFallbackHash(typedPwd, rec.salt);
+        return timingSafeEqual(fb.passwordHash, rec.passwordHash);
+      }
       const computed = await hashPasswordPbkdf2(typedPwd, rec.salt);
+      if(computed.hashAlgo !== algo) return false;
       return timingSafeEqual(computed.passwordHash, rec.passwordHash);
     }
     if(rec.legacyPlain){
@@ -152,11 +162,7 @@
 
   async function pushCloudPasswordHash(newPwd){
     try{
-      if(typeof window.aahlReencryptGeminiKeyForNewPwd === 'function'){
-        await window.aahlReencryptGeminiKeyForNewPwd(newPwd);
-      }
       const hashed = await hashPasswordPbkdf2(newPwd, '');
-      saveLocalHashRecord(hashed);
       // Full document PATCH (without updateMask) intentionally removes any legacy plaintext `password` field
       const res = await fetch(AUTH_DOC_URL, {
         method: 'PATCH',
@@ -170,7 +176,12 @@
           }
         })
       });
-      return { ok: res.ok, record: hashed };
+      if(!res.ok) return { ok: false, record: null };
+      saveLocalHashRecord(hashed);
+      if(typeof window.aahlReencryptGeminiKeyForNewPwd === 'function'){
+        try{ await window.aahlReencryptGeminiKeyForNewPwd(newPwd); }catch(_){}
+      }
+      return { ok: true, record: hashed };
     }catch(_){
       return { ok: false, record: null };
     }

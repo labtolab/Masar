@@ -183,6 +183,15 @@
   .fl-high{color:#dc2626;font-weight:800}
   .fl-low{color:#2563eb;font-weight:800}
   .fl-ok{color:#15803d;font-weight:700}
+  .t-res{font-weight:700}
+  .t-res.hi,.t-res.crit{color:#dc2626;font-weight:900}
+  .t-res.lo{color:#2563eb;font-weight:900}
+  .t-res.ok{color:#0f172a;font-weight:700}
+  .fl-badge{display:inline-block;padding:1px 6px;border-radius:4px;font-size:8pt;font-weight:800;white-space:nowrap}
+  .fl-badge.hi{background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5}
+  .fl-badge.crit{background:#991b1b;color:#fff;border:1px solid #7f1d1d}
+  .fl-badge.lo{background:#dbeafe;color:#1d4ed8;border:1px solid #93c5fd}
+  .fl-badge.ok{background:#dcfce7;color:#15803d;border:1px solid #86efac}
   .a4-ftr{
     position:absolute;bottom:10mm;left:15mm;right:15mm;border-top:1px solid #cbd5e1;padding-top:6px;
     display:flex;justify-content:space-between;font-size:8pt;color:#64748b;
@@ -376,10 +385,10 @@
   .br-summary-strip{display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-size:13px;font-weight:800;color:#cbd5e1}
   .br-summary-strip strong{color:#fde68a}
 </style>
-  <script src="js/shared/config.js?v=4.56"></script>
-  <script src="js/cloud-auth.js?v=4.56"></script>
-  <script src="catalog.js?v=4.56"></script>
-  <script src="js/modules/batch-registration.js?v=4.56"></script>
+  <script src="js/shared/config.js?v=4.57"></script>
+  <script src="js/cloud-auth.js?v=4.57"></script>
+  <script src="catalog.js?v=4.57"></script>
+  <script src="js/modules/batch-registration.js?v=4.57"></script>
   <link rel="icon" type="image/png" href="icon-192.png">
 </head>
 <body>
@@ -482,6 +491,11 @@
       </div>
 
 
+
+      <div class="ord-field" style="margin-bottom:10px">
+        <label>⚡ باقات سريعة (اضغط لإضافة الباقة كاملة بسعر الرحمة):</label>
+        <div class="bundles-bar" id="ordBundlesBar"></div>
+      </div>
 
       <div class="ord-field">
         <label>🔍 ابحث وأضف تحاليل (اكتب اسم أو كود التحليل واضغط Enter للإضافة الفورية):</label>
@@ -662,17 +676,26 @@
   function sanitizeMicroHtml(html){
     const tpl = document.createElement('template');
     tpl.innerHTML = String(html || '');
-    tpl.content.querySelectorAll('script,iframe,object,embed,link,style,meta,base,form').forEach(n => n.remove());
+    tpl.content.querySelectorAll('script,iframe,object,embed,link,style,meta,base,form,svg,math,template').forEach(n => n.remove());
     tpl.content.querySelectorAll('*').forEach(el => {
       Array.from(el.attributes || []).forEach(attr => {
         const n = attr.name.toLowerCase();
-        const v = String(attr.value || '').trim().toLowerCase();
-        if(n.startsWith('on') || ((n === 'href' || n === 'src' || n === 'xlink:href') && /^(javascript|vbscript|data):/i.test(v))){
+        const vNorm = String(attr.value || '').replace(/[\u0000-\u0020]+/g, '').toLowerCase();
+        if(n.startsWith('on') || n === 'srcdoc' || n === 'formaction' ||
+           ((n === 'href' || n === 'src' || n === 'xlink:href' || n === 'action') && /^(javascript|vbscript|data):/i.test(vNorm))){
+          el.removeAttribute(attr.name);
+        }else if(n === 'style' && /(expression\s*\(|javascript:|vbscript:|url\s*\()/i.test(vNorm)){
           el.removeAttribute(attr.name);
         }
       });
     });
     return tpl.innerHTML;
+  }
+
+  async function verifyGoogleStaffAccess(){
+    const metaAuthUrl = 'https://firestore.googleapis.com/v1/projects/aahl-lab/databases/(default)/documents/lis_labs/aahl-lab-v1/meta/auth?t=' + Date.now();
+    const res = await fetch(metaAuthUrl, { cache: 'no-store' });
+    return res.status === 200 || res.status === 404;
   }
 
   async function fetchCloudData(){
@@ -698,8 +721,15 @@
     return portalData;
   }
 
+  function openVisitPreviewObj(v){
+    if(!v) return;
+    if(typeof v === 'string'){ openPreview(v, '', ''); return; }
+    const safeName = String(v.patientName || v.visitId || 'Patient').replace(/[\\/:*?"<>|]/g, '-');
+    openPreview(buildVisitReportHTML(v), `تقرير المريض: ${v.patientName || ''} (${v.date || ''})`, `نتائج الرحمة - ${safeName} - ${v.date || ''}`);
+  }
+
   function renderPortal(){
-    window.__rhPortalRef = { getData: () => portalData, refreshAll: () => { if(typeof window.__rhTwoWayRefresh === 'function') window.__rhTwoWayRefresh(); }, openPreview: (v) => openPreview(v) };
+    window.__rhPortalRef = { getData: () => portalData, refreshAll: () => { if(typeof window.__rhTwoWayRefresh === 'function') window.__rhTwoWayRefresh(); }, openPreview: (v) => openVisitPreviewObj(v) };
     const readyVisits = (portalData.visits || []).filter(v => Array.isArray(v.rows) && v.rows.length > 0);
     const totalTests = readyVisits.reduce((a, v) => a + v.rows.length, 0);
     const latestDate = readyVisits.length ? (readyVisits[0].date || '—') : '—';
@@ -714,6 +744,9 @@
       `<div class="kpi"><div class="lbl">تاريخ آخر حالة</div><div class="val" style="font-size:18px;margin-top:6px">${esc(latestDate)}</div></div>`;
 
     renderVisitsList();
+    if(typeof window.__rhTwoWayRefresh === 'function'){
+      window.__rhTwoWayRefresh().catch(() => {});
+    }
   }
 
   function renderVisitsList(){
@@ -874,9 +907,21 @@
         sections += `<div class="a4-dept-bar">${esc(dept.toUpperCase())}</div>` +
           `<table class="a4-tbl"><thead><tr><th style="width:36%">Test Name</th><th style="width:22%">Result</th><th style="width:12%">Unit</th><th style="width:22%">Reference Range</th><th style="width:8%">Flag</th></tr></thead><tbody>` +
           stdRows.map(r => {
-            const fl = String(r.flag || '').toUpperCase();
-            const flCls = (fl==='HIGH' || fl==='ABNORMAL' || fl==='CRITICAL') ? 'hi' : (fl==='LOW' || fl==='BORDERLINE') ? 'lo' : 'ok';
-            const flTxt = fl==='HIGH' ? 'High' : fl==='LOW' ? 'Low' : fl==='ABNORMAL' ? 'Abnormal' : fl==='BORDERLINE' ? 'Borderline' : fl==='OK' ? 'Normal' : esc(r.flag || '');
+            const fl = String(r.flag || '').toUpperCase().trim();
+            const isCritHi = fl === 'CH' || fl === 'CRIT' || fl === 'CRITICAL';
+            const isCritLo = fl === 'CL';
+            const flCls = (isCritHi || isCritLo) ? 'crit'
+              : (fl === 'H' || fl === 'HIGH' || fl === 'A' || fl === 'ABNORMAL') ? 'hi'
+              : (fl === 'L' || fl === 'LOW' || fl === 'BORDERLINE') ? 'lo'
+              : 'ok';
+            const flTxt = isCritHi ? 'CRIT HIGH'
+              : isCritLo ? 'CRIT LOW'
+              : (fl === 'H' || fl === 'HIGH') ? 'High'
+              : (fl === 'L' || fl === 'LOW') ? 'Low'
+              : (fl === 'A' || fl === 'ABNORMAL') ? 'Abnormal'
+              : fl === 'BORDERLINE' ? 'Borderline'
+              : (fl === 'N' || fl === 'OK' || fl === 'NORMAL' || !fl) ? 'Normal'
+              : esc(r.flag || '');
             return `<tr><td class="t-name">${esc(r.name)}</td><td class="t-res ${flCls}">${esc(r.result)}</td><td>${esc(r.unit || '')}</td><td class="t-ref">${esc(r.ref || '')}</td><td>${flTxt ? `<span class="fl-badge ${flCls}">${flTxt}</span>` : ''}</td></tr>`;
           }).join('') + `</tbody></table>`;
       }
@@ -940,6 +985,12 @@
     try{
       const sess = await window.AAHLAuth.signInWithGoogle();
       if(!sess) return;
+      const isStaff = await verifyGoogleStaffAccess();
+      if(!isStaff){
+        if(typeof window.AAHLAuth.signOut === 'function') window.AAHLAuth.signOut();
+        errEl.textContent = '❌ هذا الحساب غير مصرح له بالدخول المباشر بدون كود — يرجى إدخال كود الدخول (PIN).';
+        return;
+      }
       await fetchCloudData();
       try{ sessionStorage.setItem('rh_portal_auth', '1'); }catch(e){}
       document.getElementById('loginScreen').style.display = 'none';
@@ -966,6 +1017,13 @@
     window.AAHLAuth.completeRedirectSignIn().then(async sess => {
       if(sess){
         try{
+          const isStaff = await verifyGoogleStaffAccess();
+          if(!isStaff){
+            if(typeof window.AAHLAuth.signOut === 'function') window.AAHLAuth.signOut();
+            const errEl = document.getElementById('loginErr');
+            if(errEl) errEl.textContent = '❌ هذا الحساب غير مصرح له بالدخول المباشر — يرجى إدخال كود الدخول (PIN).';
+            return;
+          }
           await fetchCloudData();
           try{ sessionStorage.setItem('rh_portal_auth', '1'); }catch(e){}
           document.getElementById('loginScreen').style.display = 'none';
@@ -976,7 +1034,7 @@
     }).catch(() => {});
   }
   document.getElementById('btnRefresh').addEventListener('click', async () => {
-    await fetchCloudData(); renderPortal();
+    try{ await fetchCloudData(); renderPortal(); }catch(e){ alert('⚠️ تعذّر تحديث البيانات: ' + (e.message || e)); }
   });
   document.getElementById('resSearch').addEventListener('input', renderVisitsList);
   document.getElementById('resMonth').addEventListener('change', renderVisitsList);
@@ -1095,16 +1153,19 @@
     return { items, total };
   }
 
+  function localDateISO(d){
+    const dt = d instanceof Date ? d : new Date();
+    return dt.getFullYear() + '-' + String(dt.getMonth()+1).padStart(2,'0') + '-' + String(dt.getDate()).padStart(2,'0');
+  }
+
   async function fetchInboxOrders(){
-    try{
-      const res = await fetch(INBOX_URL + '?t=' + Date.now(), { cache: 'no-store' });
-      if(res.status === 404){ sentOrders = []; return sentOrders; }
-      if(!res.ok) throw new Error('HTTP ' + res.status);
-      const doc = await res.json();
-      const raw = doc && doc.fields && doc.fields.ordersJson && doc.fields.ordersJson.stringValue;
-      sentOrders = raw ? JSON.parse(raw) : [];
-      if(!Array.isArray(sentOrders)) sentOrders = [];
-    }catch(_e){}
+    const res = await fetch(INBOX_URL + '?t=' + Date.now(), { cache: 'no-store' });
+    if(res.status === 404){ sentOrders = []; return sentOrders; }
+    if(!res.ok) throw new Error('HTTP ' + res.status);
+    const doc = await res.json();
+    const raw = doc && doc.fields && doc.fields.ordersJson && doc.fields.ordersJson.stringValue;
+    sentOrders = raw ? JSON.parse(raw) : [];
+    if(!Array.isArray(sentOrders)) sentOrders = [];
     return sentOrders;
   }
 
@@ -1132,7 +1193,7 @@
     if(tab === 'batch' && window.AAHL && window.AAHL.batchReg && window.AAHL.batchReg._rhInstance){
       window.AAHL.batchReg._rhInstance.refresh();
     }
-    if(tab === 'sent'){ fetchInboxOrders().then(renderSentOrders); }
+    if(tab === 'sent'){ fetchInboxOrders().then(renderSentOrders).catch(() => renderSentOrders()); }
   }
 
   function renderBundlesBar(){
@@ -1402,7 +1463,9 @@
         existing.total = bd.total;
         existing.updatedAt = nowIso;
       } else {
-        const ordId = 'RH-' + nowIso.slice(2,10).replace(/-/g,'') + '-' + String(Math.floor(Math.random()*900+100));
+        const ordId = (window.AAHL && window.AAHL.batchReg && typeof window.AAHL.batchReg.generateUniquePortalOrderIds === 'function')
+          ? window.AAHL.batchReg.generateUniquePortalOrderIds(1, sentOrders, nowIso)[0]
+          : ('RH-' + localDateISO().slice(2).replace(/-/g,'') + '-' + String(Date.now()).slice(-4) + String(Math.floor(Math.random()*90+10)));
         sentOrders.unshift({
           id: ordId,
           patientName: name,
@@ -1539,7 +1602,7 @@
   }
 
   function openPortalWorklistPrint(){
-    const dateStr = document.getElementById('rhWlDate')?.value || new Date().toISOString().slice(0, 10);
+    const dateStr = document.getElementById('rhWlDate')?.value || localDateISO();
     const list = getPortalWorklistForDate(dateStr);
     if(!list.length){ alert('لا توجد حالات مرسلة بتاريخ ' + dateStr); return; }
     const grandTotal = list.reduce((a, b) => a + Number(b.total || 0), 0);
@@ -1594,7 +1657,7 @@
   }
 
   function sendPortalWorklistWhatsApp(){
-    const dateStr = document.getElementById('rhWlDate')?.value || new Date().toISOString().slice(0, 10);
+    const dateStr = document.getElementById('rhWlDate')?.value || localDateISO();
     const list = getPortalWorklistForDate(dateStr);
     if(!list.length){ alert('لا توجد حالات مرسلة بتاريخ ' + dateStr); return; }
     const grandTotal = list.reduce((a, b) => a + Number(b.total || 0), 0);
@@ -1624,7 +1687,7 @@
     const activeOrders = (sentOrders || []).filter(o => o.status !== 'cancelled_by_portal' && o.status !== 'deleted_by_lab');
     if(cntBadge) cntBadge.textContent = activeOrders.length;
     const wlDateEl = document.getElementById('rhWlDate');
-    if(wlDateEl && !wlDateEl.value) wlDateEl.value = new Date().toISOString().slice(0, 10);
+    if(wlDateEl && !wlDateEl.value) wlDateEl.value = localDateISO();
     if(!listEl) return;
     if(!sentOrders.length){
       listEl.innerHTML = '<div style="text-align:center;padding:28px;color:#94a3b8">لم يتم تسجيل حالات من البوابة بعد — اضغط «➕ تسجيل حالة جديدة» للبدء.</div>';
@@ -1722,12 +1785,14 @@
   }
 
   window.__rhTwoWayRefresh = async function(){
+    const appEl = document.getElementById('portalApp');
+    if(!appEl || appEl.style.display === 'none') return;
     renderBundlesBar();
     if(window.AAHL && window.AAHL.batchReg && window.AAHL.batchReg._rhInstance){
       window.AAHL.batchReg._rhInstance.refresh();
     }
     setTimeout(enhanceReadyVisitsPricing, 60);
-    await fetchInboxOrders();
+    try{ await fetchInboxOrders(); }catch(_){}
     renderSentOrders();
   };
 
@@ -1834,7 +1899,7 @@
     document.getElementById('btnPortalWlPrint')?.addEventListener('click', openPortalWorklistPrint);
     document.getElementById('btnPortalWlWa')?.addEventListener('click', sendPortalWorklistWhatsApp);
     document.getElementById('btnRefreshSent')?.addEventListener('click', () => {
-      fetchInboxOrders().then(renderSentOrders);
+      fetchInboxOrders().then(renderSentOrders).catch(err => alert('⚠️ تعذّر تحديث الحالات المرسلة: ' + (err.message || err)));
     });
     document.getElementById('sentOrdersList')?.addEventListener('click', (e) => {
       const ed = e.target.closest('[data-ord-edit]');
@@ -1859,7 +1924,7 @@
       const obs = new MutationObserver(() => enhanceReadyVisitsPricing());
       obs.observe(vList, { childList: true });
     }
-    setTimeout(() => window.__rhTwoWayRefresh(), 900);
+    // Only refresh two-way inbox once portal is actually unlocked (renderPortal invokes __rhTwoWayRefresh)
   }
 
   if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initTwoWayUI);

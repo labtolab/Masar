@@ -1707,10 +1707,21 @@
           };
           st.patients.unshift(patient);
         } else {
-          if(row.age !== '' && row.age !== null && row.age !== undefined) patient.age = Number(row.age);
-          if(row.ageUnit) patient.ageUnit = row.ageUnit;
-          if(row.sex) patient.sex = row.sex;
-          if(row.phone) patient.phone = String(row.phone).trim();
+          let patTouched = false;
+          if(row.age !== '' && row.age !== null && row.age !== undefined){
+            patient.age = Number(row.age);
+            if(row.ageUnit) patient.ageUnit = row.ageUnit;
+            patTouched = true;
+          }
+          if(row.sexManual && row.sex){
+            patient.sex = row.sex;
+            patTouched = true;
+          }
+          if(row.phone && String(row.phone).trim()){
+            patient.phone = String(row.phone).trim();
+            patTouched = true;
+          }
+          if(patTouched) patient.updatedAt = rowIso;
         }
 
         const tests = expandLabCalculatedDeps(Array.from(new Set(row.codes.filter(Boolean))), catMap);
@@ -2017,7 +2028,8 @@
           }
           if(f === 'name' || f === 'phone'){
             const matched = findExistingPatient(brState.rows[idx]);
-            const nameTd = inp.closest('.br-col-name');
+            const rowTr = inp.closest('tr');
+            const nameTd = rowTr ? rowTr.querySelector('.br-col-name') : inp.closest('.br-col-name');
             if(nameTd){
               let tag = nameTd.querySelector('.br-pat-match');
               if(matched){

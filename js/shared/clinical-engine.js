@@ -28,11 +28,18 @@
   }
 
   function normDigits(s){
-    return String(s == null ? '' : s)
+    let out = String(s == null ? '' : s)
       .replace(/[\u0660-\u0669]/g, d => String(d.charCodeAt(0) - 0x0660))
       .replace(/[\u06F0-\u06F9]/g, d => String(d.charCodeAt(0) - 0x06F0))
-      .replace(/[\u066B\u060C,]/g, '.')
+      .replace(/[\u066B\u060C]/g, '.')
       .trim();
+    // Strip standard thousands separators (e.g. "1,250", "1,250,000", "12,345.6") before treating single comma as decimal
+    if(/^[<>≤≥=\s+-]*\d{1,3}(?:,\d{3})+(?:\.\d+)?$/.test(out)){
+      out = out.replace(/,/g, '');
+    } else {
+      out = out.replace(/,/g, '.');
+    }
+    return out;
   }
 
   function fmtBcNum(x){
@@ -41,7 +48,7 @@
 
   /**
    * Parses clinical numeric inputs including inequality operators (< 0.1, > 500, <= 15, >= 1000)
-   * and Arabic-Indic digits / comma decimals.
+   * and Arabic-Indic digits / comma decimals / thousands separators.
    */
   function parseClinicalNumericResult(rawVal){
     if(rawVal === undefined || rawVal === null) return null;
@@ -77,14 +84,14 @@
 
       if(op === '<' || op === '<='){
         if(critLow !== null && num <= critLow) return 'CRIT';
-        if(min !== null && num < min) return 'LOW';
+        if(min !== null && (op === '<' ? num <= min : num < min)) return 'LOW';
         if(max !== null && num <= max) return 'NORMAL';
         if(max !== null && num > max) return 'HIGH';
         return 'NORMAL';
       }
       if(op === '>' || op === '>='){
         if(critHigh !== null && num >= critHigh) return 'CRIT';
-        if(max !== null && num >= max) return 'HIGH';
+        if(max !== null && (op === '>' ? num >= max : num > max)) return 'HIGH';
         if(min !== null && num < min) return 'LOW';
         return 'NORMAL';
       }
@@ -96,10 +103,13 @@
     }
 
     const low = str.toLowerCase();
-    if(/^(non[\s-]*reactive|negative|neg|not\s*detected|undetected|normal|absent|nil|سالب|طبيعي)/i.test(low)){
+    if(/^(non[\s-]*reactive|negative|neg|not\s*detected|undetected|normal|absent|nil|none|no\s*growth|سالب|سلبي|طبيعي|لا\s*يوجد)/i.test(low)){
       return 'NORMAL';
     }
-    if(/\b(positive|pos|reactive|detected|present|abnormal|equivocal|borderline|موجب|إيجابي)\b/i.test(low)){
+    if(/\b(positive|pos|reactive|detected|present|abnormal|equivocal|borderline|high|trace)\b/i.test(low)
+      || /(?:^|[\s(/\-+])(موجب|إيجابي|ايجابي|إيجابى|ايجابى|غير\s*طبيعي|مرتفع)(?:$|[\s)\/\-+])/i.test(low)
+      || /^\+{1,4}$/.test(low)
+      || /\+\+/.test(low)){
       return 'ABNORMAL';
     }
     return 'NORMAL';

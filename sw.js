@@ -1,30 +1,30 @@
-// AAHL Lab — Smart Offline-Ready Service Worker (v4.56)
-const CACHE_NAME = 'aahl-lab-pwa-v4.56';
+// AAHL Lab — Smart Offline-Ready Service Worker (v4.57)
+const CACHE_NAME = 'aahl-lab-pwa-v4.57';
 const CORE_ASSETS = [
   './',
   './index.html',
-  './styles/tokens.css?v=4.56',
-  './styles.css?v=4.56',
-  './catalog.js?v=4.56',
-  './js/shared/config.js?v=4.56',
-  './js/shared/event-bus.js?v=4.56',
-  './js/shared/clinical-engine.js?v=4.56',
-  './js/shared/pdf-share.js?v=4.56',
-  './js/shared/diagnostics.js?v=4.56',
-  './js/modules/sync-outbox.js?v=4.56',
-  './js/modules/storage-pwa.js?v=4.56',
-  './js/modules/hdd-backup.js?v=4.56',
-  './js/modules/cdss-guard.js?v=4.56',
-  './js/modules/elrahma-inbox.js?v=4.56',
-  './js/modules/command-center.js?v=4.56',
-  './js/modules/v4-vault-qtv.js?v=4.56',
-  './js/modules/diagnostics-panel.js?v=4.56',
-  './js/modules/camera-grabber.js?v=4.56',
-  './js/modules/batch-registration.js?v=4.56',
-  './js/cloud-auth.js?v=4.56',
-  './js/qr-code.js?v=4.56',
-  './js/lis-core.js?v=4.56',
-  './js/auth-gate.js?v=4.56',
+  './styles/tokens.css?v=4.57',
+  './styles.css?v=4.57',
+  './catalog.js?v=4.57',
+  './js/shared/config.js?v=4.57',
+  './js/shared/event-bus.js?v=4.57',
+  './js/shared/clinical-engine.js?v=4.57',
+  './js/shared/pdf-share.js?v=4.57',
+  './js/shared/diagnostics.js?v=4.57',
+  './js/modules/sync-outbox.js?v=4.57',
+  './js/modules/storage-pwa.js?v=4.57',
+  './js/modules/hdd-backup.js?v=4.57',
+  './js/modules/cdss-guard.js?v=4.57',
+  './js/modules/elrahma-inbox.js?v=4.57',
+  './js/modules/command-center.js?v=4.57',
+  './js/modules/v4-vault-qtv.js?v=4.57',
+  './js/modules/diagnostics-panel.js?v=4.57',
+  './js/modules/camera-grabber.js?v=4.57',
+  './js/modules/batch-registration.js?v=4.57',
+  './js/cloud-auth.js?v=4.57',
+  './js/qr-code.js?v=4.57',
+  './js/lis-core.js?v=4.57',
+  './js/auth-gate.js?v=4.57',
   './micro.html',
   './r.html',
   './b.html',
@@ -65,11 +65,15 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(req.url);
 
-  // NEVER intercept Firebase Firestore API or external AI APIs — always live network
+  // NEVER intercept Firebase Firestore API, Google/Firebase Auth OAuth hosts, or external AI APIs — always live network
   if (url.hostname.includes('firestore.googleapis.com') ||
       url.hostname.includes('identitytoolkit.googleapis.com') ||
       url.hostname.includes('securetoken.googleapis.com') ||
-      url.hostname.includes('generativelanguage.googleapis.com')) {
+      url.hostname.includes('generativelanguage.googleapis.com') ||
+      url.hostname.endsWith('.firebaseapp.com') ||
+      url.hostname === 'apis.google.com' ||
+      url.hostname === 'accounts.google.com' ||
+      (url.hostname === 'www.gstatic.com' && url.pathname.startsWith('/firebasejs/'))) {
     return;
   }
 
@@ -85,7 +89,11 @@ self.addEventListener('fetch', (event) => {
           }
           return netRes;
         })
-        .catch(() => caches.match(req).then((cached) => cached || caches.match('./index.html')))
+        .catch(() => caches.match(req, { ignoreSearch: true }).then((cached) => {
+          if (cached) return cached;
+          if (req.mode === 'navigate') return caches.match('./index.html');
+          return new Response('', { status: 503, statusText: 'Offline' });
+        }))
     );
     return;
   }
@@ -100,7 +108,7 @@ self.addEventListener('fetch', (event) => {
           caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
         }
         return netRes;
-      }).catch(() => cached);
+      }).catch(() => cached || new Response('', { status: 503, statusText: 'Offline' }));
     })
   );
 });

@@ -102,11 +102,18 @@
           if(AAHL.diag) AAHL.diag.warn('outbox', `Flush failed for ${item.dedupKey}`, err);
         }
       }
-      saveQueue(remaining);
+      const processedKeys = new Set(q.map(it => it.dedupKey));
+      const latest = loadQueue();
+      const addedDuringFlush = latest.filter(it => !processedKeys.has(it.dedupKey) || (it.enqueuedAt && q.some(orig => orig.dedupKey === it.dedupKey && it.enqueuedAt > orig.enqueuedAt)));
+      const mergedMap = new Map();
+      remaining.forEach(it => mergedMap.set(it.dedupKey, it));
+      addedDuringFlush.forEach(it => mergedMap.set(it.dedupKey, it));
+      const finalQueue = Array.from(mergedMap.values());
+      saveQueue(finalQueue);
       if(flushed > 0 && AAHL.diag){
-        AAHL.diag.info('outbox', `Flushed ${flushed} queued sync task(s); ${remaining.length} remaining`);
+        AAHL.diag.info('outbox', `Flushed ${flushed} queued sync task(s); ${finalQueue.length} remaining`);
       }
-      return { flushed, remaining: remaining.length };
+      return { flushed, remaining: finalQueue.length };
     }finally{
       flushing = false;
     }

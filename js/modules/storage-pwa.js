@@ -76,10 +76,6 @@
     if(lbl){
       lbl.textContent = on ? '🟢 متصل بالإنترنت' : '🟡 Offline (الحفظ المحلي شغال)';
     }
-    // Auto-sync queued changes when connection returns!
-    if(on && typeof syncWithFirebase === 'function'){
-      setTimeout(() => { try{ syncWithFirebase(true, false); }catch(_){} }, 1500);
-    }
   }
 
   async function initIdbRecoveryAndMirror(){
@@ -89,11 +85,21 @@
       if(saved && saved.json){
         const parsed = JSON.parse(saved.json);
         const idbVisits = (parsed && Array.isArray(parsed.visits)) ? parsed.visits.filter(v => !v.demo).length : 0;
-        // If IndexedDB has MORE real visits than localStorage (e.g. localStorage was full/cleared), restore from IndexedDB!
-        if(idbVisits > curVisits){
+        // Only restore from IndexedDB when localStorage was cleared/empty (0 real visits) so intentional deletions are NEVER reverted!
+        if(curVisits === 0 && idbVisits > 0){
           if(Array.isArray(parsed.visits)) state.visits = parsed.visits;
           if(Array.isArray(parsed.patients)) state.patients = parsed.patients;
           if(Array.isArray(parsed.catalog) && parsed.catalog.length) state.catalog = parsed.catalog;
+          if(Array.isArray(parsed.partners) && parsed.partners.length) state.partners = parsed.partners;
+          if(Array.isArray(parsed.expenses)) state.expenses = parsed.expenses;
+          if(parsed.doctorRates && typeof parsed.doctorRates === 'object') state.doctorRates = parsed.doctorRates;
+          if(Array.isArray(parsed.homeVisits)) state.homeVisits = parsed.homeVisits;
+          if(Array.isArray(parsed.outlabs)) state.outlabs = parsed.outlabs;
+          if(Array.isArray(parsed.qcLogs)) state.qcLogs = parsed.qcLogs;
+          if(Array.isArray(parsed.qcControls)) state.qcControls = parsed.qcControls;
+          if(Array.isArray(parsed.reagents)) state.reagents = parsed.reagents;
+          if(Array.isArray(parsed.auditLog)) state.auditLog = parsed.auditLog;
+          if(Array.isArray(parsed.deletedVisitIds)) state.deletedVisitIds = parsed.deletedVisitIds;
           if(parsed.catalogOverrides) state.catalogOverrides = parsed.catalogOverrides;
           if(parsed.customFormulas) state.customFormulas = parsed.customFormulas;
           if(parsed.settings) state.settings = Object.assign({}, state.settings, parsed.settings);
@@ -119,14 +125,16 @@
   function registerPwaServiceWorker(){
     const swLbl = document.getElementById('swStatusLbl');
     if('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')){
-      let reloadedForSw = false;
+      let notifiedUpdate = false;
       navigator.serviceWorker.addEventListener('controllerchange', () => {
-        if(reloadedForSw) return;
-        reloadedForSw = true;
-        window.location.reload();
+        if(notifiedUpdate) return;
+        notifiedUpdate = true;
+        // Avoid mid-edit page reload; inform user cleanly so unsaved bench/reception inputs are never lost
+        if(typeof toast === 'function') toast('✨ تم تثبيت تحديث جديد في الخلفية — أعد تحميل الصفحة في أي وقت مناسب لتفعيله', 'ok');
       });
       navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(reg => {
-        if(swLbl) swLbl.textContent = '✅ جاهز للعمل Offline (v4.29)';
+        const ver = (root.AAHL && root.AAHL.config && root.AAHL.config.APP_VERSION) ? ('v' + root.AAHL.config.APP_VERSION) : 'v4';
+        if(swLbl) swLbl.textContent = `✅ جاهز للعمل Offline (${ver})`;
         try{ reg.update(); }catch(_){}
         reg.addEventListener('updatefound', () => {
           const nw = reg.installing;

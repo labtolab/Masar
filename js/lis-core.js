@@ -409,7 +409,7 @@
     let total = 0;
     ui.selectedBundles.forEach(bid=>{
       const b = BUNDLES.find(x=>x.id===bid);
-      if(b && b.codes.every(c=>ui.selectedCodes.has(c))){
+      if(b && b.codes.every(c=>ui.selectedCodes.has(c) && !coveredByBundle.has(c))){
         total += getEffectiveBundlePrice(b);
         b.codes.forEach(c=>coveredByBundle.add(c));
       }
@@ -497,7 +497,7 @@
       const val = v.results && v.results[c];
       if(t.type === 'structured'){
         const hasObj = val && typeof val === 'object' && Object.values(val).some(x => String(x || '').trim() !== '');
-        const hasFlat = Array.isArray(t.fields) && t.fields.some(f => String((v.results || {})[c + '__' + f.key] || '').trim() !== '');
+        const hasFlat = Array.isArray(t.fields) && t.fields.some(f => String((v.results || {})[c + '__' + (f.k || f.key)] || '').trim() !== '');
         return !hasObj && !hasFlat;
       }
       const extra = v.results && v.results[c + '__num'];
@@ -548,17 +548,28 @@
       if(t.type === 'structured'){
         const hasObj = val && typeof val === 'object' && Object.values(val).some(x => String(x || '').trim() !== '');
         if(!hasObj) return false;
-        // Check structured fields for any obvious abnormal flag
+        // Check structured fields for any abnormal qualitative OR numeric/range cell count (e.g. Pus 50-60, RBCs 20-25, Over 100)
         if(Array.isArray(t.fields)){
           for(const f of t.fields){
             if(f.isComment) continue;
-            const fv = val[f.k];
+            const fieldKey = f.k || f.key;
+            const fv = val[fieldKey];
             if(!fv || fv === 'Not Done') continue;
             const s = String(fv).trim();
             if(f.def && s === String(f.def).trim()) continue;
             const low = s.toLowerCase();
-            if(/(positive|present|\+|\+\+|\+\+\+|high|abnormal|bacteria|yeast|trichomonas|ova|cyst|trophozoite|blood|mucus|ketone|glucose|protein|nitrite|leukocyte|bilirubin|casts|crystals|pus|rbc)/i.test(low) && !/^(nil|absent|negative|normal|none|0-1|0-2|0-3|few|rare|trace)/i.test(low)){
+            if(/(positive|present|\+|\+\+|\+\+\+|high|abnormal|bacteria|yeast|trichomonas|ova|cyst|trophozoite|blood|mucus|ketone|glucose|protein|nitrite|leukocyte|bilirubin|casts|crystals|pus|rbc|turbid|cloudy|smoky|reddish|brownish|watery|melena|over\s*100|numerous|many|packed|موجب|إيجابي)/i.test(low) && !/^(nil|absent|negative|normal|none|0-1|0-2|0-3|few|rare|trace|clear|yellow|pale yellow|formed|soft|brown)/i.test(low)){
               return false;
+            }
+            // Numeric cell-count range check (e.g. "50-60", "15-20", ">100", "25") on microscopy/cell fields
+            if(/(pus|rbc|wbc|cell|leuk|epith|sperm|motil|morph)/i.test(String(fieldKey || ''))){
+              const nums = s.match(/\d+(?:\.\d+)?/g);
+              if(nums && nums.length){
+                const maxN = Math.max(...nums.map(Number));
+                if(/(pus|rbc|wbc|leuk)/i.test(String(fieldKey || '')) && maxN > 5) return false;
+              } else if(s !== String(f.def || '').trim()){
+                return false;
+              }
             }
           }
         }
@@ -762,8 +773,12 @@
           state.homeVisits = parsed.homeVisits || [];
           state.outlabs = parsed.outlabs || [];
           state.qcLogs = parsed.qcLogs || [];
+          state.qcControls = parsed.qcControls || [];
           state.reagents = parsed.reagents || [];
           state.auditLog = parsed.auditLog || [];
+          state.deletedVisitIds = Array.isArray(parsed.deletedVisitIds) ? parsed.deletedVisitIds : [];
+          state.catalogOverrides = (parsed.catalogOverrides && typeof parsed.catalogOverrides === 'object') ? parsed.catalogOverrides : {};
+          state.customFormulas = (parsed.customFormulas && typeof parsed.customFormulas === 'object') ? parsed.customFormulas : {};
           loadedFromStorage = true;
           if(!state.settings.geminiApiKey){ try{ const lk = localStorage.getItem('aahl_gemini_key_local'); if(lk) state.settings.geminiApiKey = lk; }catch(e){} }
           if(needSaveAfterLoad) lsSet(STORAGE_KEY, JSON.stringify(state));
@@ -852,14 +867,16 @@
     if(typeof window.updateL2LBadges === 'function') try{ window.updateL2LBadges(); }catch(e){}
     if(typeof window.rhScheduleAutoSync === 'function') try{ window.rhScheduleAutoSync(); }catch(e){}
     if(window.AAHL && window.AAHL.events) window.AAHL.events.emit('state:saved', { visits: (state.visits || []).length });
-    if(!skipCloudPush && mainCloudPullDone){
+    if(!skipCloudPush){
       if(!navigator.onLine){
         try{ lsSet('aahl_pending_cloud_sync', '1'); }catch(_){}
         if(window.AAHL && window.AAHL.outbox) window.AAHL.outbox.enqueue('main-cloud', 'state');
         const _lbl = document.getElementById('cloudLabel');
         if(_lbl) _lbl.textContent = 'Offline · Pending Sync';
-      }else{
+      }else if(mainCloudPullDone){
         scheduleMainCloudSync();
+      }else{
+        try{ lsSet('aahl_pending_cloud_sync', '1'); }catch(_){}
       }
     }
   }
@@ -1435,10 +1452,11 @@
       if(!pVisits.length) return 0;
       const catByName = new Map((state.catalog || []).map(t => [String(t.name || '').toLowerCase(), t.code]));
       const existingIds = new Set((state.visits || []).map(v => v.id));
+      const deletedIds = new Set(Array.isArray(state.deletedVisitIds) ? state.deletedVisitIds : []);
       let recovered = 0;
       pVisits.forEach((pv, idx) => {
-        const vid = pv.id || ('RH-REC-' + (idx + 1));
-        if(existingIds.has(vid)) return;
+        const vid = pv.visitId || pv.id || ('RH-REC-' + (idx + 1));
+        if(existingIds.has(vid) || deletedIds.has(vid)) return;
         const pid = pv.patientId || ('AAHL-RH-' + (idx + 1));
         if(!state.patients.some(p => p.id === pid)){
           state.patients.push({
@@ -1540,7 +1558,7 @@
     const rhRec = await recoverElrahmaFromPortalIfMissing();
     restored += rhRec;
     totalChanges += rhRec;
-    mainCloudPullDone = true;
+    if(cloudReached) mainCloudPullDone = true;
     if(totalChanges > 0){
       const _ser = JSON.stringify(state);
       try{ lsSet(STORAGE_KEY, _ser); }catch(_){}
@@ -1555,117 +1573,143 @@
     if(btn){
       btn.classList.remove('syncing');
       if(cloudReached) btn.classList.remove('offline');
+      else btn.classList.add('offline');
     }
-    if(lbl) lbl.textContent = `Cloud: Synced (${countRealVisits(state.visits) || state.visits.length})`;
+    if(lbl){
+      const cnt = countRealVisits(state.visits) || state.visits.length;
+      lbl.textContent = cloudReached ? `Cloud: Synced (${cnt})` : `Offline (${cnt})`;
+    }
     return { cloudReached, restored, updated, totalChanges };
   }
 
   let _syncInFlight = false;
+  let _syncQueued = false;
   let _lastSizeWarnAt = 0;
 
+  function buildMainCloudSnapshotPayload(realCnt){
+    const payload = {
+      fields: {
+        updatedAt: { stringValue: new Date().toISOString() },
+        app: { stringValue: 'AAHL_LIS_v1_2' },
+        realVisitCount: { integerValue: String(realCnt) },
+        dataJson: { stringValue: JSON.stringify({
+          patients: state.patients,
+          visits: state.visits,
+          deletedVisitIds: Array.isArray(state.deletedVisitIds) ? state.deletedVisitIds.slice(-500) : [],
+          partners: state.partners,
+          expenses: state.expenses,
+          doctorRates: state.doctorRates,
+          homeVisits: state.homeVisits,
+          outlabs: state.outlabs,
+          qcLogs: state.qcLogs,
+          qcControls: state.qcControls || [],
+          catalogOverrides: state.catalogOverrides || {},
+          customCatalogTests: getCustomCatalogTests(),
+          customFormulas: state.customFormulas || {},
+          reagents: state.reagents,
+          auditLog: Array.isArray(state.auditLog) ? state.auditLog.slice(-500) : [],
+          settings: Object.assign({}, state.settings, { geminiKey: '', geminiApiKey: '', fbApiKey: '' })
+        }) }
+      }
+    };
+    const payloadStr = JSON.stringify(payload);
+    const byteSize = new Blob([payloadStr]).size;
+    return { payloadStr, byteSize, kbSize: Math.round(byteSize / 1024) };
+  }
+
   async function syncWithFirebase(silent, force){
-    if(_syncInFlight && silent) return;
+    if(_syncInFlight){
+      _syncQueued = true;
+      if(!silent && typeof toast === 'function') toast('⏳ جاري إنهاء المزامنة الحالية — سيتم تحديث التعديلات فور الانتهاء', '');
+      return false;
+    }
     const btn = document.getElementById('cloudBtn');
     const lbl = document.getElementById('cloudLabel');
     const proj = (state.settings.fbProject||'').trim();
-    const ns = (state.settings.fbNamespace||'lis_labs/aahl-lab-v1').trim();
-    if(!proj){ if(!silent) toast('Set Firebase Project ID in Settings first', 'err'); return; }
+    if(!proj){ if(!silent) toast('Set Firebase Project ID in Settings first', 'err'); return false; }
     _syncInFlight = true;
+    let syncOk = false;
     try{
       // Always pull & merge first (incremental on silent auto-sync, full on manual sync) so concurrent devices never overwrite each other!
-      await pullFromFirebase(!!silent);
-      if(!silent && typeof window.__aahlSyncBlockchain === 'function'){
-        window.__aahlSyncBlockchain(true);
-      }
-      if(!silent && typeof window.rhPushToFirebase === 'function'){
-        window.rhPushToFirebase(true, false);
-      }
-    }catch(_){}
-    // EMPTY-OVERWRITE GUARD: never push 0 real visits over an existing cloud snapshot!
-    const realCnt = countRealVisits(state.visits);
-    if(!force && realCnt === 0){
-      if(btn) btn.classList.remove('syncing');
-      if(lbl) lbl.textContent = `Cloud: Ready (${state.visits.length})`;
-      if(!silent) toast('تم التحقق من السحابة — لا توجد حالات جديدة للرفع', '');
-      _syncInFlight = false;
-      return;
-    }
-    if(btn) btn.classList.add('syncing');
-    if(lbl) lbl.textContent = 'Syncing...';
-    const docUrl = getMainSnapshotUrl();
-    try{
-      const payload = {
-        fields: {
-          updatedAt: { stringValue: new Date().toISOString() },
-          app: { stringValue: 'AAHL_LIS_v1_2' },
-          realVisitCount: { integerValue: String(realCnt) },
-          dataJson: { stringValue: JSON.stringify({
-            patients: state.patients,
-            visits: state.visits,
-            deletedVisitIds: Array.isArray(state.deletedVisitIds) ? state.deletedVisitIds.slice(-500) : [],
-            partners: state.partners,
-            expenses: state.expenses,
-            doctorRates: state.doctorRates,
-            homeVisits: state.homeVisits,
-            outlabs: state.outlabs,
-            qcLogs: state.qcLogs,
-            qcControls: state.qcControls || [],
-            catalogOverrides: state.catalogOverrides || {},
-            customCatalogTests: getCustomCatalogTests(),
-            customFormulas: state.customFormulas || {},
-            reagents: state.reagents,
-            auditLog: Array.isArray(state.auditLog) ? state.auditLog.slice(-500) : [],
-            settings: Object.assign({}, state.settings, { geminiKey: '', geminiApiKey: '', fbApiKey: '' })
-          }) }
+      let pullRes = { cloudReached: false };
+      try{
+        pullRes = await pullFromFirebase(!!silent);
+        if(!silent && typeof window.__aahlSyncBlockchain === 'function'){
+          window.__aahlSyncBlockchain(true);
         }
-      };
-      const payloadStr = JSON.stringify(payload);
-      const byteSize = new Blob([payloadStr]).size;
-      const kbSize = Math.round(byteSize / 1024);
-      if(btn) btn.title = `Firebase Cloud Sync (${kbSize} KB / 1024 KB)`;
-      updateCloudSizeMeterUI(kbSize);
-      if(byteSize >= 750 * 1024 && typeof archiveOldMonthsToCloud === 'function' && !window._autoArchiveRanThisSession){
+        if(!silent && typeof window.rhPushToFirebase === 'function'){
+          window.rhPushToFirebase(true, false);
+        }
+      }catch(_){}
+      if(!pullRes.cloudReached && !force){
+        try{ lsSet('aahl_pending_cloud_sync', '1'); }catch(_){}
+        if(btn){ btn.classList.remove('syncing'); btn.classList.add('offline'); }
+        if(lbl) lbl.textContent = `Offline · Pending (${state.visits.length})`;
+        if(!silent) toast('تعذر الوصول للسحابة — تم حفظ البيانات محلياً وستُرفع عند عودة الاتصال', '');
+        return false;
+      }
+      // EMPTY-OVERWRITE GUARD: never push 0 real visits over an existing cloud snapshot!
+      let realCnt = countRealVisits(state.visits);
+      if(!force && realCnt === 0){
+        if(btn) btn.classList.remove('syncing');
+        if(lbl) lbl.textContent = `Cloud: Ready (${state.visits.length})`;
+        if(!silent) toast('تم التحقق من السحابة — لا توجد حالات جديدة للرفع', '');
+        return true;
+      }
+      if(btn) btn.classList.add('syncing');
+      if(lbl) lbl.textContent = 'Syncing...';
+      const docUrl = getMainSnapshotUrl();
+      let snap = buildMainCloudSnapshotPayload(realCnt);
+      if(btn) btn.title = `Firebase Cloud Sync (${snap.kbSize} KB / 1024 KB)`;
+      updateCloudSizeMeterUI(snap.kbSize);
+      if(snap.byteSize >= 750 * 1024 && typeof archiveOldMonthsToCloud === 'function' && !window._autoArchiveRanThisSession){
         window._autoArchiveRanThisSession = true;
-        try{ await archiveOldMonthsToCloud(true); }catch(_){}
+        try{
+          const archivedCnt = await archiveOldMonthsToCloud(true);
+          if(archivedCnt > 0){
+            realCnt = countRealVisits(state.visits);
+            snap = buildMainCloudSnapshotPayload(realCnt);
+            if(btn) btn.title = `Firebase Cloud Sync (${snap.kbSize} KB / 1024 KB)`;
+            updateCloudSizeMeterUI(snap.kbSize);
+          }
+        }catch(_){}
       }
       let colUploaded = 0;
       if(isCollectionsModeEnabled()){
         const colRes = await pushCollectionsToFirebase(false);
-        if(colRes.failed > 0 && colRes.failed === colRes.total){
-          throw new Error('Collections push failed (' + colRes.failed + ')');
+        if(colRes.failed > 0){
+          throw new Error('Collections push partial/failed (' + colRes.failed + '/' + colRes.total + ')');
         }
-        colUploaded = colRes.done - colRes.failed;
+        colUploaded = colRes.done;
         // Maintain backward-compatible legacy snapshot mirror ONLY while safely under 850 KB
-        if(byteSize < 850 * 1024){
+        if(snap.byteSize < 850 * 1024){
           try{
             await fetch(docUrl, {
               method:'PATCH',
               headers:{'Content-Type':'application/json'},
-              body: payloadStr
+              body: snap.payloadStr
             });
           }catch(_){}
         }
       }else{
-        if(byteSize >= 980 * 1024){
-          _syncInFlight = false;
-          if(btn) btn.classList.remove('syncing');
-          toast(`⚠️ حجم البيانات (${kbSize} KB) وصل للحد الأقصى 1MB — فعّل محرك Collections غير المحدود من الإعدادات!`, 'err');
-          return;
+        if(snap.byteSize >= 980 * 1024){
+          toast(`⚠️ حجم البيانات (${snap.kbSize} KB) وصل للحد الأقصى 1MB — فعّل محرك Collections غير المحدود من الإعدادات!`, 'err');
+          return false;
         }
-        if(byteSize >= 750 * 1024 && (Date.now() - _lastSizeWarnAt > 300000)){
+        if(snap.byteSize >= 750 * 1024 && (Date.now() - _lastSizeWarnAt > 300000)){
           _lastSizeWarnAt = Date.now();
-          toast(`⚠️ تنبيه: حجم السحابة وصل ${kbSize} KB من 1024 KB — يُنصح بتفعيل محرك Collections`, '');
+          toast(`⚠️ تنبيه: حجم السحابة وصل ${snap.kbSize} KB من 1024 KB — يُنصح بتفعيل محرك Collections`, '');
         }
         const res = await fetch(docUrl, {
           method:'PATCH',
           headers:{'Content-Type':'application/json'},
-          body: payloadStr
+          body: snap.payloadStr
         });
         if(!res.ok) throw new Error('HTTP ' + res.status);
       }
       try{ lsSet('aahl_pending_cloud_sync', ''); }catch(_){}
       if(btn) btn.classList.remove('syncing','offline');
-      const authMark = window.AAHLAuth.getStatus().signedIn ? '🔒 ' : '';
+      const authMark = (window.AAHLAuth && window.AAHLAuth.getStatus().signedIn) ? '🔒 ' : '';
       if(lbl) lbl.textContent = `${authMark}Cloud: Synced (${realCnt})`;
       if(!silent) toast(
         isCollectionsModeEnabled()
@@ -1673,14 +1717,21 @@
           : `✅ تمت المزامنة السحابية بنجاح (${realCnt} حالة محفوظة)`,
         'ok'
       );
+      syncOk = true;
+      return true;
     }catch(err){
       try{ lsSet('aahl_pending_cloud_sync', '1'); }catch(_){}
       if(btn){ btn.classList.remove('syncing'); btn.classList.add('offline'); }
       if(lbl) lbl.textContent = `Offline · Pending (${state.visits.length})`;
-      if(!silent) toast('Saved locally (Cloud sync works on live site)', '');
+      if(!silent) toast('⚠️ تم الحفظ محلياً وتعذّرت المزامنة السحابية الكاملة — ستُعاد المحاولة تلقائياً', 'err');
+      return false;
     }finally{
       _syncInFlight = false;
       if(btn) btn.classList.remove('syncing');
+      if(_syncQueued){
+        _syncQueued = false;
+        setTimeout(() => { syncWithFirebase(true, false); }, 500);
+      }
     }
   }
 
@@ -1841,7 +1892,12 @@
         body: JSON.stringify({ fields: { updatedAt: { stringValue: new Date().toISOString() }, monthsJson: { stringValue: JSON.stringify(nextIdx) } } })
       });
     }catch(_){}
-    // Safely remove ONLY verified-archived visits from live active snapshot
+    // Safely remove ONLY verified-archived visits from live active snapshot and Collections /visits/{id}
+    if(isCollectionsModeEnabled() && typeof deleteVisitFromFirebaseCloud === 'function'){
+      for(const vid of archivedIds){
+        try{ await deleteVisitFromFirebaseCloud(vid); }catch(_){}
+      }
+    }
     state.visits = (state.visits || []).filter(v => !archivedIds.has(v.id));
     saveState();
     renderAll();
@@ -2600,6 +2656,8 @@
     if(!age){ toast('Please enter Patient Age', 'err'); return; }
     if(ui.selectedCodes.size === 0){ toast('Please select at least 1 test or panel', 'err'); return; }
 
+    const now = new Date();
+    const nowIso = now.toISOString();
     let patient = ui.regPatientId ? state.patients.find(p=>p.id===ui.regPatientId) : null;
     if(!patient){
       const maxP = (state.patients || []).reduce((mx, p) => {
@@ -2609,10 +2667,11 @@
       const nextNum = maxP + 1;
       state.settings.nextPatientSeq = nextNum;
       const pUid = (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : ('p_' + Date.now() + '_' + Math.random().toString(36).slice(2,8));
-      patient = { uid: pUid, id: 'AAHL-' + nextNum, name, age: Number(age), ageUnit, sex, phone, createdAt: new Date().toISOString() };
+      patient = { uid: pUid, id: 'AAHL-' + nextNum, name, age: Number(age), ageUnit, sex, phone, createdAt: nowIso, updatedAt: nowIso };
       state.patients.unshift(patient);
     }else{
       patient.name = name; patient.age = Number(age); patient.ageUnit = ageUnit; patient.sex = sex; patient.phone = phone;
+      patient.updatedAt = nowIso;
     }
 
     const sub = calcSelectedSubtotal();
@@ -2621,7 +2680,6 @@
     const paid = Math.max(0, Number(document.getElementById('regPaid').value)||0);
     const payMethod = document.getElementById('regPayMethod').value;
 
-    const now = new Date();
     const ym = String(now.getFullYear()).slice(-2) + String(now.getMonth()+1).padStart(2,'0');
     const visit = {
       uid: (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : ('v_' + Date.now() + '_' + Math.random().toString(36).slice(2,8)),
@@ -2638,14 +2696,15 @@
       labToLab: !!ui.regPartnerId,
       partnerId: ui.regPartnerId || null,
       partnerName: (getActivePartner()?.name) || null,
-      createdAt: now.toISOString(),
+      createdAt: nowIso,
+      updatedAt: nowIso,
       refDoc, branch, notes,
       tests: Array.from(ui.selectedCodes),
       results: {},
       customOverrides: {},
       status: 'pending',
       approvedAt: null,
-      subtotal: sub, discount, net, paid, payMethod
+      subtotal: sub, discount, net, total: net, paid, payMethod
     };
     if(visit.tests.includes('HBA1C') && !visit.tests.includes('EAG')){
       visit.tests.splice(visit.tests.indexOf('HBA1C')+1, 0, 'EAG');
@@ -2737,7 +2796,10 @@
     }
     if((visit.tests.includes('EAG') || visit.tests.includes('HBA1C')) && num('HBA1C')!==null){ if(!visit.tests.includes('EAG')) visit.tests.push('EAG'); r.EAG = Math.max(0, (28.7 * num('HBA1C') - 46.7)).toFixed(0); }
     if(visit.tests.includes('VLDL') && num('TG')!==null) r.VLDL = (num('TG')/5).toFixed(1);
-    if(visit.tests.includes('LDL') && num('CHOL')!==null && num('HDL')!==null && num('TG')!==null && num('TG')<400) r.LDL = Math.max(0, num('CHOL') - num('HDL') - (num('TG')/5)).toFixed(1);
+    if(visit.tests.includes('LDL') && num('CHOL')!==null && num('HDL')!==null && num('TG')!==null){
+      if(num('TG')<400) r.LDL = Math.max(0, num('CHOL') - num('HDL') - (num('TG')/5)).toFixed(1);
+      else if(r.LDL !== undefined) delete r.LDL;
+    }
     if(visit.tests.includes('NONHDL') && num('CHOL')!==null && num('HDL')!==null) r.NONHDL = Math.max(0, num('CHOL') - num('HDL')).toFixed(1);
     if(visit.tests.includes('CHOLHDL') && num('CHOL')!==null && num('HDL')>0) r.CHOLHDL = (num('CHOL') / num('HDL')).toFixed(2);
     // Liver & Proteins
@@ -2745,21 +2807,24 @@
     if(visit.tests.includes('GLOB') && num('TP')!==null && num('ALB')!==null) r.GLOB = Math.max(0, num('TP') - num('ALB')).toFixed(2);
     if(visit.tests.includes('AGR') && num('TP')!==null && num('ALB')!==null){ const glob = num('TP') - num('ALB'); if(glob > 0.1) r.AGR = (num('ALB') / glob).toFixed(2); }
     if(visit.tests.includes('DERITIS') && num('AST')!==null && num('ALT')>0) r.DERITIS = (num('AST') / num('ALT')).toFixed(2);
-    // Renal & CKD-EPI 2021 eGFR
+    // Renal & CKD-EPI 2021 eGFR (validated for adults >= 18 years only)
     if(visit.tests.includes('BUN') && num('UREA')!==null) r.BUN = (num('UREA') / 2.14).toFixed(1);
     if(visit.tests.includes('BUNCR') && num('CREAT')>0){
       const bunVal = num('BUN')!==null ? num('BUN') : (num('UREA')!==null ? num('UREA')/2.14 : null);
       if(bunVal!==null) r.BUNCR = (bunVal / num('CREAT')).toFixed(1);
     }
     if(visit.tests.includes('EGFR') && num('CREAT')>0 && pat){
-      const scr = num('CREAT');
-      const ageY = pat.ageUnit==='Months' ? Math.max(1, (Number(pat.age)||18)/12) : (pat.ageUnit==='Days' ? 1 : Math.max(18, Number(pat.age)||30));
-      const isF = pat.sex === 'Female';
-      const k = isF ? 0.7 : 0.9;
-      const a = isF ? -0.241 : -0.302;
-      const ratio = scr / k;
-      const egfr = 142 * Math.pow(Math.min(ratio, 1), a) * Math.pow(Math.max(ratio, 1), -1.200) * Math.pow(0.9938, ageY) * (isF ? 1.012 : 1.0);
-      r.EGFR = Math.round(egfr).toString();
+      const isPediatric = (pat.ageUnit==='Months' || pat.ageUnit==='Days' || (pat.age !== '' && pat.age !== null && pat.age !== undefined && Number(pat.age) < 18));
+      if(!isPediatric){
+        const scr = num('CREAT');
+        const ageY = (pat.age !== '' && pat.age !== null && pat.age !== undefined && Number(pat.age) >= 18) ? Number(pat.age) : 30;
+        const isF = pat.sex === 'Female';
+        const k = isF ? 0.7 : 0.9;
+        const a = isF ? -0.241 : -0.302;
+        const ratio = scr / k;
+        const egfr = 142 * Math.pow(Math.min(ratio, 1), a) * Math.pow(Math.max(ratio, 1), -1.200) * Math.pow(0.9938, ageY) * (isF ? 1.012 : 1.0);
+        r.EGFR = Math.round(egfr).toString();
+      }
     }
     // Auto-ensure prerequisite component tests exist whenever a calculated ratio (ACR, UPCR, etc.) is ordered
     const RATIO_DEPS = {
@@ -2794,8 +2859,8 @@
     if(visit.tests.includes('MENTZ') && num('MCV')!==null && num('RBC')>0) r.MENTZ = (num('MCV') / num('RBC')).toFixed(1);
     if(visit.tests.includes('AGAP') && num('NA')!==null && num('CL')!==null && num('HCO3')!==null) r.AGAP = (num('NA') - (num('CL') + num('HCO3'))).toFixed(1);
     if(visit.tests.includes('OSMOL') && num('NA')!==null && num('FBS')!==null){
-      const bunVal = num('BUN')!==null ? num('BUN') : (num('UREA')!==null ? num('UREA')/2.14 : 15);
-      r.OSMOL = Math.round(2 * num('NA') + (num('FBS') / 18) + (bunVal / 2.8)).toString();
+      const bunVal = num('BUN')!==null ? num('BUN') : (num('UREA')!==null ? num('UREA')/2.14 : null);
+      if(bunVal !== null) r.OSMOL = Math.round(2 * num('NA') + (num('FBS') / 18) + (bunVal / 2.8)).toString();
     }
     if(visit.tests.includes('LDLHDL') && num('LDL')!==null && num('HDL')>0) r.LDLHDL = (num('LDL') / num('HDL')).toFixed(2);
     if(visit.tests.includes('TGHDL') && num('TG')!==null && num('HDL')>0) r.TGHDL = (num('TG') / num('HDL')).toFixed(2);
@@ -4189,8 +4254,8 @@
   function classifyTube(test){
     if(!test) return {id:'serum', name:'Serum Gold Top', cls:'serum'};
     if(['PT','PTCON','INR','PTT','DDIM','FIBR','LUPUS','PROTC','PROTS','ATIII'].includes(test.code) || test.dept==='Coagulation') return {id:'citrate', name:'Citrate Blue Top', cls:'citrate'};
-    if(test.dept==='Hematology' || test.code==='HBA1C' || test.code==='ESR' || test.code==='ACTH' || test.code==='PTH') return {id:'edta', name:'EDTA Purple Top', cls:'edta'};
-    if(['FBS','PPBS','RBS','OGTT','LACT'].includes(test.code)) return {id:'fluoride', name:'Fluoride Gray Top', cls:'edta'};
+    if(test.dept==='Hematology' || test.code==='HBA1C' || test.code==='ESR' || test.code==='ESR1' || test.code==='ESR2' || test.code==='ACTH' || test.code==='PTH') return {id:'edta', name:'EDTA Purple Top', cls:'edta'};
+    if(['FBS','PPBS','RBS','OGTT','OGTT_1H','OGTT_2H','LACT','LACTATE'].includes(test.code)) return {id:'fluoride', name:'Fluoride Gray Top', cls:'edta'};
     if(['URINE','STOOL','SEMEN','MALB','UCREAT','ACR','HPYL','MCULT','UCULT','SCULT','PCULT','OCCULT'].includes(test.code) || test.dept==='Clinical Pathology') return {id:'cup', name:'Sterile Cup', cls:'cup'};
     const bgTube = window.BIOGENIUS_TUBE_MAP && window.BIOGENIUS_TUBE_MAP[String(test.code||'').toUpperCase()];
     if(bgTube){
@@ -4443,10 +4508,17 @@
       const t = map[code];
       if(!t) return;
       const spec = resolveTestSpec(t, patient, visit);
-      const fl = evalFlag(val, spec);
-      const item = { code, name: t.name, val, unit: spec.unit || t.unit || '', refText: formatRefText(spec), flag: fl };
+      const flCode = evalFlag(val, t, patient, visit);
+      const isCrit = flCode === 'CRIT';
+      const flagObj = {
+        code: flCode,
+        critical: isCrit,
+        cls: flCode === 'HIGH' || isCrit ? 'flag-h' : (flCode === 'LOW' ? 'flag-l' : (flCode === 'ABNORMAL' || flCode === 'BORDERLINE' ? 'flag-h' : 'flag-n')),
+        text: isCrit ? 'CRITICAL' : (flCode === 'OK' ? 'NORMAL' : flCode)
+      };
+      const item = { code, name: t.name, val, unit: spec.unit || t.unit || '', refText: spec.refText || t.normalText || '', flag: flagObj };
       items.push(item);
-      if(fl && fl.critical) criticals.push(item);
+      if(isCrit) criticals.push(item);
     });
     return { items, criticals };
   }
@@ -6176,23 +6248,23 @@
           if(Array.isArray(v.reportLayout.order)) v.reportLayout.order = v.reportLayout.order.filter(k => k !== code);
           if(v.reportLayout.pages) delete v.reportLayout.pages[code];
         }
-        // Recalculate visit total cleanly
+        // Recalculate visit subtotal/net/total cleanly (respecting partner bundle pricing)
         const catMap = getCatalogMap();
-        const partner = v.partnerId ? (state.partners || []).find(p => p.id === v.partnerId) : null;
-        let newSub = 0;
-        (v.tests || []).forEach(c => {
-          const pPrice = (partner && partner.prices && partner.prices[c] !== undefined) ? Number(partner.prices[c]) : null;
-          const rPrice = (catMap[c] && catMap[c].price !== undefined) ? Number(catMap[c].price) : 0;
-          newSub += (pPrice !== null && Number.isFinite(pPrice)) ? pPrice : rPrice;
-        });
+        const newSub = calcVisitSubtotalForPartner(v.tests || [], v.partnerId || null);
         const disc = Number(v.discount || 0);
+        const newNet = Math.max(0, newSub - disc);
         v.subtotal = newSub;
-        v.total = Math.max(0, newSub - disc);
+        v.net = newNet;
+        v.total = newNet;
+        v.updatedAt = new Date().toISOString();
         runAutoFormulas(v);
         saveState();
+        if(typeof window.isElrahmaVisit === 'function' && window.isElrahmaVisit(v) && typeof window.rhSyncVisitToPortalInbox === 'function'){
+          window.rhSyncVisitToPortalInbox(v, false);
+        }
         renderBench();
         if(typeof renderVisits === 'function') renderVisits();
-        if(typeof rhRenderVisits === 'function') rhRenderVisits();
+        if(typeof window.rhRenderVisits === 'function') window.rhRenderVisits();
         const tName = (catMap[code] && catMap[code].name) ? catMap[code].name : code;
         toast(`تم حذف «${tName}» من الزيارة`, 'ok');
       }
@@ -7150,10 +7222,18 @@
           return;
         }
         if(!confirm(`استعادة النسخة الاحتياطية (${d.patients.length} مريض و ${d.visits.length} زيارة)؟ سيتم استبدال البيانات الحالية على هذا الجهاز.`)) return;
-        const keepGem = state.settings && (state.settings.geminiKey || state.settings.geminiApiKey);
+        const keepGemKey = state.settings && (state.settings.geminiApiKey || state.settings.geminiKey);
         state = Object.assign({}, state, d);
         window.state = state;
-        if(keepGem && state.settings && !state.settings.geminiKey) state.settings.geminiKey = keepGem;
+        if(keepGemKey && state.settings){
+          if(!state.settings.geminiApiKey) state.settings.geminiApiKey = keepGemKey;
+          if(!state.settings.geminiKey) state.settings.geminiKey = keepGemKey;
+        }
+        try{
+          localStorage.removeItem(AAHL_COL_SYNC_MAP_LS);
+          localStorage.removeItem(AAHL_COL_LAST_PULL_LS);
+        }catch(_){}
+        if(typeof window.scApplyCatalogOverrides === 'function') window.scApplyCatalogOverrides();
         saveState(); renderAll(); toast(`✅ تمت الاستعادة بنجاح (${d.visits.length} زيارة)`, 'ok');
       }catch(err){ toast('Could not parse JSON file', 'err'); }
     };
@@ -7293,23 +7373,25 @@
     v.partnerId = evPartnerIdState || null;
     v.partnerName = evPartnerIdState ? (getActivePartner(evPartnerIdState)?.name || 'Partner Lab') : null;
     const recalc = document.getElementById('evRecalcPrice')?.checked;
+    const isRh = (typeof window.isElrahmaVisit === 'function') ? window.isElrahmaVisit(v) : (v.partnerId === 'AL_RAHMA');
     if(recalc && (prevL2L !== v.labToLab || prevPid !== v.partnerId)){
       v.subtotal = calcVisitSubtotalForPartner(v.tests, v.partnerId);
+    }else if(isRh && (prevL2L !== v.labToLab || prevPid !== v.partnerId)){
+      v.subtotal = calcVisitSubtotalForPartner(v.tests, 'AL_RAHMA');
     }
     v.refDoc = document.getElementById('evRefDoc').value.trim() || 'Self';
     v.branch = document.getElementById('evBranch').value.trim() || 'Main Lab';
     v.discount = Math.max(0, Number(document.getElementById('evDiscount').value)||0);
     v.net = Math.max(0, (Number(v.subtotal)||0) - v.discount);
+    v.total = v.net;
     v.paid = Math.max(0, Number(document.getElementById('evPaid').value)||0);
     if(recalc && v.paid > v.net && v.labToLab && prevL2L !== v.labToLab){ v.paid = 0; }
     v.payMethod = document.getElementById('evPayMethod').value;
     v.notes = document.getElementById('evNotes').value.trim();
+    v.updatedAt = new Date().toISOString();
     saveState();
-    if(typeof isElrahmaVisit === 'function' && isElrahmaVisit(v)){
-      const rhSub = calcVisitSubtotalForPartner(v.tests, 'AL_RAHMA');
-      v.subtotal = rhSub;
-      v.total = Math.max(0, rhSub - Number(v.discount || 0));
-      if(typeof window.rhSyncVisitToPortalInbox === 'function') window.rhSyncVisitToPortalInbox(v, false);
+    if(isRh && typeof window.rhSyncVisitToPortalInbox === 'function'){
+      window.rhSyncVisitToPortalInbox(v, false);
     }
     closeModal('editVisitModal');
     renderAll();
@@ -7795,8 +7877,8 @@
     window.addEventListener('online', () => {
       const hasMainPending = lsGet('aahl_pending_cloud_sync') === '1';
       if(hasMainPending && typeof syncWithFirebase === 'function'){
-        syncWithFirebase(true, false).then(() => {
-          if(typeof toast === 'function') toast('☁️ عاد الإنترنت — تم رفع التعديلات المعلقة للسحابة تلقائياً!', 'ok');
+        syncWithFirebase(true, false).then((ok) => {
+          if(ok && typeof toast === 'function') toast('☁️ عاد الإنترنت — تم رفع التعديلات المعلقة للسحابة تلقائياً!', 'ok');
         }).catch(() => {});
       }else{
         triggerAutoPull();
@@ -9957,15 +10039,18 @@
     }
 
     // 6. Iron Studies: Serum Iron <= TIBC
-    const iron = num('IRON'), tibc = num('TIBC');
+    const iron = num('FE'), tibc = num('TIBC');
     if(iron !== null && tibc !== null && iron > tibc + 0.1){
-      addErr(['IRON','TIBC'], `Serum Iron (${iron}) > TIBC (${tibc}) — Transferrin Saturation would exceed 100%.`, `الحديد (${iron}) لا يمكن أن يكون أكبر من TIBC (${tibc}).`);
+      addErr(['FE','TIBC'], `Serum Iron (${iron}) > TIBC (${tibc}) — Transferrin Saturation would exceed 100%.`, `الحديد (${iron}) لا يمكن أن يكون أكبر من TIBC (${tibc}).`);
     }
 
-    // 7. Calcium: Ionized Calcium <= Total Calcium
+    // 7. Calcium: Ionized Calcium <= Total Calcium (CAION is mmol/L -> mg/dL = mmol/L * 4.0)
     const ca = num('CA'), caion = num('CAION');
-    if(ca !== null && caion !== null && caion > ca + 0.01){
-      addErr(['CA','CAION'], `Ionized Calcium (${caion}) > Total Calcium (${ca}) — impossible.`, `الكالسيوم المتأين (${caion}) لا يمكن أن يتجاوز الكالسيوم الكلي (${ca}).`);
+    if(ca !== null && caion !== null){
+      const caionMgDl = caion <= 4.0 ? (caion * 4.0) : caion;
+      if(caionMgDl > ca + 0.2){
+        addErr(['CA','CAION'], `Ionized Calcium (${caion} mmol/L ≈ ${caionMgDl.toFixed(1)} mg/dL) > Total Calcium (${ca} mg/dL) — impossible.`, `الكالسيوم المتأين (${caion}) لا يمكن أن يتجاوز الكالسيوم الكلي (${ca}).`);
+      }
     }
 
     // 8. Renal: BUN <= Urea
@@ -13337,12 +13422,14 @@
         if(!silent && typeof toast === 'function'){
           toast(`☁️ تم رفع ${sum.days} يوم (${sum.doneCases}/${sum.totalCases} مكتملة ✅) إلى السحابة بنجاح`, 'ok');
         }
+        return true;
       }catch(err){
         if(window.AAHL && window.AAHL.outbox) window.AAHL.outbox.enqueue('blockchain', 'portal');
         if(window.AAHL && window.AAHL.diag) window.AAHL.diag.warn('blockchain', 'Portal sync failed; queued in outbox', err);
         if(pushBtn) pushBtn.textContent = '☁️ مزامنة البوابة';
         if(statusEl) statusEl.innerHTML = `<span style="color:#fca5a5">⚠️ تعذّرت المزامنة (${bcEsc(err.message)}). تأكد من الإنترنت وقواعد Firestore Rules لمشروع aahl-lab.</span>`;
         if(!silent && typeof toast === 'function') toast('⚠️ فشل رفع بلوكتشين للسحابة: ' + (err && err.message ? err.message : 'تحقق من الإنترنت'), 'err');
+        return false;
       }
     }
 
@@ -13401,8 +13488,9 @@
     }
 
     window.__aahlSyncBlockchain = async function(silent){
-      await bcPushToFirebase(!!silent);
+      const pushed = await bcPushToFirebase(!!silent);
       await bcPullFromFirebase(true);
+      return pushed !== false;
     };
 
     document.getElementById('bcBtnCloudPush')?.addEventListener('click', () => bcPushToFirebase(false));
@@ -13589,10 +13677,42 @@
       return String((state && state.settings && state.settings.elrahmaPortalPin) || '2027').trim() || '2027';
     }
 
+    function resolvePartnerPortalFlag(baseValStr, test, pat, v, spec){
+      let flag = 'N';
+      if(typeof evalFlag === 'function'){
+        const f = evalFlag(baseValStr, test, pat, v);
+        if(f === 'CRIT'){
+          const num = (window.AAHL && window.AAHL.clinical && typeof window.AAHL.clinical.parseClinicalNumericResult === 'function')
+            ? window.AAHL.clinical.parseClinicalNumericResult(baseValStr)
+            : parseFloat(String(baseValStr || '').replace(/,/g, ''));
+          const cLo = (test && Array.isArray(test.crit) && test.crit[0] != null) ? Number(test.crit[0]) : null;
+          const cHi = (test && Array.isArray(test.crit) && test.crit[1] != null) ? Number(test.crit[1]) : null;
+          const rLo = (spec && Array.isArray(spec.refArr) && spec.refArr[0] != null) ? Number(spec.refArr[0]) : null;
+          if(num !== null && !Number.isNaN(num)){
+            if(cLo !== null && num <= cLo) flag = 'CL';
+            else if(cHi !== null && num >= cHi) flag = 'CH';
+            else if(rLo !== null && num < rLo) flag = 'CL';
+            else flag = 'CH';
+          }else{
+            flag = 'CH';
+          }
+        }else if(f === 'HIGH') flag = 'H';
+        else if(f === 'LOW') flag = 'L';
+        else if(f === 'ABNORMAL' || f === 'BORDERLINE') flag = 'A';
+      }
+      if(flag === 'N' && test && test.type !== 'numeric'){
+        const lowStr = String(baseValStr || '').toLowerCase();
+        if(/positive|reactive|detected|present|موجب|إيجابي|ايجابي/i.test(lowStr) && !/non-reactive|negative|not detected|سالب|سلبي/i.test(lowStr)){
+          flag = 'A';
+        }
+      }
+      return flag;
+    }
+
     function buildElrahmaPortalPayload(){
       const map = getCatalogMap();
       const rhVisits = ((typeof state !== 'undefined' ? state : window.state)?.visits || [])
-        .filter(v => isElrahmaVisit(v))
+        .filter(v => isElrahmaVisit(v) && v.status === 'approved')
         .sort((a, b) => String(b.createdAt || b.date || '').localeCompare(String(a.createdAt || a.date || '')));
 
       const readyVisits = [];
@@ -13609,18 +13729,24 @@
             const nestedObj = (resObj[code] && typeof resObj[code] === 'object') ? resObj[code] : null;
             const subVals = [];
             test.fields.forEach(fld => {
-              const fKey = code + '__' + fld.key;
-              const fVal = (nestedObj && nestedObj[fld.key] !== undefined && nestedObj[fld.key] !== null && String(nestedObj[fld.key]).trim() !== '')
-                ? nestedObj[fld.key]
+              const fk = fld.k || fld.key;
+              if(!fk) return;
+              const fKey = code + '__' + fk;
+              const fVal = (nestedObj && nestedObj[fk] !== undefined && nestedObj[fk] !== null && String(nestedObj[fk]).trim() !== '')
+                ? nestedObj[fk]
                 : resObj[fKey];
               if(fVal !== undefined && fVal !== null && String(fVal).trim() !== ''){
+                const valStr = String(fVal).trim();
+                const isDef = fld.def && valStr === String(fld.def).trim();
+                const isAbn = !isDef && !fld.isComment && /(positive|present|\+|high|abnormal|bacteria|yeast|trichomonas|ova|cyst|blood|ketone|glucose|protein|nitrite|turbid|cloudy|over\s*100|numerous|موجب|إيجابي)/i.test(valStr) && !/^(nil|absent|negative|normal|none|clear|0-1|0-2|0-3|few)/i.test(valStr);
                 subVals.push({
+                  code,
                   dept: test.dept || test.name || 'General',
-                  name: `${test.name} — ${fld.label}`,
-                  result: String(fVal).trim(),
+                  name: `${test.name} — ${fld.label || fk}`,
+                  result: valStr,
                   unit: fld.unit || '',
-                  ref: fld.normal || '',
-                  flag: 'N'
+                  ref: fld.ref || fld.normal || fld.def || '',
+                  flag: isAbn ? 'A' : 'N'
                 });
               }
             });
@@ -13642,21 +13768,10 @@
             ? `${baseValStr} (${String(numComp).trim()})`
             : baseValStr;
 
-          let flag = 'N';
-          if(typeof evalFlag === 'function'){
-            const f = evalFlag(baseValStr, test, pat, v);
-            if(f === 'HIGH' || f === 'CRIT') flag = 'H';
-            else if(f === 'LOW') flag = 'L';
-            else if(f === 'ABNORMAL') flag = 'A';
-          }
-          if(flag === 'N' && test.type !== 'numeric'){
-            const lowStr = baseValStr.toLowerCase();
-            if(/positive|reactive|detected|present|موجب/i.test(lowStr) && !/non-reactive|negative|not detected|سالب/i.test(lowStr)){
-              flag = 'A';
-            }
-          }
+          const flag = resolvePartnerPortalFlag(baseValStr, test, pat, v, spec);
 
           rows.push({
+            code,
             dept: test.dept || 'Laboratory Results',
             name: spec.name || test.name || code,
             result: displayVal,
@@ -13670,16 +13785,16 @@
         if(rows.length > 0){
           const breakdown = (typeof window.buildElrahmaPriceBreakdown === 'function')
             ? window.buildElrahmaPriceBreakdown(v.tests || [])
-            : { items: [], total: Number(v.total || 0) };
+            : { items: [], total: Number(v.net ?? v.total ?? 0) };
           readyVisits.push({
             visitId: v.id || '',
             orderId: v.elrahmaOrderId || '',
-            status: v.status || 'pending',
+            status: v.status || 'approved',
             patientName: pat.name || '—',
             age: pat.age != null ? String(pat.age) : '—',
             sex: pat.sex || '—',
             date: (v.date || v.createdAt || '').slice(0, 10),
-            total: Number(v.total || breakdown.total || 0),
+            total: Number(v.net ?? v.total ?? breakdown.total ?? 0),
             priceBreakdown: breakdown.items,
             rows
           });
@@ -13860,17 +13975,17 @@
     function renderElrahmaPriceModal(){
       const body = document.getElementById('rhPriceListBody');
       if(!body) return;
-      const p = getElrahmaPartner();
-      if(!p){ body.innerHTML = '<div style="padding:20px;color:#94a3b8;text-align:center">لم يتم العثور على قائمة أسعار الرحمة.</div>'; return; }
+      const p = (typeof getActiveL2LPartner === 'function' ? getActiveL2LPartner() : null) || getElrahmaPartner();
+      if(!p){ body.innerHTML = '<div style="padding:20px;color:#94a3b8;text-align:center">لم يتم العثور على قائمة أسعار الشريك.</div>'; return; }
       const q = (document.getElementById('rhPriceSearch')?.value || '').trim().toLowerCase();
       p.prices = p.prices || {};
       p.bundlePrices = p.bundlePrices || {};
 
-      let htmlRows = '<table style="width:100%;border-collapse:collapse;font-size:12.5px"><thead><tr style="background:#0f172a;color:#94a3b8;position:sticky;top:0"><th style="padding:8px 10px;text-align:right">النوع</th><th style="padding:8px 10px;text-align:right">الاسم / الكود</th><th style="padding:8px 10px;text-align:center">سعر المعمل</th><th style="padding:8px 10px;text-align:center">سعر الرحمة (PRICE 2026)</th></tr></thead><tbody>';
+      let htmlRows = `<table style="width:100%;border-collapse:collapse;font-size:12.5px"><thead><tr style="background:#0f172a;color:#94a3b8;position:sticky;top:0"><th style="padding:8px 10px;text-align:right">النوع</th><th style="padding:8px 10px;text-align:right">الاسم / الكود</th><th style="padding:8px 10px;text-align:center">سعر المعمل</th><th style="padding:8px 10px;text-align:center">سعر ${bcEsc(p.name || 'الشريك')} (${bcEsc(p.priceListName || 'PRICE 2026')})</th></tr></thead><tbody>`;
 
       if(typeof BUNDLES !== 'undefined' && Array.isArray(BUNDLES)){
         BUNDLES.forEach(b => {
-          if(partner && Array.isArray(partner.disabledBundles) && partner.disabledBundles.includes(b.id)) return;
+          if(p && Array.isArray(p.disabledBundles) && p.disabledBundles.includes(b.id)) return;
           const text = `${b.name} ${b.id}`.toLowerCase();
           if(q && !text.includes(q)) return;
           const cur = (p.bundlePrices[b.id] !== undefined) ? p.bundlePrices[b.id] : (b.price || 0);
@@ -13913,7 +14028,7 @@
     document.getElementById('rhPriceSearch')?.addEventListener('input', renderElrahmaPriceModal);
 
     document.getElementById('rhPriceSaveBtn')?.addEventListener('click', () => {
-      const p = getElrahmaPartner();
+      const p = (typeof getActiveL2LPartner === 'function' ? getActiveL2LPartner() : null) || getElrahmaPartner();
       if(!p) return;
       p.prices = p.prices || {};
       p.bundlePrices = p.bundlePrices || {};
@@ -13926,7 +14041,7 @@
         if(!isNaN(v) && v >= 0) p.prices[inp.dataset.rhTprice] = v;
       });
       saveState();
-      if(typeof toast === 'function') toast('تم حفظ تعديلات قائمة أسعار الرحمة (PRICE 2026) بنجاح');
+      if(typeof toast === 'function') toast(`تم حفظ تعديلات قائمة أسعار ${p.name || 'الشريك'} بنجاح`, 'ok');
       document.getElementById('rhPriceModal').style.display = 'none';
     });
 
@@ -14458,7 +14573,7 @@
         return rhPayload;
       }
       const map = getCatalogMap();
-      const pVisits = getPartnerVisitsAll(pid);
+      const pVisits = getPartnerVisitsAll(pid).filter(v => v && v.status === 'approved');
       const readyVisits = [];
 
       pVisits.forEach(v => {
@@ -14472,17 +14587,23 @@
           if(test.type === 'structured' && Array.isArray(test.fields)){
             const nestedObj = (resObj[code] && typeof resObj[code] === 'object') ? resObj[code] : null;
             test.fields.forEach(fld => {
-              const fVal = (nestedObj && nestedObj[fld.key] !== undefined && nestedObj[fld.key] !== null && String(nestedObj[fld.key]).trim() !== '')
-                ? nestedObj[fld.key]
-                : resObj[code + '__' + fld.key];
+              const fk = fld.k || fld.key;
+              if(!fk) return;
+              const fVal = (nestedObj && nestedObj[fk] !== undefined && nestedObj[fk] !== null && String(nestedObj[fk]).trim() !== '')
+                ? nestedObj[fk]
+                : resObj[code + '__' + fk];
               if(fVal !== undefined && fVal !== null && String(fVal).trim() !== ''){
+                const valStr = String(fVal).trim();
+                const isDef = fld.def && valStr === String(fld.def).trim();
+                const isAbn = !isDef && !fld.isComment && /(positive|present|\+|high|abnormal|bacteria|yeast|trichomonas|ova|cyst|blood|ketone|glucose|protein|nitrite|turbid|cloudy|over\s*100|numerous|موجب|إيجابي)/i.test(valStr) && !/^(nil|absent|negative|normal|none|clear|0-1|0-2|0-3|few)/i.test(valStr);
                 rows.push({
+                  code,
                   dept: test.dept || test.name || 'General',
-                  name: `${test.name} — ${fld.label}`,
-                  result: String(fVal).trim(),
+                  name: `${test.name} — ${fld.label || fk}`,
+                  result: valStr,
                   unit: fld.unit || '',
-                  ref: fld.normal || '',
-                  flag: 'N'
+                  ref: fld.ref || fld.normal || fld.def || '',
+                  flag: isAbn ? 'A' : 'N'
                 });
               }
             });
@@ -14499,18 +14620,9 @@
           const displayVal = (numComp !== undefined && numComp !== null && String(numComp).trim() !== '')
             ? `${baseValStr} (${String(numComp).trim()})`
             : baseValStr;
-          let flag = 'N';
-          if(typeof evalFlag === 'function'){
-            const f = evalFlag(baseValStr, test, pat, v);
-            if(f === 'HIGH' || f === 'CRIT') flag = 'H';
-            else if(f === 'LOW') flag = 'L';
-            else if(f === 'ABNORMAL') flag = 'A';
-          }
-          if(flag === 'N' && test.type !== 'numeric'){
-            const lowStr = baseValStr.toLowerCase();
-            if(/positive|reactive|detected|present|موجب/i.test(lowStr) && !/non-reactive|negative|not detected|سالب/i.test(lowStr)) flag = 'A';
-          }
+          const flag = resolvePartnerPortalFlag(baseValStr, test, pat, v, spec);
           rows.push({
+            code,
             dept: test.dept || 'Laboratory Results',
             name: spec.name || test.name || code,
             result: displayVal,
@@ -14524,7 +14636,7 @@
         if(rows.length > 0){
           readyVisits.push({
             visitId: v.id || '',
-            status: v.status || 'pending',
+            status: v.status || 'approved',
             patientName: pat.name || '—',
             age: pat.age != null ? String(pat.age) : '—',
             sex: pat.sex || '—',
@@ -14780,20 +14892,18 @@
   if(window.AAHL){
     if(window.AAHL.outbox){
       window.AAHL.outbox.registerExecutor('main-cloud', async () => {
-        await syncWithFirebase(true, false);
-        return true;
+        return (await syncWithFirebase(true, false)) === true;
       });
       window.AAHL.outbox.registerExecutor('blockchain', async () => {
         if(typeof window.__aahlSyncBlockchain === 'function'){
-          await window.__aahlSyncBlockchain(true);
-          return true;
+          return (await window.__aahlSyncBlockchain(true)) === true;
         }
         return false;
       });
       window.AAHL.outbox.registerExecutor('partner', async (meta) => {
         const pid = (meta && meta.partnerId) || 'AL_RAHMA';
         if(typeof window.partnerPushToFirebase === 'function'){
-          return await window.partnerPushToFirebase(pid, true, false);
+          return (await window.partnerPushToFirebase(pid, true, false)) === true;
         }
         return false;
       });
@@ -14809,8 +14919,12 @@
         saveState, renderAll, renderVisits, renderBench, renderPatientsDir,
         getPatient, getCatalogMap, getEffectiveTestPrice, getEffectiveBundlePrice,
         isBundleDisabledForPartner, toast, esc, switchView,
-        todayISO: () => new Date().toISOString().slice(0, 10),
+        todayISO: () => {
+          const d = new Date();
+          return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+        },
         lsGet, lsSet, syncWithFirebase, pullFromFirebase,
+        countVisitCompletedTests, deleteVisitFromFirebaseCloud, updateCloudSizeMeterUI,
         runAutoFormulas, evalFlag, resolveTestSpec, triggerBlobDownload,
         approveVisitSafely, resizeImageToBase64, preprocessForOcr,
         extractOcrMap, parseShorthandToMap, validateAndCorrectClinicalOcr,
