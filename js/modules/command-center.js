@@ -38,7 +38,13 @@
     { target:'PTCON',   name:'Prothrombin Concentration (%)',    expr:'Math.min(100, Math.max(5, 100 / Math.pow(PT / PT_CTRL, PT_ISI)))', cond:'PT > 0 && PT_CTRL > 0 && PT_ISI > 0', decimals:0, min:5, enabled:true },
     { target:'LDLHDL',  name:'LDL / HDL Ratio',                  expr:'LDL / HDL',                                cond:'HDL > 0',             decimals:2, min:0,    enabled:true },
     { target:'TGHDL',   name:'TG / HDL Ratio',                   expr:'TG / HDL',                                 cond:'HDL > 0',             decimals:2, min:0,    enabled:true },
-    { target:'FAI',     name:'Free Androgen Index (FAI)',        expr:'((TEST * 0.0347) / SHBG) * 100',           cond:'SHBG > 0',            decimals:1, min:0,    enabled:true }
+    { target:'FAI',     name:'Free Androgen Index (FAI)',        expr:'((TEST * 0.0347) / SHBG) * 100',           cond:'SHBG > 0',            decimals:1, min:0,    enabled:true },
+    { target:'NLR',     name:'Neutrophil / Lymphocyte Ratio (NLR)', expr:'NEUT / LYMPH',                          cond:'LYMPH > 0',           decimals:2, min:0,    enabled:true },
+    { target:'PLR',     name:'Platelet / Lymphocyte Ratio (PLR)',   expr:'(PLT * 100) / (WBC * LYMPH)',           cond:'WBC > 0 && LYMPH > 0', decimals:1, min:0,   enabled:true },
+    { target:'FIB4',    name:'FIB-4 Index (Liver Fibrosis)',        expr:'(AGE * AST) / (PLT * Math.sqrt(ALT))',  cond:'PLT > 0 && ALT > 0 && IS_ADULT > 0', decimals:2, min:0, enabled:true },
+    { target:'APRI',    name:'APRI Score (AST / PLT Ratio Index)',  expr:'((AST / AST_ULN) / PLT) * 100',         cond:'PLT > 0 && AST_ULN > 0', decimals:2, min:0, enabled:true },
+    { target:'QUICKI',  name:'QUICKI (Insulin Sensitivity Index)',  expr:'1 / (Math.log10(INS) + Math.log10(FBS))', cond:'INS > 0 && FBS > 0', decimals:3, min:0,   enabled:true },
+    { target:'CRCL',    name:'Creatinine Clearance (Cockcroft-Gault)', expr:'((140 - AGE) * WEIGHT) / (72 * CREAT) * (IS_FEMALE ? 0.85 : 1)', cond:'CREAT > 0 && WEIGHT > 0 && IS_ADULT > 0', decimals:0, min:0, enabled:true }
   ];
 
   const SIDEBAR_MODULES = [
@@ -127,10 +133,16 @@
       varMap.AGE = (pat.age !== '' && pat.age !== null && pat.age !== undefined && Number(pat.age) >= 18) ? Number(pat.age) : 30;
       varMap.IS_FEMALE = pat.sex === 'Female' ? 1 : 0;
       varMap.IS_ADULT = isPed ? 0 : 1;
+      varMap.AST_ULN = varMap.IS_FEMALE ? 32 : 40;
+      const wRaw = parseFloat((visit && visit.weight !== undefined && visit.weight !== '') ? visit.weight : pat.weight);
+      if(!isNaN(wRaw) && wRaw > 0) varMap.WEIGHT = wRaw;
     } else {
       varMap.AGE = 30;
       varMap.IS_FEMALE = 0;
       varMap.IS_ADULT = 1;
+      varMap.AST_ULN = 40;
+      const wRaw = parseFloat(visit && visit.weight);
+      if(!isNaN(wRaw) && wRaw > 0) varMap.WEIGHT = wRaw;
     }
     // Run 2 passes so chained formulas (e.g. MCV -> MENTZ or LDL -> LDLHDL) resolve cleanly
     for(let pass = 0; pass < 2; pass++){
@@ -421,12 +433,12 @@
     const prevVals = {};
     varsBox.querySelectorAll('input[data-fvar]').forEach(inp => { prevVals[inp.dataset.fvar] = inp.value; });
     const sampleDefaults = {
-      HB:14, RBC:4.8, HCT:42, MCV:88, CHOL:210, HDL:45, LDL:135, TG:150,
-      TBIL:1.4, DBIL:0.4, TP:7.2, ALB:4.2, AST:35, ALT:28, UREA:32, BUN_VAL:15,
+      HB:14, RBC:4.8, HCT:42, MCV:88, PLT:250, WBC:7.5, CHOL:210, HDL:45, LDL:135, TG:150,
+      TBIL:1.4, DBIL:0.4, TP:7.2, ALB:4.2, AST:35, AST_ULN:40, ALT:28, UREA:32, BUN_VAL:15,
       CREAT:1.0, HBA1C:6.8, CA:9.2, FE:85, TIBC:320, FBS:110, INS:12,
       NEUT:65, LYMPH:25, NA:140, CL:102, HCO3:24, MALB:25, UPROT:120, UCREAT:100,
       PSA:4.5, FPSA:0.9, TEST:450, SHBG:40, PT:14.0, PT_CTRL:12.5, PT_ISI:1.0,
-      AGE:45, IS_FEMALE:0, IS_ADULT:1
+      AGE:45, WEIGHT:70, IS_FEMALE:0, IS_ADULT:1
     };
     varsBox.innerHTML = vars.length ? vars.map(v => {
       const val = prevVals[v] !== undefined ? prevVals[v] : (sampleDefaults[v] !== undefined ? sampleDefaults[v] : 10);

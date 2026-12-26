@@ -7326,6 +7326,168 @@ window.AAHL_DEFAULT_CATALOG = [
       "Positive"
     ],
     "normal": "Negative"
+  },
+  {
+    "code": "NLR",
+    "name": "Neutrophil / Lymphocyte Ratio (NLR)",
+    "dept": "Hematology",
+    "subGroup": "WHITE BLOOD CELL INDICES",
+    "method": "Calculated (NEUT / LYMPH)",
+    "panel": "CBC",
+    "type": "numeric",
+    "unit": "ratio",
+    "price": 0,
+    "ref": {
+      "M": [
+        1,
+        3
+      ],
+      "F": [
+        1,
+        3
+      ],
+      "C": [
+        0.5,
+        2.5
+      ]
+    },
+    "normalText": "1.0 - 3.0 (Normal) | > 3.0 (Inflammation/Stress)",
+    "formula": "NLR"
+  },
+  {
+    "code": "PLR",
+    "name": "Platelet / Lymphocyte Ratio (PLR)",
+    "dept": "Hematology",
+    "subGroup": "WHITE BLOOD CELL INDICES",
+    "method": "Calculated (PLT × 100 / (WBC × LYMPH))",
+    "panel": "CBC",
+    "type": "numeric",
+    "unit": "ratio",
+    "price": 0,
+    "ref": {
+      "M": [
+        50,
+        200
+      ],
+      "F": [
+        50,
+        200
+      ],
+      "C": [
+        40,
+        180
+      ]
+    },
+    "normalText": "50 - 200 (Adult)",
+    "formula": "PLR"
+  },
+  {
+    "code": "FIB4",
+    "name": "FIB-4 Index (Liver Fibrosis)",
+    "dept": "Clinical Chemistry",
+    "subGroup": "LIVER FUNCTION PROFILE",
+    "method": "Calculated (Age × AST) / (PLT × √ALT)",
+    "panel": "LFT",
+    "type": "numeric",
+    "unit": "index",
+    "price": 0,
+    "ref": {
+      "M": [
+        0,
+        1.3
+      ],
+      "F": [
+        0,
+        1.3
+      ],
+      "C": [
+        0,
+        1.3
+      ]
+    },
+    "normalText": "< 1.30 (Low Risk) | 1.30 - 2.67 (Indeterminate) | > 2.67 (High Risk)",
+    "formula": "FIB4"
+  },
+  {
+    "code": "APRI",
+    "name": "APRI Score (AST / PLT Ratio Index)",
+    "dept": "Clinical Chemistry",
+    "subGroup": "LIVER FUNCTION PROFILE",
+    "method": "Calculated ((AST / ULN) / PLT) × 100",
+    "panel": "LFT",
+    "type": "numeric",
+    "unit": "index",
+    "price": 0,
+    "ref": {
+      "M": [
+        0,
+        0.5
+      ],
+      "F": [
+        0,
+        0.5
+      ],
+      "C": [
+        0,
+        0.5
+      ]
+    },
+    "normalText": "< 0.5 (Low Risk) | 0.5 - 1.5 (Indeterminate) | > 1.5 (Cirrhosis Risk)",
+    "formula": "APRI"
+  },
+  {
+    "code": "QUICKI",
+    "name": "QUICKI (Insulin Sensitivity Index)",
+    "dept": "Immunology & Hormones",
+    "subGroup": "DIABETES & INSULIN RESISTANCE",
+    "method": "Calculated 1 / (log10(INS) + log10(FBS))",
+    "panel": "IR",
+    "type": "numeric",
+    "unit": "index",
+    "price": 0,
+    "ref": {
+      "M": [
+        0.33,
+        0.45
+      ],
+      "F": [
+        0.33,
+        0.45
+      ],
+      "C": [
+        0.33,
+        0.45
+      ]
+    },
+    "normalText": "> 0.33 (Normal Sensitivity) | < 0.33 (Insulin Resistance)",
+    "formula": "QUICKI"
+  },
+  {
+    "code": "CRCL",
+    "name": "Creatinine Clearance (Cockcroft-Gault)",
+    "dept": "Clinical Chemistry",
+    "subGroup": "RENAL FUNCTION PROFILE",
+    "method": "Calculated Cockcroft-Gault (Age, Weight, Sex, Cr)",
+    "panel": "RENAL_ADV",
+    "type": "numeric",
+    "unit": "mL/min",
+    "price": 0,
+    "ref": {
+      "M": [
+        97,
+        137
+      ],
+      "F": [
+        88,
+        128
+      ],
+      "C": [
+        90,
+        130
+      ]
+    },
+    "normalText": "M: 97-137 | F: 88-128 mL/min",
+    "formula": "CRCL"
   }
 ];
 

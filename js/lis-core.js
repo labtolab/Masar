@@ -2830,12 +2830,17 @@
     }
     // Auto-ensure prerequisite component tests exist whenever a calculated ratio (ACR, UPCR, etc.) is ordered
     const RATIO_DEPS = {
-      ACR:  ['MALB', 'UCREAT'],
-      UPCR: ['UPROT', 'UCREAT'],
-      AGR:  ['TP', 'ALB', 'GLOB'],
-      FPSAR:['PSA', 'FPSA'],
-      TSAT: ['FE', 'TIBC'],
-      HOMAIR:['FBS', 'INS']
+      ACR:   ['MALB', 'UCREAT'],
+      UPCR:  ['UPROT', 'UCREAT'],
+      AGR:   ['TP', 'ALB', 'GLOB'],
+      FPSAR: ['PSA', 'FPSA'],
+      TSAT:  ['FE', 'TIBC'],
+      HOMAIR:['FBS', 'INS'],
+      QUICKI:['FBS', 'INS'],
+      NLR:   ['NEUT', 'LYMPH'],
+      PLR:   ['PLT', 'WBC', 'LYMPH'],
+      FIB4:  ['AST', 'ALT', 'PLT'],
+      APRI:  ['AST', 'PLT']
     };
     Object.keys(RATIO_DEPS).forEach(rc => {
       if(visit.tests.includes(rc)){
@@ -2857,8 +2862,38 @@
       if(num('FBS')!==null && num('INS')!==null) r.HOMAIR = ((num('FBS') * num('INS')) / 405).toFixed(2);
       else if(r.HOMAIR!==undefined && (String(r.FBS??'').trim()==='' || String(r.INS??'').trim()==='')) delete r.HOMAIR;
     }
+    if(visit.tests.includes('QUICKI')){
+      if(num('FBS')>0 && num('INS')>0) r.QUICKI = (1 / (Math.log10(num('INS')) + Math.log10(num('FBS')))).toFixed(3);
+      else if(r.QUICKI!==undefined && (String(r.FBS??'').trim()==='' || String(r.INS??'').trim()==='')) delete r.QUICKI;
+    }
     if(visit.tests.includes('FPSAR') && num('FPSA')!==null && num('PSA')>0) r.FPSAR = ((num('FPSA') / num('PSA')) * 100).toFixed(1);
     if(visit.tests.includes('MENTZ') && num('MCV')!==null && num('RBC')>0) r.MENTZ = (num('MCV') / num('RBC')).toFixed(1);
+    if(visit.tests.includes('NLR') && num('NEUT')!==null && num('LYMPH')>0) r.NLR = (num('NEUT') / num('LYMPH')).toFixed(2);
+    if(visit.tests.includes('PLR') && num('PLT')!==null && num('WBC')>0 && num('LYMPH')>0) r.PLR = ((num('PLT') * 100) / (num('WBC') * num('LYMPH'))).toFixed(1);
+    if(visit.tests.includes('FIB4')){
+      const isPed = pat && (pat.ageUnit==='Months' || pat.ageUnit==='Days' || (pat.age !== '' && pat.age !== null && pat.age !== undefined && Number(pat.age) < 18));
+      if(!isPed && pat && num('AST')!==null && num('ALT')>0 && num('PLT')>0){
+        const ageY = (pat.age !== '' && pat.age !== null && pat.age !== undefined && Number(pat.age) >= 18) ? Number(pat.age) : 30;
+        r.FIB4 = ((ageY * num('AST')) / (num('PLT') * Math.sqrt(num('ALT')))).toFixed(2);
+      }else if(r.FIB4!==undefined && (isPed || String(r.AST??'').trim()==='' || String(r.ALT??'').trim()==='' || String(r.PLT??'').trim()==='')){
+        delete r.FIB4;
+      }
+    }
+    if(visit.tests.includes('APRI') && num('AST')!==null && num('PLT')>0){
+      const astUln = (pat && pat.sex === 'Female') ? 32 : 40;
+      r.APRI = (((num('AST') / astUln) / num('PLT')) * 100).toFixed(2);
+    }
+    if(visit.tests.includes('CRCL')){
+      const isPed = pat && (pat.ageUnit==='Months' || pat.ageUnit==='Days' || (pat.age !== '' && pat.age !== null && pat.age !== undefined && Number(pat.age) < 18));
+      const wt = parseFloat((visit.weight !== undefined && visit.weight !== '') ? visit.weight : (pat ? pat.weight : ''));
+      if(!isPed && pat && !isNaN(wt) && wt > 0 && num('CREAT')>0){
+        const ageY = (pat.age !== '' && pat.age !== null && pat.age !== undefined && Number(pat.age) >= 18) ? Number(pat.age) : 30;
+        const isF = pat.sex === 'Female';
+        r.CRCL = Math.round(Math.max(0, ((140 - ageY) * wt) / (72 * num('CREAT')) * (isF ? 0.85 : 1.0))).toString();
+      }else if(r.CRCL!==undefined && (isPed || isNaN(wt) || wt <= 0 || String(r.CREAT??'').trim()==='')){
+        delete r.CRCL;
+      }
+    }
     if(visit.tests.includes('AGAP') && num('NA')!==null && num('CL')!==null && num('HCO3')!==null) r.AGAP = (num('NA') - (num('CL') + num('HCO3'))).toFixed(1);
     if(visit.tests.includes('OSMOL') && num('NA')!==null && num('FBS')!==null){
       const bunVal = num('BUN')!==null ? num('BUN') : (num('UREA')!==null ? num('UREA')/2.14 : null);
@@ -3491,10 +3526,10 @@
 
   // Build logical display units for a visit (keeps CBC panel together as 1 unit, others individual)
   const SMART_CLINICAL_PANELS = [
-    { id:'LIVER',  prio:10, label:'Liver Function',          codes:['ALT','AST','DERITIS','ALP','GGT','TBIL','DBIL','IBIL','TP','ALB','GLOB','AGR'] },
-    { id:'KIDNEY', prio:20, label:'Kidney & Renal',          codes:['UREA','BUN','CREAT','BUNCR','EGFR','URIC','MALB','UCREAT','ACR','UPCR'] },
+    { id:'LIVER',  prio:10, label:'Liver Function',          codes:['ALT','AST','DERITIS','ALP','GGT','TBIL','DBIL','IBIL','TP','ALB','GLOB','AGR','FIB4','APRI'] },
+    { id:'KIDNEY', prio:20, label:'Kidney & Renal',          codes:['UREA','BUN','CREAT','BUNCR','EGFR','CRCL','URIC','MALB','UCREAT','ACR','UPCR'] },
     { id:'LIPID',  prio:30, label:'Lipid Profile',           codes:['CHOL','TG','HDL','LDL','VLDL','NONHDL','CHOLHDL','LDLHDL','TGHDL'] },
-    { id:'DIAB',   prio:40, label:'Diabetes & Glucose',      codes:['FBS','PPBS','RBS','HBA1C','INS','HOMAIR','CPEP'] },
+    { id:'DIAB',   prio:40, label:'Diabetes & Glucose',      codes:['FBS','PPBS','RBS','HBA1C','INS','HOMAIR','QUICKI','CPEP'] },
     { id:'ELEC',   prio:50, label:'Electrolytes & Minerals', codes:['NA','K','CL','HCO3','AGAP','OSMOL','CA','CAI','CACORR','PHOS','MG','ZN'] },
     { id:'IRON',   prio:60, label:'Iron & Anemia',           codes:['FE','TIBC','TSAT','FERR','B12','FOL','RETIC','MENTZ','ESR'] },
     { id:'CARD',   prio:70, label:'Cardiac & Pancreatic',    codes:['CK','CKMB','TROP','LDH','AMY','LIP'] },
@@ -4656,8 +4691,13 @@
     maybeAdd('UPCR', ['UPROT','UCREAT']);
     maybeAdd('CACORR', ['CA','ALB']);
     maybeAdd('HOMAIR', ['FBS','INS']);
+    maybeAdd('QUICKI', ['FBS','INS']);
     maybeAdd('FPSAR', ['FPSA','PSA']);
     maybeAdd('MENTZ', ['MCV','RBC']);
+    maybeAdd('NLR', ['NEUT','LYMPH']);
+    maybeAdd('PLR', ['PLT','WBC','LYMPH']);
+    maybeAdd('FIB4', ['AST','ALT','PLT']);
+    maybeAdd('APRI', ['AST','PLT']);
     maybeAdd('AGAP', ['NA','CL','HCO3']);
     maybeAdd('OSMOL', ['NA','FBS']);
     if(!dummy.tests.includes('LDLHDL') && (dummy.tests.includes('LDL') || (dummy.results.CHOL!==undefined && dummy.results.TG!==undefined)) && dummy.results.HDL!==undefined) dummy.tests.push('LDLHDL');

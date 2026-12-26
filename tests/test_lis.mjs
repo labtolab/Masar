@@ -392,13 +392,13 @@ test('PBKDF2-SHA256 auth-gate hashing, portal PIN SHA-256 hashing, and firestore
   assert.ok(!rulesText.includes('match /meta/{docId}'), 'firestore.rules must not have overlapping meta/{docId} wildcard');
 });
 
-test('catalog.js has 296 unique tests, valid bundles, and valid analyzer code map', () => {
+test('catalog.js has 302 unique tests, valid bundles, and valid analyzer code map', () => {
   const ctx = vm.createContext({ window: {} });
   vm.runInContext(read('catalog.js'), ctx);
   const cat = ctx.window.AAHL_DEFAULT_CATALOG;
-  assert.equal(cat.length, 296);
+  assert.equal(cat.length, 302);
   const codeSet = new Set(cat.map(t => t.code));
-  assert.equal(codeSet.size, 296, 'Duplicate test codes found in catalog.js');
+  assert.equal(codeSet.size, 302, 'Duplicate test codes found in catalog.js');
 
   const core = read('js/lis-core.js');
   const bm = core.match(/const BUNDLES = \[([\s\S]*?)\];/);
@@ -605,7 +605,7 @@ test('Full index.html boot executes all 9 domain modules with zero runtime error
   const mods = win.AAHL.listModules();
   assert.equal(mods.length, 9, `Expected 9 domain modules, got ${mods.length}`);
   assert.equal(win.AAHL.diag.getLogs('error').length, 0, 'Expected zero module boot errors in AAHL.diag');
-  assert.equal(Number(elMap.get('scStatTests').textContent), 296, 'Command Center must populate 296 catalog tests');
+  assert.equal(Number(elMap.get('scStatTests').textContent), 302, 'Command Center must populate 302 catalog tests');
   assert.ok(Number(elMap.get('scStatFormulas').textContent) >= 25, 'Command Center must populate >= 25 active formulas');
   assert.ok(String(elMap.get('diagModulesLbl').textContent).includes('9'), 'Diagnostics panel must display 9 active modules');
   assert.equal(typeof win.scInitControlCenter, 'function');
@@ -1058,7 +1058,7 @@ test('Wave 2 & 3: Security, persistence, sync, portal, and Service Worker audit 
   assert.ok(swJs.includes("req.mode === 'navigate'"), 'sw.js must restrict index.html fallback strictly to navigation requests');
 });
 
-test('All 29 catalog formula codes are registered in Command Center DEFAULT_FORMULAS and scRunCustomFormulas computes accurately', () => {
+test('All 35 catalog formula codes are registered in Command Center DEFAULT_FORMULAS and scRunCustomFormulas computes accurately', () => {
   const { html, win, ctx, elMap } = createDomHarnessForHtml('index.html');
   const extScripts = [...html.matchAll(/<script\s+[^>]*src="([^"]+)"[^>]*>/g)]
     .map(m => m[1].split('?')[0])
@@ -1070,22 +1070,33 @@ test('All 29 catalog formula codes are registered in Command Center DEFAULT_FORM
   // 1. Every formula in catalog.js must appear in DEFAULT_FORMULAS (Command Center)
   const ccSrc = read('js/modules/command-center.js');
   const catFormulas = win.AAHL_DEFAULT_CATALOG.filter(t => t.formula).map(t => t.formula);
-  assert.equal(catFormulas.length, 29, `Expected 29 catalog formula codes, got ${catFormulas.length}`);
+  assert.equal(catFormulas.length, 35, `Expected 35 catalog formula codes, got ${catFormulas.length}`);
   for(const code of catFormulas){
     assert.ok(ccSrc.includes(`target:'${code}'`), `DEFAULT_FORMULAS missing catalog formula ${code}`);
   }
-  assert.equal(Number(elMap.get('scStatFormulas').textContent), 29, 'Command Center formula count must show all 29 formulas');
+  assert.equal(Number(elMap.get('scStatFormulas').textContent), 35, 'Command Center formula count must show all 35 formulas');
 
-  // 2. Custom formula runner must unwrap parseClinicalNumericResult().num (no NaN bug)
-  win.state.customFormulas = {
-    NLR: { target: 'NLR', name: 'Neutrophil/Lymphocyte Ratio', expr: 'NEUT / LYMPH', cond: 'LYMPH > 0', decimals: 2, min: 0, enabled: true }
+  // 2. Verify all 6 newly added formulas via scRunCustomFormulas
+  win.state.customFormulas = {};
+  const vNew = {
+    tests: ['NEUT', 'LYMPH', 'WBC', 'PLT', 'AST', 'ALT', 'FBS', 'INS', 'CREAT', 'NLR', 'PLR', 'FIB4', 'APRI', 'QUICKI', 'CRCL'],
+    results: { NEUT: '70', LYMPH: '20', WBC: '8', PLT: '200', AST: '40', ALT: '25', FBS: '100', INS: '10', CREAT: '1.0' },
+    weight: 70
   };
-  const visitCustom = { tests: ['NEUT', 'LYMPH', 'NLR'], results: { NEUT: '70', LYMPH: '20' } };
-  win.scRunCustomFormulas(visitCustom, { age: 40, ageUnit: 'Years', sex: 'Male' });
-  assert.equal(visitCustom.results.NLR, '3.50', 'scRunCustomFormulas must compute 70 / 20 = 3.50');
+  win.scRunCustomFormulas(vNew, { age: 50, ageUnit: 'Years', sex: 'Male' });
+  assert.equal(vNew.results.NLR, '3.50', 'NLR = 70 / 20');
+  assert.equal(vNew.results.PLR, '125.0', 'PLR = (200 * 100) / (8 * 20)');
+  assert.equal(vNew.results.FIB4, '2.00', 'FIB4 = (50 * 40) / (200 * sqrt(25))');
+  assert.equal(vNew.results.APRI, '0.50', 'APRI = ((40 / 40) / 200) * 100');
+  assert.equal(vNew.results.QUICKI, '0.333', 'QUICKI = 1 / (log10(10) + log10(100))');
+  assert.equal(Number(vNew.results.CRCL), 88, 'Cockcroft-Gault 50y M 70kg Cr=1.0 should be 88');
+
+  // Missing weight must NOT fabricate CRCL
+  const vNoWt = { tests: ['CREAT', 'CRCL'], results: { CREAT: '1.0' } };
+  win.scRunCustomFormulas(vNoWt, { age: 50, ageUnit: 'Years', sex: 'Male' });
+  assert.equal(vNoWt.results.CRCL, undefined, 'CRCL must not be computed without patient weight');
 
   // 3. eGFR CKD-EPI 2021 via scRunCustomFormulas for adult male, adult female, and pediatric skip
-  win.state.customFormulas = {};
   const vMale = { tests: ['CREAT', 'EGFR'], results: { CREAT: '1.0' } };
   win.scRunCustomFormulas(vMale, { age: 45, ageUnit: 'Years', sex: 'Male' });
   assert.equal(Number(vMale.results.EGFR), 95, 'Adult male 45y Cr=1.0 CKD-EPI 2021 eGFR should be 95');
@@ -1094,9 +1105,11 @@ test('All 29 catalog formula codes are registered in Command Center DEFAULT_FORM
   win.scRunCustomFormulas(vFemale, { age: 45, ageUnit: 'Years', sex: 'Female' });
   assert.equal(Number(vFemale.results.EGFR), 71, 'Adult female 45y Cr=1.0 CKD-EPI 2021 eGFR should be 71');
 
-  const vChild = { tests: ['CREAT', 'EGFR'], results: { CREAT: '0.6' } };
+  const vChild = { tests: ['CREAT', 'AST', 'ALT', 'PLT', 'EGFR', 'FIB4', 'CRCL'], results: { CREAT: '0.6', AST: '30', ALT: '20', PLT: '250' }, weight: 30 };
   win.scRunCustomFormulas(vChild, { age: 10, ageUnit: 'Years', sex: 'Male' });
   assert.equal(vChild.results.EGFR, undefined, 'Pediatric eGFR must not be computed by adult CKD-EPI 2021');
+  assert.equal(vChild.results.FIB4, undefined, 'Pediatric FIB4 must not be computed by adult formula');
+  assert.equal(vChild.results.CRCL, undefined, 'Pediatric CRCL must not be computed by adult Cockcroft-Gault');
 });
 
 
