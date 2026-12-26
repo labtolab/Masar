@@ -2813,9 +2813,9 @@
       const bunVal = num('BUN')!==null ? num('BUN') : (num('UREA')!==null ? num('UREA')/2.14 : null);
       if(bunVal!==null) r.BUNCR = (bunVal / num('CREAT')).toFixed(1);
     }
-    if(visit.tests.includes('EGFR') && num('CREAT')>0 && pat){
-      const isPediatric = (pat.ageUnit==='Months' || pat.ageUnit==='Days' || (pat.age !== '' && pat.age !== null && pat.age !== undefined && Number(pat.age) < 18));
-      if(!isPediatric){
+    if(visit.tests.includes('EGFR')){
+      const isPediatric = pat && (pat.ageUnit==='Months' || pat.ageUnit==='Days' || (pat.age !== '' && pat.age !== null && pat.age !== undefined && Number(pat.age) < 18));
+      if(num('CREAT')>0 && pat && !isPediatric){
         const scr = num('CREAT');
         const ageY = (pat.age !== '' && pat.age !== null && pat.age !== undefined && Number(pat.age) >= 18) ? Number(pat.age) : 30;
         const isF = pat.sex === 'Female';
@@ -2824,6 +2824,8 @@
         const ratio = scr / k;
         const egfr = 142 * Math.pow(Math.min(ratio, 1), a) * Math.pow(Math.max(ratio, 1), -1.200) * Math.pow(0.9938, ageY) * (isF ? 1.012 : 1.0);
         r.EGFR = Math.round(egfr).toString();
+      }else if(r.EGFR !== undefined && (isPediatric || String(r.CREAT??'').trim()==='')){
+        delete r.EGFR;
       }
     }
     // Auto-ensure prerequisite component tests exist whenever a calculated ratio (ACR, UPCR, etc.) is ordered
@@ -4651,9 +4653,11 @@
     maybeAdd('BUNCR', ['UREA','CREAT']);
     maybeAdd('EGFR', ['CREAT']);
     maybeAdd('ACR', ['MALB','UCREAT']);
+    maybeAdd('UPCR', ['UPROT','UCREAT']);
     maybeAdd('CACORR', ['CA','ALB']);
     maybeAdd('HOMAIR', ['FBS','INS']);
     maybeAdd('FPSAR', ['FPSA','PSA']);
+    maybeAdd('MENTZ', ['MCV','RBC']);
     maybeAdd('AGAP', ['NA','CL','HCO3']);
     maybeAdd('OSMOL', ['NA','FBS']);
     if(!dummy.tests.includes('LDLHDL') && (dummy.tests.includes('LDL') || (dummy.results.CHOL!==undefined && dummy.results.TG!==undefined)) && dummy.results.HDL!==undefined) dummy.tests.push('LDLHDL');

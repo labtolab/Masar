@@ -32,6 +32,10 @@
     { target:'FPSAR',   name:'Free / Total PSA Ratio (%)',       expr:'(FPSA / PSA) * 100',                       cond:'PSA > 0',             decimals:1, min:0,    enabled:true },
     { target:'MENTZ',   name:'Mentzer Index (MCV / RBC)',        expr:'MCV / RBC',                                cond:'RBC > 0',             decimals:1, min:0,    enabled:true },
     { target:'AGAP',    name:'Anion Gap',                        expr:'NA - (CL + HCO3)',                         cond:'',                    decimals:1, min:null, enabled:true },
+    { target:'OSMOL',   name:'Serum Osmolality (Calc)',          expr:'2 * NA + (FBS / 18) + (BUN_VAL / 2.8)',    cond:'NA > 0 && FBS >= 0',  decimals:0, min:0,    enabled:true },
+    { target:'EGFR',    name:'eGFR (CKD-EPI 2021)',              expr:'142 * Math.pow(Math.min(CREAT / (IS_FEMALE ? 0.7 : 0.9), 1), (IS_FEMALE ? -0.241 : -0.302)) * Math.pow(Math.max(CREAT / (IS_FEMALE ? 0.7 : 0.9), 1), -1.2) * Math.pow(0.9938, AGE) * (IS_FEMALE ? 1.012 : 1)', cond:'CREAT > 0 && IS_ADULT > 0', decimals:0, min:0, enabled:true },
+    { target:'INR',     name:'INR (International Normalized Ratio)', expr:'Math.pow(PT / PT_CTRL, PT_ISI)',       cond:'PT > 0 && PT_CTRL > 0 && PT_ISI > 0', decimals:2, min:0, enabled:true },
+    { target:'PTCON',   name:'Prothrombin Concentration (%)',    expr:'Math.min(100, Math.max(5, 100 / Math.pow(PT / PT_CTRL, PT_ISI)))', cond:'PT > 0 && PT_CTRL > 0 && PT_ISI > 0', decimals:0, min:5, enabled:true },
     { target:'LDLHDL',  name:'LDL / HDL Ratio',                  expr:'LDL / HDL',                                cond:'HDL > 0',             decimals:2, min:0,    enabled:true },
     { target:'TGHDL',   name:'TG / HDL Ratio',                   expr:'TG / HDL',                                 cond:'HDL > 0',             decimals:2, min:0,    enabled:true },
     { target:'FAI',     name:'Free Androgen Index (FAI)',        expr:'((TEST * 0.0347) / SHBG) * 100',           cond:'SHBG > 0',            decimals:1, min:0,    enabled:true }
@@ -111,11 +115,22 @@
       const parsed = (window.AAHL && window.AAHL.clinical && typeof window.AAHL.clinical.parseClinicalNumericResult === 'function')
         ? window.AAHL.clinical.parseClinicalNumericResult(r[k])
         : parseFloat(String(r[k] ?? '').replace(/,/g, ''));
-      if(parsed !== null && !Number.isNaN(parsed)) varMap[k] = parsed;
+      const numVal = (parsed && typeof parsed === 'object') ? (!parsed.op ? parsed.num : NaN) : parsed;
+      if(numVal !== null && numVal !== undefined && !Number.isNaN(numVal)) varMap[k] = numVal;
     });
+    if(varMap.BUN !== undefined) varMap.BUN_VAL = varMap.BUN;
+    else if(varMap.UREA !== undefined) varMap.BUN_VAL = varMap.UREA / 2.14;
+    varMap.PT_CTRL = parseFloat(visit.ptControl || (state.settings && state.settings.ptControl) || 12.5) || 12.5;
+    varMap.PT_ISI = parseFloat(visit.ptIsi || (state.settings && state.settings.ptIsi) || 1.0) || 1.0;
     if(pat){
-      varMap.AGE = Number(pat.age) || 30;
+      const isPed = (pat.ageUnit === 'Months' || pat.ageUnit === 'Days' || (pat.age !== '' && pat.age !== null && pat.age !== undefined && Number(pat.age) < 18));
+      varMap.AGE = (pat.age !== '' && pat.age !== null && pat.age !== undefined && Number(pat.age) >= 18) ? Number(pat.age) : 30;
       varMap.IS_FEMALE = pat.sex === 'Female' ? 1 : 0;
+      varMap.IS_ADULT = isPed ? 0 : 1;
+    } else {
+      varMap.AGE = 30;
+      varMap.IS_FEMALE = 0;
+      varMap.IS_ADULT = 1;
     }
     // Run 2 passes so chained formulas (e.g. MCV -> MENTZ or LDL -> LDLHDL) resolve cleanly
     for(let pass = 0; pass < 2; pass++){
@@ -405,7 +420,14 @@
     // Keep previous typed values
     const prevVals = {};
     varsBox.querySelectorAll('input[data-fvar]').forEach(inp => { prevVals[inp.dataset.fvar] = inp.value; });
-    const sampleDefaults = { HB:14, RBC:4.8, HCT:42, CHOL:210, HDL:45, TG:150, TBIL:1.4, DBIL:0.4, TP:7.2, ALB:4.2, AST:35, ALT:28, UREA:32, CREAT:1.0, HBA1C:6.8, CA:9.2, FE:85, TIBC:320, FBS:110, INS:12, NEUT:65, LYMPH:25, NA:140, CL:102, HCO3:24 };
+    const sampleDefaults = {
+      HB:14, RBC:4.8, HCT:42, MCV:88, CHOL:210, HDL:45, LDL:135, TG:150,
+      TBIL:1.4, DBIL:0.4, TP:7.2, ALB:4.2, AST:35, ALT:28, UREA:32, BUN_VAL:15,
+      CREAT:1.0, HBA1C:6.8, CA:9.2, FE:85, TIBC:320, FBS:110, INS:12,
+      NEUT:65, LYMPH:25, NA:140, CL:102, HCO3:24, MALB:25, UPROT:120, UCREAT:100,
+      PSA:4.5, FPSA:0.9, TEST:450, SHBG:40, PT:14.0, PT_CTRL:12.5, PT_ISI:1.0,
+      AGE:45, IS_FEMALE:0, IS_ADULT:1
+    };
     varsBox.innerHTML = vars.length ? vars.map(v => {
       const val = prevVals[v] !== undefined ? prevVals[v] : (sampleDefaults[v] !== undefined ? sampleDefaults[v] : 10);
       return '<div class="field" style="margin:0"><label style="font-size:11px;font-family:monospace">' + esc(v) + '</label><input type="number" step="any" data-fvar="' + esc(v) + '" value="' + esc(val) + '"></div>';

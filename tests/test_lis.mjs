@@ -1058,6 +1058,47 @@ test('Wave 2 & 3: Security, persistence, sync, portal, and Service Worker audit 
   assert.ok(swJs.includes("req.mode === 'navigate'"), 'sw.js must restrict index.html fallback strictly to navigation requests');
 });
 
+test('All 29 catalog formula codes are registered in Command Center DEFAULT_FORMULAS and scRunCustomFormulas computes accurately', () => {
+  const { html, win, ctx, elMap } = createDomHarnessForHtml('index.html');
+  const extScripts = [...html.matchAll(/<script\s+[^>]*src="([^"]+)"[^>]*>/g)]
+    .map(m => m[1].split('?')[0])
+    .filter(s => !s.startsWith('http'));
+  for(const s of extScripts){
+    vm.runInContext(read(s), ctx, { filename: s });
+  }
+
+  // 1. Every formula in catalog.js must appear in DEFAULT_FORMULAS (Command Center)
+  const ccSrc = read('js/modules/command-center.js');
+  const catFormulas = win.AAHL_DEFAULT_CATALOG.filter(t => t.formula).map(t => t.formula);
+  assert.equal(catFormulas.length, 29, `Expected 29 catalog formula codes, got ${catFormulas.length}`);
+  for(const code of catFormulas){
+    assert.ok(ccSrc.includes(`target:'${code}'`), `DEFAULT_FORMULAS missing catalog formula ${code}`);
+  }
+  assert.equal(Number(elMap.get('scStatFormulas').textContent), 29, 'Command Center formula count must show all 29 formulas');
+
+  // 2. Custom formula runner must unwrap parseClinicalNumericResult().num (no NaN bug)
+  win.state.customFormulas = {
+    NLR: { target: 'NLR', name: 'Neutrophil/Lymphocyte Ratio', expr: 'NEUT / LYMPH', cond: 'LYMPH > 0', decimals: 2, min: 0, enabled: true }
+  };
+  const visitCustom = { tests: ['NEUT', 'LYMPH', 'NLR'], results: { NEUT: '70', LYMPH: '20' } };
+  win.scRunCustomFormulas(visitCustom, { age: 40, ageUnit: 'Years', sex: 'Male' });
+  assert.equal(visitCustom.results.NLR, '3.50', 'scRunCustomFormulas must compute 70 / 20 = 3.50');
+
+  // 3. eGFR CKD-EPI 2021 via scRunCustomFormulas for adult male, adult female, and pediatric skip
+  win.state.customFormulas = {};
+  const vMale = { tests: ['CREAT', 'EGFR'], results: { CREAT: '1.0' } };
+  win.scRunCustomFormulas(vMale, { age: 45, ageUnit: 'Years', sex: 'Male' });
+  assert.equal(Number(vMale.results.EGFR), 95, 'Adult male 45y Cr=1.0 CKD-EPI 2021 eGFR should be 95');
+
+  const vFemale = { tests: ['CREAT', 'EGFR'], results: { CREAT: '1.0' } };
+  win.scRunCustomFormulas(vFemale, { age: 45, ageUnit: 'Years', sex: 'Female' });
+  assert.equal(Number(vFemale.results.EGFR), 71, 'Adult female 45y Cr=1.0 CKD-EPI 2021 eGFR should be 71');
+
+  const vChild = { tests: ['CREAT', 'EGFR'], results: { CREAT: '0.6' } };
+  win.scRunCustomFormulas(vChild, { age: 10, ageUnit: 'Years', sex: 'Male' });
+  assert.equal(vChild.results.EGFR, undefined, 'Pediatric eGFR must not be computed by adult CKD-EPI 2021');
+});
+
 
 
 
