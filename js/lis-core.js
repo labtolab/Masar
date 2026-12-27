@@ -999,13 +999,15 @@
   async function pullCollectionsFromFirebase(forceFull){
     const base = getCloudBaseDocUrl();
     const lastPull = getLastColPullTs();
-    const canIncremental = !forceFull && !!lastPull && (countRealVisits(state.visits) > 0 || (state.patients || []).length > 3);
-    const sinceIso = canIncremental ? new Date(Math.max(0, (Date.parse(lastPull) || Date.now()) - 90000)).toISOString() : '';
+    const canIncremental = !forceFull && mainCloudPullDone && !!lastPull && (countRealVisits(state.visits) > 0 || (state.patients || []).length > 3);
+    // 30-minute overlap defends against PC/mobile clock skew on incremental 45s/focus pulls
+    const sinceIso = canIncremental ? new Date(Math.max(0, (Date.parse(lastPull) || Date.now()) - 30 * 60 * 1000)).toISOString() : '';
 
     async function fetchSmart(colName){
       if(canIncremental && sinceIso){
         const inc = await fetchFirestoreCollectionSince(colName, sinceIso).catch(() => ({ ok: false, items: [] }));
         if(inc.ok && !inc.capped) return inc;
+        if(inc.status === 401 || inc.status === 403) return inc;
       }
       return fetchFirestoreCollectionAll(colName).catch(() => ({ ok: false, items: [] }));
     }
@@ -1016,6 +1018,11 @@
       fetchSmart('patients'),
       fetchSmart('visits')
     ]);
+    const authRequired = !!(
+      (cfgRes && (cfgRes.status === 401 || cfgRes.status === 403)) ||
+      patRes.status === 401 || patRes.status === 403 ||
+      visRes.status === 401 || visRes.status === 403
+    );
     let cfgData = {};
     let cfgReached = false;
     if(cfgRes && cfgRes.ok){
@@ -1027,9 +1034,17 @@
       }catch(_){}
     }
     const hasCollectionData = (visRes.ok && visRes.items.length > 0) || (patRes.ok && patRes.items.length > 0) || cfgReached;
-    if(!hasCollectionData) return { reached: false, hasData: false, cloudData: null };
+    if(!hasCollectionData) return { reached: false, authRequired, hasData: false, cloudData: null };
     if(patRes.ok && visRes.ok){
-      setLastColPullTs(pullStartedAt);
+      let maxTs = 0;
+      const trackTs = (obj) => {
+        if(!obj) return;
+        const t = Math.max(Date.parse(obj.updatedAt || '') || 0, Date.parse(obj.approvedAt || '') || 0);
+        if(t > maxTs && t <= Date.now() + 5 * 60 * 1000) maxTs = t;
+      };
+      (patRes.items || []).forEach(trackTs);
+      (visRes.items || []).forEach(trackTs);
+      setLastColPullTs(maxTs > 0 ? new Date(maxTs).toISOString() : pullStartedAt);
     }
     const cloudData = Object.assign({}, cfgData, {
       patients: patRes.ok ? patRes.items : [],
@@ -1042,6 +1057,7 @@
     saveColSyncedMap(syncMap);
     return {
       reached: true,
+      authRequired: false,
       hasData: (cloudData.visits.length > 0 || cloudData.patients.length > 0 || cfgReached),
       incremental: !!(patRes.incremental && visRes.incremental),
       fullyMigrated: Boolean(cfgData && cfgData.collectionsMigratedAt),
@@ -1519,11 +1535,13 @@
     let updated = 0;
     let totalChanges = 0;
     let cloudReached = false;
+    let authRequired = false;
     let colFullyMigrated = false;
     if(isCollectionsModeEnabled()){
       try{
-        const colRes = await pullCollectionsFromFirebase(!silent);
+        const colRes = await pullCollectionsFromFirebase(!silent || !mainCloudPullDone);
         if(colRes && colRes.reached) cloudReached = true;
+        if(colRes && colRes.authRequired) authRequired = true;
         if(colRes && colRes.fullyMigrated){
           colFullyMigrated = true;
           if(state.settings) state.settings.collectionsMigratedAt = (colRes.cloudData && colRes.cloudData.collectionsMigratedAt) || state.settings.collectionsMigratedAt || new Date().toISOString();
@@ -1540,6 +1558,7 @@
     if(!colFullyMigrated){
       try{
         const res = await fetch(getMainSnapshotUrl() + '?t=' + Date.now(), { cache: 'no-store' });
+        if(res.status === 401 || res.status === 403) authRequired = true;
         if(res.ok){
           cloudReached = true;
           const doc = await res.json();
@@ -1577,9 +1596,15 @@
     }
     if(lbl){
       const cnt = countRealVisits(state.visits) || state.visits.length;
-      lbl.textContent = cloudReached ? `Cloud: Synced (${cnt})` : `Offline (${cnt})`;
+      if(cloudReached) lbl.textContent = `Cloud: Synced (${cnt})`;
+      else if(authRequired) lbl.textContent = `🔒 Auth Required (${cnt})`;
+      else lbl.textContent = `Offline (${cnt})`;
     }
-    return { cloudReached, restored, updated, totalChanges };
+    if(authRequired && !cloudReached && typeof toast === 'function' && (!silent || !window._aahlAuthToastShown)){
+      window._aahlAuthToastShown = true;
+      toast('🔒 انتهت جلسة السحابة أو لم تسجّل الدخول — افتح الإعدادات واضغط تسجيل الدخول لـ Firebase لمزامنة الموبايل والكمبيوتر', 'err');
+    }
+    return { cloudReached, authRequired, restored, updated, totalChanges };
   }
 
   let _syncInFlight = false;
@@ -1644,8 +1669,13 @@
       if(!pullRes.cloudReached && !force){
         try{ lsSet('aahl_pending_cloud_sync', '1'); }catch(_){}
         if(btn){ btn.classList.remove('syncing'); btn.classList.add('offline'); }
-        if(lbl) lbl.textContent = `Offline · Pending (${state.visits.length})`;
-        if(!silent) toast('تعذر الوصول للسحابة — تم حفظ البيانات محلياً وستُرفع عند عودة الاتصال', '');
+        if(lbl) lbl.textContent = pullRes.authRequired ? `🔒 Auth Required (${state.visits.length})` : `Offline · Pending (${state.visits.length})`;
+        if(!silent) toast(
+          pullRes.authRequired
+            ? '🔒 لم يتم تسجيل الدخول لـ Firebase (أو انتهت الجلسة) — افتح الإعدادات واضغط تسجيل الدخول ثم أعد المزامنة'
+            : 'تعذر الوصول للسحابة — تم حفظ البيانات محلياً وستُرفع عند عودة الاتصال',
+          pullRes.authRequired ? 'err' : ''
+        );
         return false;
       }
       // EMPTY-OVERWRITE GUARD: never push 0 real visits over an existing cloud snapshot!

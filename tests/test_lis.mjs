@@ -1056,6 +1056,10 @@ test('Wave 2 & 3: Security, persistence, sync, portal, and Service Worker audit 
   const swJs = read('sw.js');
   assert.ok(swJs.includes('firebaseapp.com') && swJs.includes('accounts.google.com'), 'sw.js must bypass Firebase/Google Auth hosts');
   assert.ok(swJs.includes("req.mode === 'navigate'"), 'sw.js must restrict index.html fallback strictly to navigation requests');
+
+  assert.ok(coreJs.includes('pullCollectionsFromFirebase(!silent || !mainCloudPullDone)'), 'First pull per session must always be a full pull so clock skew cannot hide PC work on mobile');
+  assert.ok(coreJs.includes('30 * 60 * 1000'), 'Incremental pull must use 30-minute overlap against device clock skew');
+  assert.ok(coreJs.includes('🔒 Auth Required'), 'pullFromFirebase/syncWithFirebase must surface 401/403 Auth Required instead of pretending to be Offline');
 });
 
 test('All 35 catalog formula codes are registered in Command Center DEFAULT_FORMULAS and scRunCustomFormulas computes accurately', () => {
