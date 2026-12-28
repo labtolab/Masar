@@ -667,6 +667,154 @@
     return { dateInfo, cases };
   }
 
+  const BC_NEG_RANGES = {
+    HBs: [12, 62],   // 0.12 .. 0.62 (Non-Reactive < 0.90)
+    HCV: [8, 58],    // 0.08 .. 0.58 (Non-Reactive < 0.90)
+    HIV: [10, 56],   // 0.10 .. 0.56 (Non-Reactive < 0.90)
+    WNV: [11, 64]    // 0.11 .. 0.64 (Non-Reactive < 0.90)
+  };
+
+  function bcShuffleInPlace(arr, rng){
+    const rand = (typeof rng === 'function') ? rng : Math.random;
+    for(let i = arr.length - 1; i > 0; i--){
+      const j = Math.floor(rand() * (i + 1));
+      const tmp = arr[i];
+      arr[i] = arr[j];
+      arr[j] = tmp;
+    }
+    return arr;
+  }
+
+  /**
+   * Fills required Blockchain virology/serology cells with realistic negative values:
+   * - Numeric ELISA assays (HBs, HCV, HIV, WNV) get varied, strictly non-repeating S/CO values (< 0.90)
+   *   with no duplicates within the same assay column AND no duplicates across the same patient row.
+   * - VDRL -> 'Negative', HCVPCR -> 'Not Detected'.
+   */
+  function bcFillCasesUniqueNegative(cases, opts){
+    const list = Array.isArray(cases) ? cases : [];
+    const o = Object.assign({
+      keys: BC_TESTS.map(t => t.k),
+      overwriteNegOnly: false,
+      targetIndices: null,
+      rng: Math.random
+    }, opts || {});
+    const targetSet = Array.isArray(o.targetIndices) ? new Set(o.targetIndices) : null;
+    const keyList = Array.isArray(o.keys) ? o.keys : BC_TESTS.map(t => t.k);
+
+    const usedByCol = {};
+    keyList.forEach(k => { usedByCol[k] = new Set(); });
+
+    // Record existing values in non-overwritten cells so new numbers never collide with existing ones
+    list.forEach((c, idx) => {
+      if(!c || !c.val) return;
+      const isTargeted = !targetSet || targetSet.has(idx);
+      keyList.forEach(k => {
+        const raw = String(c.val[k] || '').trim();
+        if(!raw) return;
+        const r = bcInterpret(k, raw);
+        const willOverwrite = isTargeted && o.overwriteNegOnly && r && r.kind === 'neg';
+        if(!willOverwrite){
+          const norm = (r && r.num) ? r.num : raw;
+          usedByCol[k].add(norm);
+        }
+      });
+    });
+
+    // Build shuffled candidate pools per numeric ELISA key
+    const pools = {};
+    Object.keys(BC_NEG_RANGES).forEach(k => {
+      const [lo, hi] = BC_NEG_RANGES[k];
+      const primary = [];
+      for(let n = lo; n <= hi; n++) primary.push((n / 100).toFixed(2));
+      const extended = [];
+      for(let n = 5; n <= 78; n++){
+        if(n < lo || n > hi) extended.push((n / 100).toFixed(2));
+      }
+      pools[k] = bcShuffleInPlace(primary, o.rng).concat(bcShuffleInPlace(extended, o.rng));
+    });
+
+    let extraSeq = 1;
+    function nextUniqueNumFor(k, rowUsed){
+      const colUsed = usedByCol[k] || (usedByCol[k] = new Set());
+      const pool = pools[k] || [];
+      // 1st pass: unique both in this test column AND in this patient row
+      for(let i = 0; i < pool.length; i++){
+        const cand = pool[i];
+        if(!colUsed.has(cand) && !rowUsed.has(cand)){
+          pool.splice(i, 1);
+          colUsed.add(cand);
+          rowUsed.add(cand);
+          return cand;
+        }
+      }
+      // 2nd pass: unique in this test column (even if large batch reused across rows)
+      for(let i = 0; i < pool.length; i++){
+        const cand = pool[i];
+        if(!colUsed.has(cand)){
+          pool.splice(i, 1);
+          colUsed.add(cand);
+          rowUsed.add(cand);
+          return cand;
+        }
+      }
+      // 3rd pass (>74 cases in one batch): 3-decimal precision in [0.061 .. 0.789], strictly < 0.90
+      while(extraSeq < 9000){
+        const milli = 61 + ((extraSeq * 37) % 728);
+        extraSeq++;
+        const cand = (milli / 1000).toFixed(3);
+        if(!colUsed.has(cand) && !rowUsed.has(cand)){
+          colUsed.add(cand);
+          rowUsed.add(cand);
+          return cand;
+        }
+      }
+      return '0.21';
+    }
+
+    let filled = 0;
+    let updatedCases = 0;
+    list.forEach((c, idx) => {
+      if(!c || !c.sel) return;
+      if(targetSet && !targetSet.has(idx)) return;
+      if(!c.val) c.val = {};
+      const rowUsed = new Set();
+      // Keep any non-overwritten values in this patient's row out of rowUsed collisions
+      keyList.forEach(k => {
+        const raw = String(c.val[k] || '').trim();
+        if(!raw) return;
+        const r = bcInterpret(k, raw);
+        const willOverwrite = o.overwriteNegOnly && r && r.kind === 'neg';
+        if(!willOverwrite){
+          rowUsed.add((r && r.num) ? r.num : raw);
+        }
+      });
+
+      let caseTouched = false;
+      keyList.forEach(k => {
+        if(!c.sel[k]) return;
+        const existing = String(c.val[k] || '').trim();
+        if(existing !== ''){
+          if(!o.overwriteNegOnly) return;
+          const r = bcInterpret(k, existing);
+          if(!r || r.kind !== 'neg') return; // NEVER overwrite Reactive / Equivocal / Positive!
+        }
+        if(k === 'VDRL'){
+          c.val.VDRL = 'Negative';
+        }else if(k === 'HCVPCR'){
+          c.val.HCVPCR = 'Not Detected';
+        }else{
+          c.val[k] = nextUniqueNumFor(k, rowUsed);
+        }
+        filled++;
+        caseTouched = true;
+      });
+      if(caseTouched) updatedCases++;
+    });
+
+    return { filled, updatedCases };
+  }
+
   AAHL.clinical = Object.freeze({
     BC_TESTS,
     BC_VIRSET,
@@ -681,6 +829,7 @@
     evalFlag,
     collapseCbcTestDisplay,
     bcInterpret,
+    bcFillCasesUniqueNegative,
     bcParseDateParts,
     bcCaseStatus,
     bcBuildSmartRecText,

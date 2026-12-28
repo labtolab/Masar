@@ -11218,8 +11218,8 @@
         const hasWbRec  = /western\s*blot/i.test(cmt);
         const hasRepRec = /repeat/i.test(cmt);
         h += `<tr data-i="${i}" class="${rowCls}"><td><b>${i+1}</b><div style="font-size:10px">${st.flagged?'⚠️':(st.done?'✅':'⏳')}</div></td>` +
-             `<td class="code"><input type="text" data-f="code" value="${bcEsc(c.code)}" placeholder="126115588"></td>` +
-             `<td class="age"><input type="text" data-f="age" value="${bcEsc(c.age)}" placeholder="30"></td>`;
+             `<td class="code"><input type="text" data-f="code" enterkeyhint="next" value="${bcEsc(c.code)}" placeholder="126115588"></td>` +
+             `<td class="age"><input type="text" data-f="age" enterkeyhint="next" value="${bcEsc(c.age)}" placeholder="30"></td>`;
         BC_TESTS.forEach(t => {
           const on = !!(c.sel && c.sel[t.k]);
           const v = (c.val && c.val[t.k]) || '';
@@ -11227,9 +11227,9 @@
           if(t.k === 'VDRL'){
             h += `<select data-v="VDRL"${on ? '' : ' disabled'}><option value=""></option><option${v==='Negative'?' selected':''}>Negative</option><option${v==='Positive'?' selected':''}>Positive</option></select>`;
           }else if(t.k === 'HCVPCR'){
-            h += `<input type="text" list="bcHcvPcrOpts" data-v="HCVPCR" value="${bcEsc(v)}"${on ? '' : ' disabled'} placeholder="Not Detected" style="width:102px">`;
+            h += `<input type="text" list="bcHcvPcrOpts" data-v="HCVPCR" enterkeyhint="next" value="${bcEsc(v)}"${on ? '' : ' disabled'} placeholder="Not Detected" style="width:102px">`;
           }else{
-            h += `<input type="text" inputmode="decimal" data-v="${t.k}" value="${bcEsc(v)}"${on ? '' : ' disabled'} placeholder="0.00">`;
+            h += `<input type="text" inputmode="decimal" data-v="${t.k}" enterkeyhint="next" value="${bcEsc(v)}"${on ? '' : ' disabled'} placeholder="0.00">`;
           }
           h += `<div class="bc-live-slot" data-live="${t.k}">${on ? bcLiveBadgeHTML(t.k, v) : ''}</div></td>`;
         });
@@ -11243,6 +11243,7 @@
              `</td>`;
         h += `<td style="white-space:nowrap">` +
              `<button type="button" class="bc-btn ${allVirOn ? 'vir-on' : 'sec'} mini" data-act="vir" title="Toggle Virology Panel (HBs, HCV, HIV, VDRL)">${allVirOn ? '✓ Viruses' : '+ Viruses'}</button> ` +
+             `<button type="button" class="bc-btn sec mini" data-act="fill-neg-row" title="تعبئة تحاليل هذه الحالة سلبي بأرقام متفاوتة وغير مكررة">🎲</button> ` +
              `<button type="button" class="bc-btn teal mini" data-act="print1" title="Preview & Print this case">👁️</button> ` +
              `<button type="button" class="bc-btn danger mini" data-act="del" title="Delete case">✕</button>` +
              `</td></tr>`;
@@ -12860,25 +12861,103 @@
       bcSave();
       bcUpdateProgressAndHero();
     });
-    // Excel-like Enter key navigation across enabled result inputs
-    gridEl?.addEventListener('keydown', e => {
-      if(e.key !== 'Enter') return;
-      const inp = e.target.closest('input[data-v], select[data-v]');
-      if(!inp) return;
-      e.preventDefault();
-      const k = inp.dataset.v;
-      const allSameCol = Array.from(gridEl.querySelectorAll(`[data-v="${k}"]:not(:disabled)`));
-      const idx = allSameCol.indexOf(inp);
-      if(idx >= 0 && idx + 1 < allSameCol.length){
-        allSameCol[idx + 1].focus();
-        if(allSameCol[idx + 1].select) allSameCol[idx + 1].select();
-      }else{
+    // Smart Enter / NumpadEnter / Arrow navigation across Blockchain virology grid (Row mode or Column mode)
+    let bcEnterDir = 'row';
+    try{
+      const savedDir = localStorage.getItem('aahl_bc_enter_dir');
+      if(savedDir === 'col' || savedDir === 'row') bcEnterDir = savedDir;
+    }catch(_){}
+    function syncBcEnterDirBtn(){
+      const b = document.getElementById('bcBtnEnterDir');
+      if(!b) return;
+      b.textContent = bcEnterDir === 'col' ? '↵ Enter: عمودي ↓' : '↵ Enter: أفقي →';
+      b.classList.toggle('active', bcEnterDir === 'col');
+    }
+    syncBcEnterDirBtn();
+
+    function focusBcControl(el){
+      if(!el) return false;
+      el.focus();
+      if(typeof el.select === 'function' && el.tagName === 'INPUT') el.select();
+      if(typeof el.scrollIntoView === 'function'){
+        try{ el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }catch(_){}
+      }
+      return true;
+    }
+
+    function navigateBcGridOnEnter(inp, reverse){
+      if(!gridEl || !inp) return false;
+      const tr = inp.closest('tr[data-i]');
+      const fKey = inp.dataset.f;
+      const vKey = inp.dataset.v;
+
+      // Patient Code / Age inputs
+      if(fKey === 'code' || fKey === 'age'){
+        if(fKey === 'code' && !reverse){
+          const ageIn = tr && tr.querySelector('input[data-f="age"]');
+          if(ageIn) return focusBcControl(ageIn);
+        }
+        if(fKey === 'age' && reverse){
+          const codeIn = tr && tr.querySelector('input[data-f="code"]');
+          if(codeIn) return focusBcControl(codeIn);
+        }
+        if(!reverse && tr){
+          const firstRes = tr.querySelector('[data-v]:not(:disabled)');
+          if(firstRes) return focusBcControl(firstRes);
+        }
+        const allF = Array.from(gridEl.querySelectorAll(`input[data-f="${fKey}"]:not(:disabled)`));
+        const fi = allF.indexOf(inp);
+        const nxt = allF[fi + (reverse ? -1 : 1)];
+        return focusBcControl(nxt);
+      }
+
+      if(!vKey) return false;
+
+      if(bcEnterDir === 'row'){
+        // Horizontal (row-by-row): walk all enabled virology/test cells in DOM order (row 1 HBs -> HCV -> HIV -> VDRL -> WNV -> row 2 HBs ...)
         const allEnabled = Array.from(gridEl.querySelectorAll('[data-v]:not(:disabled)'));
         const gIdx = allEnabled.indexOf(inp);
-        if(gIdx >= 0 && gIdx + 1 < allEnabled.length){
-          allEnabled[gIdx + 1].focus();
-          if(allEnabled[gIdx + 1].select) allEnabled[gIdx + 1].select();
+        const target = allEnabled[gIdx + (reverse ? -1 : 1)];
+        return focusBcControl(target);
+      }
+
+      // Vertical (column-by-column): stay in same test column top-to-bottom, then wrap to TOP (or bottom if reverse) of next enabled column!
+      const allSameCol = Array.from(gridEl.querySelectorAll(`[data-v="${vKey}"]:not(:disabled)`));
+      const cIdx = allSameCol.indexOf(inp);
+      const nextInCol = allSameCol[cIdx + (reverse ? -1 : 1)];
+      if(nextInCol) return focusBcControl(nextInCol);
+
+      const testKeys = BC_TESTS.map(t => t.k);
+      const curColPos = testKeys.indexOf(vKey);
+      const step = reverse ? -1 : 1;
+      for(let pos = curColPos + step; pos >= 0 && pos < testKeys.length; pos += step){
+        const colEls = Array.from(gridEl.querySelectorAll(`[data-v="${testKeys[pos]}"]:not(:disabled)`));
+        if(colEls.length){
+          return focusBcControl(reverse ? colEls[colEls.length - 1] : colEls[0]);
         }
+      }
+      return false;
+    }
+
+    gridEl?.addEventListener('keydown', e => {
+      const isEnter = (e.key === 'Enter' || e.code === 'NumpadEnter');
+      const isVertArrow = (e.key === 'ArrowDown' || e.key === 'ArrowUp');
+      const inp = e.target.closest('input[data-v], select[data-v], input[data-f="code"], input[data-f="age"]');
+      if(!inp) return;
+
+      if(isEnter){
+        e.preventDefault();
+        navigateBcGridOnEnter(inp, !!e.shiftKey);
+        return;
+      }
+      // Up/Down arrows jump vertically between rows for text inputs (keep native select arrows on VDRL)
+      if(isVertArrow && inp.tagName === 'INPUT'){
+        e.preventDefault();
+        const attr = inp.dataset.v ? `data-v="${inp.dataset.v}"` : `data-f="${inp.dataset.f}"`;
+        const col = Array.from(gridEl.querySelectorAll(`input[${attr}]:not(:disabled)`));
+        const idx = col.indexOf(inp);
+        const nxt = col[idx + (e.key === 'ArrowDown' ? 1 : -1)];
+        focusBcControl(nxt);
       }
     });
     gridEl?.addEventListener('change', e => {
@@ -12896,7 +12975,12 @@
         c.val.VDRL = e.target.value;
         const slot = tr.querySelector('.bc-live-slot[data-live="VDRL"]');
         if(slot) slot.innerHTML = bcLiveBadgeHTML('VDRL', e.target.value);
+        const st = bcCaseStatus(c);
+        tr.className = st.flagged ? 'bc-row-flagged' : (st.done ? 'bc-row-done' : 'bc-row-pending');
+        const stIcon = tr.querySelector('td:first-child div');
+        if(stIcon) stIcon.textContent = st.flagged ? '⚠️' : (st.done ? '✅' : '⏳');
         bcSave();
+        bcUpdateProgressAndHero();
       }
     });
     gridEl?.addEventListener('click', e => {
@@ -12916,6 +13000,20 @@
         const allOn = BC_VIRSET.every(k => c.sel[k]);
         BC_VIRSET.forEach(k => { c.sel[k] = !allOn; if(allOn) c.val[k] = ''; });
         bcSave(); bcRenderGrid();
+      }else if(btn.dataset.act === 'fill-neg-row'){
+        const fillFn = window.AAHL && window.AAHL.clinical && window.AAHL.clinical.bcFillCasesUniqueNegative;
+        if(typeof fillFn === 'function'){
+          let r = fillFn(bcStore.draft.cases, { targetIndices: [idx], overwriteNegOnly: false });
+          if(r.filled === 0){
+            r = fillFn(bcStore.draft.cases, { targetIndices: [idx], overwriteNegOnly: true });
+          }
+          if(r.filled > 0){
+            bcSave(); bcRenderGrid();
+            if(typeof toast === 'function') toast(`🎲 تم تعبئة ${r.filled} تحليل سلبي للحالة ${c.code || ('#' + (idx + 1))} بأرقام متفاوتة`, 'ok');
+          }else if(typeof toast === 'function'){
+            toast('لا توجد تحاليل فارغة أو سلبية لإعادة توليدها في هذه الحالة', 'info');
+          }
+        }
       }else if(btn.dataset.act === 'print1'){
         const errs = bcValidateCases([c], bcStore.draft.date, bcStore.draft.ref0);
         bcShowErrors(errs);
@@ -13073,27 +13171,53 @@
       e.currentTarget.classList.toggle('active', bcFilterOnlyPending);
       bcRenderGrid();
     });
-    document.getElementById('bcBtnFillVdrlNeg')?.addEventListener('click', () => {
-      let filled = 0;
-      bcStore.draft.cases.forEach(c => {
-        if(!c || !c.sel) return;
-        if(!c.val) c.val = {};
-        BC_TESTS.forEach(t => {
-          if(!c.sel[t.k]) return;
-          if(String(c.val[t.k] || '').trim() !== '') return;
-          if(t.k === 'VDRL') c.val.VDRL = 'Negative';
-          else if(t.k === 'HCVPCR') c.val.HCVPCR = 'Not Detected';
-          else c.val[t.k] = 'Non-Reactive';
-          filled++;
-        });
-      });
-      if(filled){
-        bcSave(); bcRenderGrid();
-        if(typeof toast === 'function') toast(`⚡ Filled ${filled} empty test(s) as Non-Reactive / Negative`, 'ok');
-      }else{
-        if(typeof toast === 'function') toast('All required tests already have results', 'info');
+    document.getElementById('bcBtnEnterDir')?.addEventListener('click', () => {
+      bcEnterDir = (bcEnterDir === 'row') ? 'col' : 'row';
+      try{ localStorage.setItem('aahl_bc_enter_dir', bcEnterDir); }catch(_){}
+      syncBcEnterDirBtn();
+      if(typeof toast === 'function'){
+        toast(bcEnterDir === 'col' ? '↵ وضع Enter: عمودي (ينزل في نفس التحليل ثم يبدأ التحليل التالي من أول مريض)' : '↵ وضع Enter: أفقي (يتنقل بين تحاليل المريض ثم ينتقل للمريض التالي)', 'ok');
       }
     });
+
+    function runBcFillNegativeVaried(forceRegenerateNeg){
+      const fillFn = window.AAHL && window.AAHL.clinical && window.AAHL.clinical.bcFillCasesUniqueNegative;
+      if(typeof fillFn !== 'function') return { filled: 0, updatedCases: 0 };
+      const res = fillFn(bcStore.draft.cases, { overwriteNegOnly: !!forceRegenerateNeg });
+      if(res.filled > 0){
+        bcSave();
+        bcRenderGrid();
+      }
+      return res;
+    }
+
+    document.getElementById('bcBtnFillVdrlNeg')?.addEventListener('click', () => {
+      if(!bcStore.draft.cases.length){
+        if(typeof toast === 'function') toast('لا توجد حالات في الجدول حالياً', 'warn');
+        return;
+      }
+      let res = runBcFillNegativeVaried(false);
+      if(res.filled > 0){
+        if(typeof toast === 'function') toast(`🎲 تم تعبئة ${res.filled} نتيجة سلبية بأرقام متفاوتة وغير مكررة لـ ${res.updatedCases} حالة`, 'ok');
+        return;
+      }
+      // All cells already have values — allow regenerating fresh varied numbers for negative cells only (never touching Reactive/Equivocal!)
+      if(confirm('جميع التحاليل ممتلئة بالفعل.\nهل تريد إعادة توليد أرقام سلبية جديدة متفاوتة وغير مكررة للنتائج السلبية فقط (مع الحفاظ على أي نتائج موجبة أو مشكوك فيها كما هي)؟')){
+        res = runBcFillNegativeVaried(true);
+        if(res.filled > 0 && typeof toast === 'function'){
+          toast(`🎲 تم تحديث ${res.filled} نتيجة سلبية بأرقام جديدة متفاوتة وغير مكررة`, 'ok');
+        }
+      }
+    });
+
+    if(window.AAHL){
+      window.AAHL.bcGridHelpers = {
+        getEnterDir: () => bcEnterDir,
+        setEnterDir: (d) => { bcEnterDir = (d === 'col' ? 'col' : 'row'); syncBcEnterDirBtn(); },
+        navigateOnEnter: navigateBcGridOnEnter,
+        fillNegativeVaried: runBcFillNegativeVaried
+      };
+    }
     document.getElementById('bcClSelectRangeBtn')?.addEventListener('click', () => {
       const fromD = (document.getElementById('bcClFromDate')?.value || '').trim();
       const toD = (document.getElementById('bcClToDate')?.value || '').trim();

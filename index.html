@@ -3,16 +3,16 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>AAHL Lab — Clinical Laboratory Information System (LIS v4.62)</title>
+<title>AAHL Lab — Clinical Laboratory Information System (LIS v4.63)</title>
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles/tokens.css?v=4.62">
-<link rel="stylesheet" href="styles.css?v=4.62">
-<script src="catalog.js?v=4.62"></script>
+<link rel="stylesheet" href="styles/tokens.css?v=4.63">
+<link rel="stylesheet" href="styles.css?v=4.63">
+<script src="catalog.js?v=4.63"></script>
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#0f172a">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -21,7 +21,7 @@
   <link rel="apple-touch-icon" href="icon-192.png">
 </head>
 <body class="aahl-locked">
-<!-- ==================== AAHL LAB CLINICAL DUOTONE ICON SPRITE (LIS v4.62) ==================== -->
+<!-- ==================== AAHL LAB CLINICAL DUOTONE ICON SPRITE (LIS v4.63) ==================== -->
 <svg id="aahlIconSprite" xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
   <defs>
     <!-- Operations -->
@@ -239,7 +239,7 @@
         <div class="sb-brand-info sb-text">
           <div class="sb-brand-row">
             <h1 id="hdrLabName">AAHL Lab</h1>
-            <span class="badge-lis">LIS v4.62</span>
+            <span class="badge-lis">LIS v4.63</span>
           </div>
           <div class="sb-brand-sub">Command Pro · Live Sync</div>
         </div>
@@ -1093,7 +1093,8 @@
                   <div class="bc-quick-tools">
                     <input type="text" id="bcGridSearch" placeholder="🔎 Search code...">
                     <button type="button" class="bc-chip-btn" id="bcBtnOnlyPending">⏳ Pending Only</button>
-                    <button type="button" class="bc-chip-btn" id="bcBtnFillVdrlNeg" title="Fill all empty required tests with Non-Reactive / Negative / Not Detected">⚡ Fill Empty Negative</button>
+                    <button type="button" class="bc-chip-btn" id="bcBtnEnterDir" title="تبديل اتجاه زر Enter في الجدول (أفقي: مريض ← تحليل | عمودي: تحليل ↓ مريض)">↵ Enter: أفقي →</button>
+                    <button type="button" class="bc-chip-btn" id="bcBtnFillVdrlNeg" title="تعبئة كل النتائج الفارغة كسلبي بأرقام متفاوتة وغير مكررة (أقل من 0.90) + VDRL Negative">🎲 سلبي بأرقام متفاوتة</button>
                     <button type="button" class="bc-btn bc-save-res-btn mini" id="bcBtnSaveResultsTop" title="حفظ النتائج المُدخلة ونشرها فوراً على بوابة بلوكتشين بدون تكرار المطالبة">💾 حفظ النتائج للبوابة</button>
                   </div>
                 </div>
@@ -2074,7 +2075,7 @@
             </div>
           </div>
 
-          <!-- System Health, Offline Outbox & Firebase Diagnostics Monitor (LIS v4.62) -->
+          <!-- System Health, Offline Outbox & Firebase Diagnostics Monitor (LIS v4.63) -->
           <div class="card" id="systemDiagnosticsCard" style="margin-top:14px;border:1.5px solid rgba(16,185,129,0.35)">
             <div class="card-hdr">
               <div class="card-title">🩺 لوحة صحة النظام، طابور المزامنة الأوفلاين وفحص Firebase</div>
@@ -2085,7 +2086,7 @@
               </div>
             </div>
             <div class="diag-grid">
-              <div class="diag-tile"><div class="diag-lbl">الإصدار والمشروع</div><div class="diag-val" id="diagAppVersionLbl">LIS v4.62</div></div>
+              <div class="diag-tile"><div class="diag-lbl">الإصدار والمشروع</div><div class="diag-val" id="diagAppVersionLbl">LIS v4.63</div></div>
               <div class="diag-tile"><div class="diag-lbl">الوحدات المعمارية (Modules)</div><div class="diag-val" id="diagModulesLbl">—</div></div>
               <div class="diag-tile"><div class="diag-lbl">طابور المزامنة الأوفلاين (Outbox)</div><div class="diag-val" id="diagOutboxLbl">—</div></div>
               <div class="diag-tile"><div class="diag-lbl">سجل التنبيهات والأخطاء</div><div class="diag-val" id="diagErrorsLbl">—</div></div>
@@ -2923,26 +2924,26 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
   <div class="vas-grid" id="visitActionSheetGrid"></div>
 </div>
 
-<script src="js/shared/config.js?v=4.62"></script>
-<script src="js/shared/event-bus.js?v=4.62"></script>
-<script src="js/shared/clinical-engine.js?v=4.62"></script>
-<script src="js/shared/pdf-share.js?v=4.62"></script>
-<script src="js/shared/diagnostics.js?v=4.62"></script>
-<script src="js/modules/sync-outbox.js?v=4.62"></script>
-<script src="js/cloud-auth.js?v=4.62"></script>
-<script src="js/qr-code.js?v=4.62"></script>
-<script src="js/modules/storage-pwa.js?v=4.62"></script>
-<script src="js/modules/command-center.js?v=4.62"></script>
-<script src="js/modules/elrahma-inbox.js?v=4.62"></script>
-<script src="js/modules/cdss-guard.js?v=4.62"></script>
-<script src="js/modules/hdd-backup.js?v=4.62"></script>
-<script src="js/modules/v4-vault-qtv.js?v=4.62"></script>
-<script src="js/modules/diagnostics-panel.js?v=4.62"></script>
-<script src="js/modules/camera-grabber.js?v=4.62"></script>
-<script src="js/modules/batch-registration.js?v=4.62"></script>
-<script src="js/modules/micro-bench-editor.js?v=4.62"></script>
-<script src="js/lis-core.js?v=4.62"></script>
+<script src="js/shared/config.js?v=4.63"></script>
+<script src="js/shared/event-bus.js?v=4.63"></script>
+<script src="js/shared/clinical-engine.js?v=4.63"></script>
+<script src="js/shared/pdf-share.js?v=4.63"></script>
+<script src="js/shared/diagnostics.js?v=4.63"></script>
+<script src="js/modules/sync-outbox.js?v=4.63"></script>
+<script src="js/cloud-auth.js?v=4.63"></script>
+<script src="js/qr-code.js?v=4.63"></script>
+<script src="js/modules/storage-pwa.js?v=4.63"></script>
+<script src="js/modules/command-center.js?v=4.63"></script>
+<script src="js/modules/elrahma-inbox.js?v=4.63"></script>
+<script src="js/modules/cdss-guard.js?v=4.63"></script>
+<script src="js/modules/hdd-backup.js?v=4.63"></script>
+<script src="js/modules/v4-vault-qtv.js?v=4.63"></script>
+<script src="js/modules/diagnostics-panel.js?v=4.63"></script>
+<script src="js/modules/camera-grabber.js?v=4.63"></script>
+<script src="js/modules/batch-registration.js?v=4.63"></script>
+<script src="js/modules/micro-bench-editor.js?v=4.63"></script>
+<script src="js/lis-core.js?v=4.63"></script>
 <div id="microPrintHost"></div>
-<script src="js/auth-gate.js?v=4.62"></script>
+<script src="js/auth-gate.js?v=4.63"></script>
 </body>
 </html>

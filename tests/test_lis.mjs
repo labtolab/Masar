@@ -1499,5 +1499,126 @@ test('AAHL.elrahmaWorklist builds day-by-day Worklist archive, filters by status
   assert.ok(elMap.get('rhWlDaysStrip').innerHTML.includes('2026-12-27'), 'Day archive strip must render 2026-12-27 chip');
 });
 
+test('Blockchain Virology: bcFillCasesUniqueNegative generates varied strictly non-repeating negative values (< 0.90) & preserves reactive cases', () => {
+  const { win } = loadSharedModules();
+  const cl = win.AAHL.clinical;
+  assert.equal(typeof cl.bcFillCasesUniqueNegative, 'function');
+
+  // 1. 30 cases with full Virology + WNV + HCVPCR, plus 1 pre-existing Reactive HBs and 1 Equivocal HCV
+  const cases = Array.from({ length: 30 }, (_, i) => ({
+    code: String(126126200 + i),
+    age: '30',
+    sel: { HBs: true, HCV: true, HIV: true, VDRL: true, WNV: true, HCVPCR: i % 3 === 0 },
+    val: { HBs: '', HCV: '', HIV: '', VDRL: '', WNV: '', HCVPCR: '' }
+  }));
+  cases[0].val.HBs = '4.85'; // Reactive — must NEVER be overwritten
+  cases[1].val.HCV = '0.98'; // Equivocal — must NEVER be overwritten
+  cases[2].val.HIV = '0.25'; // Pre-existing negative — must not be duplicated by other rows
+
+  const r1 = plain(cl.bcFillCasesUniqueNegative(cases));
+  assert.ok(r1.filled > 100);
+  assert.equal(cases[0].val.HBs, '4.85', 'Existing Reactive HBs must be preserved');
+  assert.equal(cases[1].val.HCV, '0.98', 'Existing Equivocal HCV must be preserved');
+  assert.equal(cases[2].val.HIV, '0.25', 'Existing negative HIV must be preserved on initial fill');
+
+  for(const k of ['HBs', 'HCV', 'HIV', 'WNV']){
+    const colVals = new Set();
+    for(let i = 0; i < cases.length; i++){
+      const v = cases[i].val[k];
+      assert.ok(v !== '', `${k} must be filled on row ${i}`);
+      const interp = cl.bcInterpret(k, v);
+      assert.ok(interp, `${k} value ${v} must parse validly`);
+      if(!(i === 0 && k === 'HBs') && !(i === 1 && k === 'HCV')){
+        assert.equal(interp.kind, 'neg', `${k} row ${i} (${v}) must interpret as Non-Reactive`);
+        assert.ok(Number(v) > 0 && Number(v) < 0.90, `${k} row ${i} (${v}) must be numeric < 0.90`);
+      }
+      assert.equal(colVals.has(v), false, `Duplicate value ${v} found in column ${k}`);
+      colVals.add(v);
+    }
+  }
+  for(let i = 0; i < cases.length; i++){
+    assert.equal(cases[i].val.VDRL, 'Negative');
+    if(cases[i].sel.HCVPCR) assert.equal(cases[i].val.HCVPCR, 'Not Detected');
+    // Same patient should never get identical numbers across HBs/HCV/HIV/WNV
+    const rowNums = ['HBs', 'HCV', 'HIV', 'WNV'].map(k => cases[i].val[k]);
+    assert.equal(new Set(rowNums).size, 4, `Row ${i} must have 4 distinct numbers across assays, got ${rowNums.join(',')}`);
+  }
+
+  // 2. Regenerating negative cells only must still protect Reactive & Equivocal values
+  const r2 = plain(cl.bcFillCasesUniqueNegative(cases, { overwriteNegOnly: true }));
+  assert.ok(r2.filled > 100);
+  assert.equal(cases[0].val.HBs, '4.85', 'Regenerate must NEVER overwrite Reactive HBs');
+  assert.equal(cases[1].val.HCV, '0.98', 'Regenerate must NEVER overwrite Equivocal HCV');
+
+  // 3. Large 90-case batch must still guarantee 100% unique values per column and all < 0.90
+  const bigBatch = Array.from({ length: 90 }, (_, i) => ({
+    code: String(126200000 + i),
+    age: '28',
+    sel: { HBs: true, HCV: true, HIV: false, VDRL: false, WNV: false, HCVPCR: false },
+    val: { HBs: '', HCV: '', HIV: '', VDRL: '', WNV: '', HCVPCR: '' }
+  }));
+  cl.bcFillCasesUniqueNegative(bigBatch);
+  const bigHbs = new Set(bigBatch.map(c => c.val.HBs));
+  assert.equal(bigHbs.size, 90, '90-case batch must have 90 unique HBs values');
+  for(const v of bigHbs){
+    assert.ok(Number(v) > 0 && Number(v) < 0.90, `Large batch value ${v} must remain < 0.90`);
+  }
+});
+
+test('Blockchain Virology: Enter key navigates cleanly in both row mode and column mode with top-of-next-column wrapping', () => {
+  const { html, win, ctx, elMap } = createDomHarnessForHtml('index.html');
+  const ext = [...html.matchAll(/<script\s+[^>]*src="([^"]+)"[^>]*>/g)]
+    .map(m => m[1].split('?')[0])
+    .filter(s => !s.startsWith('http'));
+  for(const s of ext) vm.runInContext(read(s), ctx, { filename: s });
+
+  const helpers = win.AAHL.bcGridHelpers;
+  assert.ok(helpers, 'AAHL.bcGridHelpers must be exposed');
+
+  // Wire a minimal queryable mock grid for 2 rows × (HBs, HCV)
+  let focusedId = '';
+  const mkInp = (id, attrs, row) => ({
+    id, tagName: 'INPUT', dataset: attrs, disabled: false,
+    focus: () => { focusedId = id; },
+    select: () => {},
+    scrollIntoView: () => {},
+    closest: (sel) => (sel === 'tr[data-i]' ? row : null)
+  });
+  const r0 = { querySelector: (sel) => sel === '[data-v]:not(:disabled)' ? r0Hbs : (sel === 'input[data-f="age"]' ? r0Age : null) };
+  const r1 = { querySelector: (sel) => sel === '[data-v]:not(:disabled)' ? r1Hbs : (sel === 'input[data-f="age"]' ? r1Age : null) };
+  const r0Code = mkInp('r0-code', { f: 'code' }, r0);
+  const r0Age  = mkInp('r0-age',  { f: 'age'  }, r0);
+  const r0Hbs  = mkInp('r0-hbs',  { v: 'HBs'  }, r0);
+  const r0Hcv  = mkInp('r0-hcv',  { v: 'HCV'  }, r0);
+  const r1Code = mkInp('r1-code', { f: 'code' }, r1);
+  const r1Age  = mkInp('r1-age',  { f: 'age'  }, r1);
+  const r1Hbs  = mkInp('r1-hbs',  { v: 'HBs'  }, r1);
+  const r1Hcv  = mkInp('r1-hcv',  { v: 'HCV'  }, r1);
+
+  const gridEl = elMap.get('bcGrid');
+  gridEl.querySelectorAll = (sel) => {
+    if(sel === '[data-v]:not(:disabled)') return [r0Hbs, r0Hcv, r1Hbs, r1Hcv];
+    if(sel === '[data-v="HBs"]:not(:disabled)') return [r0Hbs, r1Hbs];
+    if(sel === '[data-v="HCV"]:not(:disabled)') return [r0Hcv, r1Hcv];
+    return [];
+  };
+
+  // Row mode (default): code -> age -> r0Hbs -> r0Hcv -> r1Hbs -> r1Hcv, and Shift+Enter back to r1Hbs
+  helpers.setEnterDir('row');
+  helpers.navigateOnEnter(r0Code, false); assert.equal(focusedId, 'r0-age');
+  helpers.navigateOnEnter(r0Age, false);  assert.equal(focusedId, 'r0-hbs');
+  helpers.navigateOnEnter(r0Hbs, false);  assert.equal(focusedId, 'r0-hcv');
+  helpers.navigateOnEnter(r0Hcv, false);  assert.equal(focusedId, 'r1-hbs');
+  helpers.navigateOnEnter(r1Hbs, false);  assert.equal(focusedId, 'r1-hcv');
+  helpers.navigateOnEnter(r1Hcv, true);   assert.equal(focusedId, 'r1-hbs');
+
+  // Column mode: r0Hbs -> r1Hbs -> wraps to TOP of next column (r0Hcv, NOT r1Hcv!) -> r1Hcv
+  helpers.setEnterDir('col');
+  helpers.navigateOnEnter(r0Hbs, false); assert.equal(focusedId, 'r1-hbs');
+  helpers.navigateOnEnter(r1Hbs, false); assert.equal(focusedId, 'r0-hcv', 'Bottom of HBs column must wrap to TOP of HCV column');
+  helpers.navigateOnEnter(r0Hcv, false); assert.equal(focusedId, 'r1-hcv');
+});
+
+
 
 
