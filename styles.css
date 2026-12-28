@@ -5838,3 +5838,149 @@ body.dark-mode .mbe-kb-btn.on{background:#0d9488;color:#fff;border-color:#14b8a6
 body.dark-mode .mbe-btn.sec{background:#334155;color:#f1f5f9}
 body.dark-mode .mbe-top-s{color:#5eead4}
 
+/* ==================== EL-RAHMA DAY-BY-DAY WORKLIST (v4.62) ==================== */
+.rh-wl-card{display:flex;flex-direction:column;gap:12px}
+.rh-wl-actions-top{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.rh-wl-day-nav{
+  display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;
+  padding:10px 12px;border-radius:12px;background:var(--bg,#f8fafc);border:1px solid var(--border,#cbd5e1);
+}
+.rh-wl-day-picker-group{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.rh-wl-mode-seg{
+  display:inline-flex;background:#e2e8f0;padding:3px;border-radius:10px;gap:3px;
+}
+.rh-wl-mode-btn{
+  border:none;background:transparent;color:#334155;font-family:inherit;font-size:12.5px;font-weight:800;
+  padding:7px 12px;border-radius:8px;cursor:pointer;transition:background .15s,color .15s;white-space:nowrap;
+}
+.rh-wl-mode-btn.active{background:#0f2342;color:#fff;box-shadow:0 2px 6px rgba(15,35,66,.22)}
+.rh-wl-days-strip-wrap{display:flex;align-items:center;gap:8px;min-width:0}
+.rh-wl-strip-lbl{font-size:12px;font-weight:800;color:var(--muted,#64748b);white-space:nowrap;flex-shrink:0}
+.rh-wl-days-strip{
+  display:flex;gap:7px;overflow-x:auto;padding:2px 2px 6px;flex:1;min-width:0;
+  scroll-snap-type:inline proximity;scrollbar-width:thin;
+}
+.rh-wl-day-chip{
+  flex:none;scroll-snap-align:start;display:inline-flex;align-items:center;gap:6px;
+  padding:6px 11px;border-radius:999px;border:1.5px solid var(--border,#cbd5e1);
+  background:var(--card,#fff);color:var(--text,#0f172a);font-family:inherit;font-size:12px;font-weight:700;
+  cursor:pointer;transition:border-color .15s,background .15s,color .15s;white-space:nowrap;
+}
+.rh-wl-day-chip:hover{border-color:#0d9488;background:rgba(13,148,136,.07)}
+.rh-wl-day-chip.active{background:#0d9488;border-color:#0d9488;color:#fff}
+.rh-wl-day-chip .wl-cnt{
+  background:rgba(15,23,42,.08);padding:1px 7px;border-radius:999px;font-size:11px;font-weight:800;
+}
+.rh-wl-day-chip.active .wl-cnt{background:rgba(255,255,255,.22);color:#fff}
+.rh-wl-day-chip .wl-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.rh-wl-day-chip .wl-dot.done{background:#10b981}
+.rh-wl-day-chip .wl-dot.pend{background:#f59e0b}
+.rh-wl-day-chip.active .wl-dot.done{background:#a7f3d0}
+.rh-wl-day-chip.active .wl-dot.pend{background:#fde68a}
+
+.rh-wl-filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.rh-wl-filters .l2l-search-inp{flex:1;min-width:210px}
+.rh-wl-chk-pill{
+  display:inline-flex;align-items:center;gap:6px;padding:7px 11px;border-radius:10px;
+  border:1px solid var(--border,#cbd5e1);background:var(--bg,#f8fafc);
+  font-size:12.5px;font-weight:700;color:var(--text,#0f172a);cursor:pointer;white-space:nowrap;
+}
+.rh-wl-chk-pill input{width:16px !important;height:16px !important;min-height:16px !important;padding:0 !important;accent-color:#0d9488}
+
+.rh-wl-tally-wrap{
+  display:flex;flex-wrap:wrap;gap:6px;align-items:center;
+  padding:9px 12px;border-radius:11px;background:rgba(13,148,136,.06);border:1px dashed rgba(13,148,136,.35);
+}
+.rh-wl-tally-lbl{font-size:12px;font-weight:800;color:#0f766e;margin-inline-end:4px}
+.rh-wl-tally-chip{
+  display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:8px;
+  border:1px solid rgba(13,148,136,.3);background:var(--card,#fff);color:var(--text,#0f172a);
+  font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;transition:all .14s;
+}
+.rh-wl-tally-chip b{color:#0d9488;font-weight:900}
+.rh-wl-tally-chip:hover,.rh-wl-tally-chip.active{background:#0d9488;color:#fff;border-color:#0d9488}
+.rh-wl-tally-chip:hover b,.rh-wl-tally-chip.active b{color:#fef08a}
+
+.rh-wl-sel-bar{
+  display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;
+  padding:8px 12px;border-radius:10px;background:#fef3c7;border:1px solid #f59e0b;color:#92400e;
+  font-size:12.5px;font-weight:800;
+}
+
+/* Responsive table region (Modern Web Guidance: sticky headers + container-query stacked layout) */
+.rh-wl-table-region{
+  overflow:auto;max-inline-size:100%;max-block-size:min(620px,74vh);
+  border:1px solid var(--border,#cbd5e1);border-radius:12px;background:var(--card,#fff);
+  container-type:inline-size;
+}
+.rh-wl-table-region:focus-visible{outline:2px solid #0d9488;outline-offset:2px}
+.rh-wl-tbl{width:100%;border-collapse:separate;border-spacing:0;font-size:13px}
+.rh-wl-tbl thead{position:sticky;inset-block-start:0;z-index:2}
+.rh-wl-tbl thead th{
+  background:#0f2342;color:#f8fafc;padding:10px 9px;font-weight:800;text-align:start;
+  border-block-end:2px solid #0d9488;white-space:nowrap;
+}
+.rh-wl-tbl tbody tr{transition:background .12s}
+.rh-wl-tbl tbody tr:hover{background:rgba(13,148,136,.05)}
+.rh-wl-tbl tbody tr.is-inbox{background:rgba(245,158,11,.06)}
+.rh-wl-tbl tbody th,
+.rh-wl-tbl tbody td{
+  padding:10px 9px;border-block-end:1px solid var(--border,#e2e8f0);vertical-align:top;
+}
+.rh-wl-tbl tbody th{font-weight:800;text-align:start;color:var(--text,#0f172a)}
+.rh-wl-test-pill{
+  display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:7px;margin:2px;
+  font-size:12px;font-weight:700;border:1px solid #cbd5e1;background:#f8fafc;color:#0f172a;
+}
+.rh-wl-test-pill.done{border-color:#86efac;background:#f0fdf4;color:#166534}
+.rh-wl-test-pill .wl-p-price{color:#b45309;font-weight:800;font-size:11px}
+.rh-wl-test-pill .wl-p-val{color:#0f766e;font-weight:800;font-size:11px}
+.rh-wl-badge{
+  display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;
+  font-size:11.5px;font-weight:800;white-space:nowrap;
+}
+.rh-wl-badge.ok{background:rgba(16,185,129,.16);color:#047857}
+.rh-wl-badge.rev{background:rgba(37,99,235,.14);color:#1d4ed8}
+.rh-wl-badge.pend{background:rgba(245,158,11,.18);color:#b45309}
+.rh-wl-badge.inbox{background:rgba(139,92,246,.16);color:#6d28d9}
+.rh-wl-empty{
+  text-align:center;padding:34px 18px;color:var(--muted,#64748b);font-size:13.5px;font-weight:600;
+}
+
+@container (width < 680px){
+  .rh-wl-tbl, .rh-wl-tbl thead, .rh-wl-tbl tbody, .rh-wl-tbl tr, .rh-wl-tbl th, .rh-wl-tbl td{display:block}
+  .rh-wl-tbl thead{display:none}
+  .rh-wl-tbl tbody tr{
+    margin:10px;border:1.5px solid var(--border,#cbd5e1);border-radius:12px;overflow:hidden;
+    background:var(--card,#fff);
+  }
+  .rh-wl-tbl tbody th{
+    background:rgba(15,35,66,.06);border-block-end:1px solid var(--border,#e2e8f0);
+  }
+  .rh-wl-tbl tbody td{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;padding:8px 10px}
+  .rh-wl-tbl tbody td::before{
+    content:attr(data-col-label);font-size:11.5px;font-weight:800;color:var(--muted,#64748b);
+  }
+}
+
+/* Dark mode for Day-by-Day Worklist */
+body.dark-mode .rh-wl-day-nav,
+body.dark-mode .rh-wl-chk-pill{background:#0f172a;border-color:#334155;color:#e2e8f0}
+body.dark-mode .rh-wl-mode-seg{background:#0f172a;border:1px solid #334155}
+body.dark-mode .rh-wl-mode-btn{color:#cbd5e1}
+body.dark-mode .rh-wl-mode-btn.active{background:#0d9488;color:#fff}
+body.dark-mode .rh-wl-day-chip{background:#0f172a;border-color:#334155;color:#e2e8f0}
+body.dark-mode .rh-wl-day-chip .wl-cnt{background:rgba(255,255,255,.1)}
+body.dark-mode .rh-wl-tally-wrap{background:rgba(20,184,166,.09);border-color:rgba(45,212,191,.32)}
+body.dark-mode .rh-wl-tally-lbl{color:#5eead4}
+body.dark-mode .rh-wl-tally-chip{background:#0f172a;border-color:#334155;color:#e2e8f0}
+body.dark-mode .rh-wl-table-region{background:#0f172a;border-color:#334155}
+body.dark-mode .rh-wl-tbl tbody th,
+body.dark-mode .rh-wl-tbl tbody td{border-block-end-color:#1e293b;color:#e2e8f0}
+body.dark-mode .rh-wl-test-pill{background:#1e293b;border-color:#334155;color:#f1f5f9}
+body.dark-mode .rh-wl-test-pill.done{background:rgba(16,185,129,.16);border-color:rgba(52,211,153,.4);color:#a7f3d0}
+body.dark-mode .rh-wl-test-pill .wl-p-price{color:#fde68a}
+body.dark-mode .rh-wl-test-pill .wl-p-val{color:#5eead4}
+body.dark-mode .rh-wl-sel-bar{background:rgba(245,158,11,.16);border-color:rgba(245,158,11,.45);color:#fde68a}
+
+

@@ -481,6 +481,79 @@
   }
 
 
+  function isVisitTestCompleted(v, code, map){
+    if(!v || !code) return false;
+    const resObj = (v.results && typeof v.results === 'object') ? v.results : {};
+    const mrObj = (v.microReports && typeof v.microReports === 'object') ? v.microReports : {};
+    const t = map && map[code];
+    const val = resObj[code];
+    if(t && (t.type === 'structured' || t.structured)){
+      if(val && typeof val === 'object'){
+        if(Object.values(val).some(x => x !== undefined && x !== null && String(x).trim() !== '')) return true;
+      }else if(typeof val === 'string' && val.trim() !== ''){
+        return true;
+      }
+      if(Array.isArray(t.fields) && t.fields.some(f => {
+        const fk = f && (f.k || f.key);
+        if(!fk) return false;
+        const fv = resObj[code + '__' + fk];
+        return fv !== undefined && fv !== null && String(fv).trim() !== '';
+      })) return true;
+      return false;
+    }
+    if(val && typeof val === 'object'){
+      if(Object.values(val).some(x => x !== undefined && x !== null && String(x).trim() !== '')) return true;
+    }else if(val !== undefined && val !== null && String(val).trim() !== ''){
+      return true;
+    }
+    const extra = resObj[code + '__num'];
+    if(extra !== undefined && extra !== null && String(extra).trim() !== '') return true;
+    const mr = mrObj[code];
+    if(mr && typeof mr === 'object' && (mr.bodyHtml || mr.summary || mr.org || mr.nogrowth)) return true;
+    return false;
+  }
+
+  function countVisitCompletedTests(v, map){
+    const tests = Array.isArray(v && v.tests) ? v.tests.filter(Boolean) : [];
+    const total = tests.length;
+    if(!total) return { done: 0, total: 0, pct: 0 };
+    const m = map || getCatalogMap();
+    let done = 0;
+    tests.forEach(c => {
+      if(isVisitTestCompleted(v, c, m)) done++;
+    });
+    return { done, total, pct: Math.round((done / total) * 100) };
+  }
+
+  function enforceVisitApprovalIntegrity(v, map, opts){
+    if(!v || typeof v !== 'object' || v.demo) return false;
+    if(v.status !== 'approved') return false;
+    const m = map || getCatalogMap();
+    const prog = countVisitCompletedTests(v, m);
+    if(prog.total === 0 || prog.done < prog.total){
+      v.status = prog.done > 0 ? 'review' : 'pending';
+      v.approvedAt = null;
+      v.approvedBy = null;
+      if(opts && opts.touchTimestamp){
+        v.updatedAt = new Date().toISOString();
+      }
+      return true;
+    }
+    return false;
+  }
+
+  function sanitizeAllVisitsApprovalIntegrity(touchTimestamp){
+    if(!state || !Array.isArray(state.visits)) return 0;
+    const map = getCatalogMap();
+    let repaired = 0;
+    state.visits.forEach(v => {
+      if(enforceVisitApprovalIntegrity(v, map, { touchTimestamp: !!touchTimestamp })){
+        repaired++;
+      }
+    });
+    return repaired;
+  }
+
   function approveVisitSafely(v, sourceLabel){
     if(!v) return false;
     const roleSel = document.getElementById('activeRoleSelect') || document.getElementById('userRoleSelect') || document.getElementById('roleSelect');
@@ -490,19 +563,13 @@
       logAudit('Blocked Approval Attempt (Reception)', v.id);
       return false;
     }
+    const tests = Array.isArray(v.tests) ? v.tests.filter(Boolean) : [];
+    if(!tests.length){
+      toast('⛔ لا يمكن الاعتماد — لا توجد تحاليل مسجلة في هذه الزيارة', 'err');
+      return false;
+    }
     const map = getCatalogMap();
-    const missing = (v.tests || []).filter(c => {
-      const t = map[c];
-      if(!t) return false;
-      const val = v.results && v.results[c];
-      if(t.type === 'structured'){
-        const hasObj = val && typeof val === 'object' && Object.values(val).some(x => String(x || '').trim() !== '');
-        const hasFlat = Array.isArray(t.fields) && t.fields.some(f => String((v.results || {})[c + '__' + (f.k || f.key)] || '').trim() !== '');
-        return !hasObj && !hasFlat;
-      }
-      const extra = v.results && v.results[c + '__num'];
-      return (val === undefined || val === null || String(val).trim() === '') && (!extra || String(extra).trim() === '');
-    });
+    const missing = tests.filter(c => !isVisitTestCompleted(v, c, map));
     if(missing.length){
       const names = missing.slice(0, 3).map(c => (map[c] && map[c].code) || c).join(', ') + (missing.length > 3 ? ` (+${missing.length - 3})` : '');
       toast(`⛔ لا يمكن الاعتماد — توجد ${missing.length} نتيجة ناقصة (${names})`, 'err');
@@ -541,9 +608,11 @@
   function isVisitEligibleForBatchAutoVerify(v, map){
     if(!v || v.status === 'approved' || !Array.isArray(v.tests) || !v.tests.length) return false;
     const p = getPatient(v.patientId);
+    let checked = 0;
     for(const c of v.tests){
       const t = map[c];
-      if(!t) continue;
+      if(!t) return false;
+      if(!isVisitTestCompleted(v, c, map)) return false;
       const val = v.results && v.results[c];
       if(t.type === 'structured'){
         const hasObj = val && typeof val === 'object' && Object.values(val).some(x => String(x || '').trim() !== '');
@@ -573,13 +642,15 @@
             }
           }
         }
+        checked++;
         continue;
       }
-      const extra = v.results && v.results[c + '__num'];
-      if((val === undefined || val === null || String(val).trim() === '') && (!extra || String(extra).trim() === '')) return false;
+      if(v.microReports && v.microReports[c] && !v.microReports[c].nogrowth) return false;
       const fl = evalFlag(val, t, p, v);
       if(fl !== 'OK') return false;
+      checked++;
     }
+    if(checked === 0) return false;
     const chk = validateClinicalLogic(v);
     if(chk.errors.length || chk.warnings.length) return false;
     return true;
@@ -857,6 +928,11 @@
           v.partnerName = 'الرحمة';
         }
       });
+      const repairedApproved = sanitizeAllVisitsApprovalIntegrity(true);
+      if(repairedApproved > 0){
+        try{ lsSet(STORAGE_KEY, JSON.stringify(state)); }catch(_){}
+        try{ lsSet('aahl_pending_cloud_sync', '1'); }catch(_){}
+      }
     }
   }
 
@@ -1243,6 +1319,9 @@
 
   function visitResultCount(v){
     if(!v) return 0;
+    if(Array.isArray(v.tests) && v.tests.length > 0){
+      return countVisitCompletedTests(v, getCatalogMap()).done;
+    }
     let cnt = 0;
     if(v.results && typeof v.results === 'object'){
       Object.keys(v.results).forEach(k => {
@@ -1281,8 +1360,60 @@
     return stScore + resCnt * 10 + mrCnt * 25 + (ts / 1e13);
   }
 
+  function normalizeIdentityName(s){
+    return String(s || '')
+      .trim()
+      .toLowerCase()
+      .replace(/[أإآ]/g, 'ا')
+      .replace(/ة/g, 'ه')
+      .replace(/ى/g, 'ي')
+      .replace(/\s+/g, ' ');
+  }
+
+  function areDistinctPatientsSameId(lp, cp){
+    if(!lp || !cp) return false;
+    const ln = normalizeIdentityName(lp.name);
+    const cn = normalizeIdentityName(cp.name);
+    if(lp.uid && cp.uid && String(lp.uid) !== String(cp.uid)){
+      if(!ln || !cn || ln !== cn) return true;
+    }
+    if(ln && cn && ln !== cn){
+      const lw = ln.split(' ').filter(w => w.length >= 2);
+      const cw = new Set(cn.split(' ').filter(w => w.length >= 2));
+      const sharedWord = lw.some(w => cw.has(w));
+      const lTs = Date.parse(lp.createdAt || '') || 0;
+      const cTs = Date.parse(cp.createdAt || '') || 0;
+      const timeDiff = (lTs && cTs) ? Math.abs(lTs - cTs) : 0;
+      if(!sharedWord && timeDiff > 3600000) return true;
+    }
+    return false;
+  }
+
+  function areDistinctVisitsSameId(lv, cv){
+    if(!lv || !cv) return false;
+    if(lv.uid && cv.uid && String(lv.uid) !== String(cv.uid)) return true;
+    if(lv.elrahmaOrderId && cv.elrahmaOrderId && String(lv.elrahmaOrderId) !== String(cv.elrahmaOrderId)) return true;
+    const lTs = Date.parse(lv.createdAt || '') || 0;
+    const cTs = Date.parse(cv.createdAt || '') || 0;
+    const timeDiff = (lTs && cTs) ? Math.abs(lTs - cTs) : 0;
+    if((!!lv.elrahmaOrderId !== !!cv.elrahmaOrderId) && (String(lv.partnerId || '') !== String(cv.partnerId || '') || timeDiff > 3600000)){
+      return true;
+    }
+    const lTests = new Set(Array.isArray(lv.tests) ? lv.tests.filter(Boolean) : []);
+    const cTests = new Set(Array.isArray(cv.tests) ? cv.tests.filter(Boolean) : []);
+    const hasTestOverlap = lTests.size === 0 || cTests.size === 0 || Array.from(lTests).some(t => cTests.has(t));
+    if(lv.patientId && cv.patientId && lv.patientId !== cv.patientId && (timeDiff > 300000 || !hasTestOverlap)){
+      return true;
+    }
+    if(timeDiff > 3600000 && (!hasTestOverlap || String(lv.partnerId || '') !== String(cv.partnerId || ''))){
+      return true;
+    }
+    return false;
+  }
+
   function mergeCloudSnapshotIntoState(cloudData){
-    if(!cloudData || typeof cloudData !== 'object') return { merged: false, restoredVisits: 0, updatedVisits: 0, totalChanges: 0 };
+    if(!cloudData || typeof cloudData !== 'object') return { merged: false, restoredVisits: 0, updatedVisits: 0, repairedVisits: 0, reassignedVisits: 0, totalChanges: 0 };
+    const catMap = getCatalogMap();
     const localReal = countRealVisits(state.visits);
     const cloudReal = countRealVisits(cloudData.visits);
 
@@ -1293,18 +1424,47 @@
     ]);
     state.deletedVisitIds = Array.from(delSet).slice(-500);
 
-    // Merge Patients (preserve all unique real patients; newer updatedAt wins so phone/name fixes sync!)
+    // Track highest sequence numbers across local, cloud, and deleted tombstones
+    let maxPSeq = Math.max(
+      1000,
+      Number((state.settings && state.settings.nextPatientSeq) || 1000),
+      Number((cloudData.settings && cloudData.settings.nextPatientSeq) || 1000)
+    );
+    const scanPatientSeq = (p) => {
+      const m = String((p && p.id) || '').match(/AAHL-(\d+)/);
+      if(m) maxPSeq = Math.max(maxPSeq, parseInt(m[1], 10));
+    };
+    (state.patients || []).forEach(scanPatientSeq);
+    (cloudData.patients || []).forEach(scanPatientSeq);
+
+    // Merge Patients (preserve all unique real patients; detect distinct-patient ID collisions and re-ID safely!)
     const pMap = new Map();
+    const allCloudPatIds = new Set((cloudData.patients || []).map(p => p && p.id).filter(Boolean));
     const localPatients = (localReal === 0 && cloudReal > 0)
       ? (state.patients || []).filter(p => p && !/^AAHL-100[123]$/.test(p.id))
       : (state.patients || []);
     localPatients.forEach(p => { if(p && p.id) pMap.set(p.id, p); });
+    const localPatientReId = new Map();
     let updatedPatients = 0;
+    let reassignedPatients = 0;
     (cloudData.patients || []).forEach(p => {
       if(p && p.id){
         const ex = pMap.get(p.id);
         if(!ex){
           pMap.set(p.id, p);
+          updatedPatients++;
+        }else if(areDistinctPatientsSameId(ex, p)){
+          // Collision: two different patients received the same AAHL-XXXX ID across devices. Keep cloud ID & re-ID local patient!
+          let newPid = '';
+          do{
+            maxPSeq += 1;
+            newPid = 'AAHL-' + maxPSeq;
+          }while(pMap.has(newPid) || allCloudPatIds.has(newPid));
+          const movedLocal = Object.assign({}, ex, { id: newPid, updatedAt: new Date().toISOString() });
+          pMap.set(newPid, movedLocal);
+          pMap.set(p.id, p);
+          localPatientReId.set(p.id, newPid);
+          reassignedPatients++;
           updatedPatients++;
         }else{
           const exTs = Date.parse(ex.updatedAt || '') || 0;
@@ -1320,59 +1480,146 @@
       }
     });
 
-    // Merge Visits (respect tombstones; newer updatedAt/approvedAt wins; tie-break by freshness; never overwrite filled cloud results with empty local visit!)
+    // Merge Visits (respect tombstones; detect distinct-visit ID collisions; never graft foreign results or invalid approved status!)
     const hasAnyReal = (localReal > 0 || cloudReal > 0);
     const vMap = new Map();
+    const localOnlyVisitIds = new Set();
     (state.visits || []).forEach(v => {
       if(!v || !v.id) return;
       if(delSet.has(v.id)) return;
       if(hasAnyReal && v.demo) return;
       vMap.set(v.id, v);
+      localOnlyVisitIds.add(v.id);
     });
+
+    let maxVSeq = Math.max(
+      0,
+      Number((state.settings && state.settings.nextVisitSeq) || 0),
+      Number((cloudData.settings && cloudData.settings.nextVisitSeq) || 0)
+    );
+    const scanVisitSeqId = (idStr) => {
+      const m = String(idStr || '').match(/^V-\d{4}-(\d+)$/);
+      if(m) maxVSeq = Math.max(maxVSeq, parseInt(m[1], 10));
+    };
+    (state.visits || []).forEach(v => v && scanVisitSeqId(v.id));
+    (cloudData.visits || []).forEach(v => v && scanVisitSeqId(v.id));
+    delSet.forEach(scanVisitSeqId);
+    const allCloudVisitIds = new Set((cloudData.visits || []).map(v => v && v.id).filter(Boolean));
+
+    function allocateFreshVisitId(refCreatedAt){
+      const refMs = Date.parse(refCreatedAt || '') || Date.now();
+      const d = new Date(refMs);
+      const ym = String(d.getFullYear()).slice(-2) + String(d.getMonth() + 1).padStart(2, '0');
+      let cand = '';
+      do{
+        maxVSeq += 1;
+        cand = `V-${ym}-${String(maxVSeq).padStart(3, '0')}`;
+      }while(vMap.has(cand) || delSet.has(cand) || allCloudVisitIds.has(cand));
+      return cand;
+    }
+
     let restoredVisits = 0;
     let updatedVisits = 0;
+    let reassignedVisits = 0;
+    let repairedVisits = 0;
     (cloudData.visits || []).forEach(cv => {
       if(!cv || !cv.id) return;
       if(delSet.has(cv.id)) return;
       if(hasAnyReal && cv.demo) return;
-      const lv = vMap.get(cv.id);
+      // Sanitize incoming cloud visit copy first so a previously corrupted cloud visit cannot outscore or re-corrupt local state
+      const cleanCv = Object.assign({}, cv);
+      const cvWasRepaired = enforceVisitApprovalIntegrity(cleanCv, catMap, { touchTimestamp: false });
+      if(cvWasRepaired) repairedVisits++;
+
+      const lv = vMap.get(cleanCv.id);
       if(!lv){
-        vMap.set(cv.id, cv);
+        vMap.set(cleanCv.id, cleanCv);
+        restoredVisits++;
+      }else if(areDistinctVisitsSameId(lv, cleanCv)){
+        // Collision: two distinct visits received the same V-YYMM-NNN across devices (e.g. PC vs Mobile).
+        // Preserve cloud visit under its ID and re-assign a fresh unused ID to the local visit so neither is lost or cross-contaminated!
+        localOnlyVisitIds.delete(cleanCv.id);
+        const newVid = allocateFreshVisitId(lv.createdAt);
+        const movedLv = Object.assign({}, lv, { id: newVid, updatedAt: new Date().toISOString() });
+        if(movedLv.patientId && localPatientReId.has(movedLv.patientId)){
+          movedLv.patientId = localPatientReId.get(movedLv.patientId);
+        }
+        vMap.set(newVid, movedLv);
+        vMap.set(cleanCv.id, cleanCv);
+        reassignedVisits++;
         restoredVisits++;
       }else{
+        localOnlyVisitIds.delete(cleanCv.id);
         const lvTs = visitEffectiveTs(lv);
-        const cvTs = visitEffectiveTs(cv);
+        const cvTs = visitEffectiveTs(cleanCv);
         const lvRes = visitResultCount(lv);
-        const cvRes = visitResultCount(cv);
+        const cvRes = visitResultCount(cleanCv);
         const lvScore = visitFreshnessScore(lv);
-        const cvScore = visitFreshnessScore(cv);
+        const cvScore = visitFreshnessScore(cleanCv);
         if(cvTs > lvTs){
-          vMap.set(cv.id, Object.assign({}, lv, cv));
+          const merged = Object.assign({}, lv, cleanCv);
+          if(enforceVisitApprovalIntegrity(merged, catMap, { touchTimestamp: true })) repairedVisits++;
+          vMap.set(cleanCv.id, merged);
           updatedVisits++;
         }else if(cvTs === lvTs && cvScore > lvScore){
-          vMap.set(cv.id, Object.assign({}, lv, cv));
+          const merged = Object.assign({}, lv, cleanCv);
+          if(enforceVisitApprovalIntegrity(merged, catMap, { touchTimestamp: true })) repairedVisits++;
+          vMap.set(cleanCv.id, merged);
           updatedVisits++;
         }else if(lvRes === 0 && cvRes > 0){
-          // Rescue finished results from another device even if local had a slightly newer metadata-only timestamp
-          const mergedV = Object.assign({}, lv, {
-            results: Object.assign({}, lv.results || {}, cv.results || {}),
-            microReports: Object.assign({}, lv.microReports || {}, cv.microReports || {}),
-            deptNotes: Object.assign({}, lv.deptNotes || {}, cv.deptNotes || {}),
-            status: (cv.status === 'approved' || (lv.status === 'pending' && cv.status === 'review')) ? cv.status : lv.status,
-            approvedAt: cv.approvedAt || lv.approvedAt || null,
-            approvedBy: cv.approvedBy || lv.approvedBy || null,
-            reportVersion: Math.max(Number(lv.reportVersion || 0), Number(cv.reportVersion || 0)) || undefined,
-            updatedAt: new Date().toISOString()
-          });
-          vMap.set(cv.id, mergedV);
-          updatedVisits++;
+          // Rescue finished results from another device ONLY for the same visit AND ONLY when cloud has results matching lv.tests!
+          const lvTests = Array.isArray(lv.tests) ? lv.tests.filter(Boolean) : [];
+          const cvHasRelevant = lvTests.some(c => isVisitTestCompleted(cleanCv, c, catMap));
+          if(cvHasRelevant){
+            const mergedV = Object.assign({}, lv, {
+              results: Object.assign({}, lv.results || {}, cleanCv.results || {}),
+              microReports: Object.assign({}, lv.microReports || {}, cleanCv.microReports || {}),
+              deptNotes: Object.assign({}, lv.deptNotes || {}, cleanCv.deptNotes || {}),
+              reportVersion: Math.max(Number(lv.reportVersion || 0), Number(cleanCv.reportVersion || 0)) || undefined,
+              updatedAt: new Date().toISOString()
+            });
+            const mProg = countVisitCompletedTests(mergedV, catMap);
+            const canBeApproved = cleanCv.status === 'approved' && mProg.total > 0 && mProg.done >= mProg.total;
+            mergedV.status = canBeApproved
+              ? 'approved'
+              : (mProg.done > 0 ? (lv.status === 'pending' || cleanCv.status === 'review' || cleanCv.status === 'approved' ? 'review' : lv.status) : lv.status);
+            mergedV.approvedAt = canBeApproved ? (cleanCv.approvedAt || lv.approvedAt || null) : null;
+            mergedV.approvedBy = canBeApproved ? (cleanCv.approvedBy || lv.approvedBy || null) : null;
+            vMap.set(cleanCv.id, mergedV);
+            updatedVisits++;
+          }
         }
       }
     });
 
+    // Repoint any remaining local-only visits whose local patient was re-ID'd due to a patient ID collision
+    if(localPatientReId.size > 0){
+      localOnlyVisitIds.forEach(vid => {
+        const lv = vMap.get(vid);
+        if(lv && lv.patientId && localPatientReId.has(lv.patientId)){
+          lv.patientId = localPatientReId.get(lv.patientId);
+          lv.updatedAt = new Date().toISOString();
+          reassignedVisits++;
+        }
+      });
+    }
+
+    // Final invariant sweep: guarantee NO merged non-demo visit remains 'approved' with missing/empty results
     const mergedVisits = Array.from(vMap.values()).sort((a, b) => (Date.parse(b.createdAt || '') || 0) - (Date.parse(a.createdAt || '') || 0));
+    mergedVisits.forEach(v => {
+      if(enforceVisitApprovalIntegrity(v, catMap, { touchTimestamp: true })){
+        repairedVisits++;
+      }
+    });
+
     state.patients = Array.from(pMap.values());
     state.visits = mergedVisits;
+
+    // Keep sequence counters monotonically ahead across all devices & tombstones
+    if(state.settings){
+      state.settings.nextPatientSeq = Math.max(Number(state.settings.nextPatientSeq || 1000), maxPSeq);
+      state.settings.nextVisitSeq = Math.max(Number(state.settings.nextVisitSeq || 0), maxVSeq);
+    }
 
     // Merge Partners (preserve custom partners & prices without losing defaults)
     if(Array.isArray(cloudData.partners) && cloudData.partners.length){
@@ -1461,7 +1708,14 @@
     if(cloudData.doctorRates && Object.keys(cloudData.doctorRates).length){
       state.doctorRates = Object.assign({}, cloudData.doctorRates, state.doctorRates || {});
     }
-    return { merged: true, restoredVisits, updatedVisits, totalChanges: restoredVisits + updatedVisits + updatedPatients + auxChanges };
+    return {
+      merged: true,
+      restoredVisits,
+      updatedVisits,
+      repairedVisits,
+      reassignedVisits: reassignedVisits + reassignedPatients,
+      totalChanges: restoredVisits + updatedVisits + repairedVisits + reassignedVisits + updatedPatients + auxChanges
+    };
   }
 
   // Fallback recovery: if Elrahma visits are missing locally, recover published Elrahma visits from lab_to_lab/elrahma
@@ -1480,6 +1734,7 @@
       const parsed = JSON.parse(raw);
       const pVisits = Array.isArray(parsed && parsed.visits) ? parsed.visits : [];
       if(!pVisits.length) return 0;
+      const catMap = getCatalogMap();
       const catByName = new Map((state.catalog || []).map(t => [String(t.name || '').toLowerCase(), t.code]));
       const existingIds = new Set((state.visits || []).map(v => v.id));
       const deletedIds = new Set(Array.isArray(state.deletedVisitIds) ? state.deletedVisitIds : []);
@@ -1505,22 +1760,23 @@
         (pv.rows || []).forEach(row => {
           const code = row.code || catByName.get(String(row.name || '').toLowerCase()) || String(row.name || 'TEST').replace(/[^A-Za-z0-9]/g,'').toUpperCase().slice(0,10);
           if(code && !tests.includes(code)) tests.push(code);
-          if(code && row.result !== undefined) results[code] = row.result;
+          if(code && row.result !== undefined && row.result !== null && String(row.result).trim() !== '') results[code] = row.result;
           if(code && row.microReport) microReports[code] = row.microReport;
         });
-        state.visits.unshift({
+        const recVisit = {
           id: vid,
           patientId: pid,
           partnerId: 'AL_RAHMA',
           partnerName: 'الرحمة',
+          elrahmaOrderId: pv.orderId || undefined,
           createdAt: pv.createdAt || pv.date || new Date().toISOString(),
-          approvedAt: pv.approvedAt || pv.createdAt || new Date().toISOString(),
+          approvedAt: null,
           refDoc: pv.refDoc || 'الرحمة',
           branch: 'Main Lab',
           tests,
           results,
           microReports,
-          status: 'approved',
+          status: 'pending',
           labToLab: true,
           subtotal: Number(pv.net != null ? pv.net : (pv.total || 0)),
           net: Number(pv.net != null ? pv.net : (pv.total || 0)),
@@ -1528,7 +1784,15 @@
           paid: Number(pv.paid || 0),
           discount: 0,
           customOverrides: {}
-        });
+        };
+        const prog = countVisitCompletedTests(recVisit, catMap);
+        if(prog.total > 0 && prog.done >= prog.total && (!pv.status || pv.status === 'approved')){
+          recVisit.status = 'approved';
+          recVisit.approvedAt = pv.approvedAt || pv.createdAt || new Date().toISOString();
+        }else if(prog.done > 0){
+          recVisit.status = 'review';
+        }
+        state.visits.unshift(recVisit);
         existingIds.add(vid);
         recovered++;
       });
@@ -1547,6 +1811,8 @@
     if(lbl && !silent) lbl.textContent = 'Loading...';
     let restored = 0;
     let updated = 0;
+    let repaired = 0;
+    let reassigned = 0;
     let totalChanges = 0;
     let cloudReached = false;
     let authRequired = false;
@@ -1564,6 +1830,8 @@
           const m = mergeCloudSnapshotIntoState(colRes.cloudData);
           restored += (m.restoredVisits || 0);
           updated += (m.updatedVisits || 0);
+          repaired += (m.repairedVisits || 0);
+          reassigned += (m.reassignedVisits || 0);
           totalChanges += (m.totalChanges || 0);
         }
       }catch(_e){}
@@ -1582,6 +1850,8 @@
             const m = mergeCloudSnapshotIntoState(cloudData);
             restored += (m.restoredVisits || 0);
             updated += (m.updatedVisits || 0);
+            repaired += (m.repairedVisits || 0);
+            reassigned += (m.reassignedVisits || 0);
             totalChanges += (m.totalChanges || 0);
           }
         }
@@ -1597,6 +1867,13 @@
       try{ lsSet(STORAGE_KEY, _ser); }catch(_){}
       if(typeof window.aahlIdbPutState === 'function'){ try{ window.aahlIdbPutState(_ser); }catch(_){} }
       if(typeof renderAll === 'function') renderAll();
+      if(repaired > 0 || reassigned > 0){
+        try{ lsSet('aahl_pending_cloud_sync', '1'); }catch(_){}
+        if(cloudReached && !_syncInFlight) scheduleMainCloudSync();
+        if(repaired > 0 && typeof window.rhScheduleAutoSync === 'function'){
+          try{ window.rhScheduleAutoSync(); }catch(_){}
+        }
+      }
       if(typeof toast === 'function'){
         if(restored > 0 && updated > 0) toast(`☁️ تم تحديث ${updated} حالة واسترجاع ${restored} حالة من السحابة!`, 'ok');
         else if(updated > 0) toast(`☁️ تم تحديث نتائج ${updated} حالة من السحابة بنجاح!`, 'ok');
@@ -2237,32 +2514,30 @@
   }
 
   function buildVisitPipelineHTML(v){
-    const total = (v.tests||[]).length;
-    let filled = 0;
-    (v.tests||[]).forEach(c=>{
-      const val = v.results && v.results[c];
-      if(val && typeof val==='object'){ if(Object.keys(val).length>0) filled++; }
-      else if(val!==undefined && val!=='') filled++;
-    });
+    const map = getCatalogMap();
+    const prog = countVisitCompletedTests(v, map);
+    const total = prog.total;
+    const filled = prog.done;
+    const isTrulyApproved = (v.status === 'approved' && total > 0 && filled >= total);
 
     const s1Sub = fmtShortDate(v.createdAt);
-    const s2Done = !!(v.sampleReceived || v.status==='review' || v.status==='approved' || filled>0);
+    const s2Done = !!(v.sampleReceived || v.status==='review' || isTrulyApproved || filled>0);
     const s2Cls = s2Done ? 'done' : 'active amber';
     const s2Sub = s2Done
       ? (v.receivedAt ? new Date(v.receivedAt).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}) : 'In Lab')
       : 'Tap';
 
-    const s3Done = (filled > 0 && (v.status==='review' || v.status==='approved')) || (filled >= total && total > 0);
+    const s3Done = (filled >= total && total > 0) || (filled > 0 && isTrulyApproved);
     const s3Cls = s3Done ? 'done' : (s2Done ? 'active' : '');
     const s3Lbl = s3Done ? 'Bench' : (s2Done ? 'In Lab' : 'Bench');
     const s3Sub = s3Done ? `${filled}/${total}` : (s2Done ? (filled>0?`${filled}/${total}`:'Enter') : 'Wait');
 
-    const s4Done = v.status==='approved';
+    const s4Done = isTrulyApproved;
     const s4Cls = s4Done ? 'done' : ((v.status==='review' || filled>0) ? 'active' : '');
     const s4Lbl = s4Done ? 'Approved' : 'Review';
     const s4Sub = s4Done ? 'OK' : ((v.status==='review' || filled>0) ? 'Approve' : 'Wait');
 
-    const s5Done = v.status==='approved';
+    const s5Done = isTrulyApproved;
     const s5Cls = s5Done ? 'done teal' : '';
     const s5Lbl = 'Ready';
     const s5Sub = s5Done ? 'PDF' : 'Wait';
@@ -2332,25 +2607,6 @@
     });
   }
 
-  function countVisitCompletedTests(v, map){
-    const total = (v.tests||[]).length;
-    if(!total) return { done: 0, total: 0, pct: 0 };
-    let done = 0;
-    v.tests.forEach(c=>{
-      const t = map[c];
-      if(!t) return;
-      if(t.type==='structured' || t.structured){
-        const obj = v.results && v.results[c];
-        if(obj && typeof obj === 'object' && Object.values(obj).some(x=>x!==undefined && x!==null && String(x).trim()!=='')) done++;
-        else if(typeof obj === 'string' && obj.trim()!=='') done++;
-      }else{
-        const val = v.results && v.results[c];
-        if(val!==undefined && val!==null && String(val).trim()!=='') done++;
-      }
-    });
-    return { done, total, pct: Math.round((done / total) * 100) };
-  }
-
   function renderVisits(){
     updateVisitFilterCounts();
     const clrBtn = document.getElementById('visitSearchClear');
@@ -2400,15 +2656,17 @@
           const netVal = Number(v.net != null ? v.net : (v.total != null ? v.total : 0)) || 0;
           const paidVal = Number(v.paid) || 0;
           const due = Math.max(0, netVal - paidVal);
-          const total = (v.tests||[]).length;
-          let filled = 0;
-          (v.tests||[]).forEach(c=>{ const val = v.results && v.results[c]; if(val && typeof val==='object'){ if(Object.keys(val).length>0) filled++; } else if(val!==undefined && val!=='') filled++; });
-          const stChip = v.status==='approved' ? '<span class="chip chip-green">Approved</span>' : (v.status==='review' ? '<span class="chip chip-blue">Review</span>' : '<span class="chip chip-amber">Pending</span>');
+          const prog = countVisitCompletedTests(v, map);
+          const total = prog.total;
+          const filled = prog.done;
+          const isTrulyApproved = (v.status === 'approved' && total > 0 && filled >= total);
+          const effStatus = isTrulyApproved ? 'approved' : (v.status === 'review' || filled > 0 ? 'review' : 'pending');
+          const stChip = isTrulyApproved ? '<span class="chip chip-green">Approved</span>' : (effStatus==='review' ? '<span class="chip chip-blue">Review</span>' : '<span class="chip chip-amber">Pending</span>');
           const netTxt = ui.hideMoney ? '••••' : netVal.toLocaleString();
           const dueTxt = ui.hideMoney ? '••' : due.toLocaleString();
           const ageTxt = p.age ? `${esc(p.age)}${esc((p.ageUnit||'Y')[0])}` : '';
           const metaBits = [ageTxt, esc(p.sex||'')].filter(Boolean).join(' • ');
-          return `<tr class="vt-row st-${esc(v.status||'pending')}">
+          return `<tr class="vt-row st-${esc(effStatus)}">
             <td class="vt-col-id"><strong class="vt-id">${esc(v.id)}</strong><span class="vt-date">${fmtShortDate(v.createdAt)}</span></td>
             <td class="vt-col-pt"><strong class="vt-pt-name" dir="auto">${esc(p.name)}</strong><div class="vt-pt-meta">${metaBits}${v.labToLab ? ` <span class="vt-l2l-tag">🏥 ${esc(v.partnerName||'L2L')}</span>` : ''}</div></td>
             <td class="vt-col-tests"><span class="vt-tests-pill ${filled>=total && total>0 ? 'done' : ''}"><strong>${filled}/${total}</strong> ${tUI('done','مكتمل')}</span></td>
@@ -2416,7 +2674,7 @@
             <td class="vt-col-money"><strong class="vt-net">${netTxt} <small>EGP</small></strong> ${due>0 ? `<span class="vt-due">(${tUI('Due','متبقي')} ${dueTxt})</span>` : `<span class="vt-paid">(${tUI('Paid','مدفوع')})</span>`}</td>
             <td class="vt-col-actions"><div class="vt-acts">
               <button type="button" class="btn-teal btn-sm" data-action="open-bench" data-id="${v.id}">${tUI('🧪 Results','🧪 نتائج')}</button>
-              ${v.status==='approved'?`<button type="button" class="btn-primary btn-sm" data-action="open-report" data-id="${v.id}">${tUI('📄 Report','📄 تقرير')}</button>`:`<button type="button" class="btn-green btn-sm" data-action="quick-approve" data-id="${v.id}">${tUI('✅ Approve','✅ اعتماد')}</button>`}
+              ${isTrulyApproved?`<button type="button" class="btn-primary btn-sm" data-action="open-report" data-id="${v.id}">${tUI('📄 Report','📄 تقرير')}</button>`:`<button type="button" class="btn-green btn-sm" data-action="quick-approve" data-id="${v.id}">${tUI('✅ Approve','✅ اعتماد')}</button>`}
               <button type="button" class="btn-preview btn-sm" data-action="print-preview" data-id="${v.id}" title="${tUI('Print Preview','معاينة التقرير')}">👁️</button>
               <button type="button" class="btn-wa-pdf btn-sm" data-action="send-wa-pdf" data-id="${v.id}" title="${tUI('Send PDF via WhatsApp','إرسال التقرير PDF واتساب')}"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:-2px"><path d="M20.52 3.48A11.86 11.86 0 0 0 12.06 0C5.49 0 .14 5.35.14 11.92c0 2.1.55 4.15 1.59 5.96L0 24l6.29-1.65a11.86 11.86 0 0 0 5.77 1.47h.01c6.57 0 11.92-5.35 11.92-11.92 0-3.18-1.24-6.17-3.47-8.42zm-8.46 18.33h-.01a9.89 9.89 0 0 1-5.04-1.38l-.36-.21-3.73.98 1-3.64-.24-.37a9.87 9.87 0 0 1-1.52-5.27c0-5.46 4.44-9.9 9.91-9.9 2.64 0 5.13 1.03 7 2.9a9.85 9.85 0 0 1 2.9 7.01c0 5.46-4.45 9.88-9.91 9.88zm5.43-7.41c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.07-.15-.67-1.61-.92-2.2-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.22 3.08c.15.2 2.1 3.21 5.09 4.5.71.31 1.27.49 1.7.63.71.23 1.36.2 1.87.12.57-.09 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.41-.07-.12-.27-.2-.57-.35z"/></svg></button>
               <button type="button" class="btn-edit-pt btn-sm" data-action="edit-patient" data-id="${v.id}" title="${tUI('Patient Info','بيانات المريض')}">👤</button>
@@ -2433,9 +2691,12 @@
       const netVal = Number(v.net ?? v.netTotal ?? v.total ?? 0) || 0;
       const paidVal = Number(v.paid) || 0;
       const due = Math.max(0, netVal - paidVal);
-      const stBadge = v.status==='approved'
+      const prog = countVisitCompletedTests(v, map);
+      const isTrulyApproved = (v.status === 'approved' && prog.total > 0 && prog.done >= prog.total);
+      const effStatus = isTrulyApproved ? 'approved' : (v.status === 'review' || prog.done > 0 ? 'review' : 'pending');
+      const stBadge = isTrulyApproved
         ? `<span class="chip chip-green">${tUI('✓ Approved &amp; Ready','✓ معتمد وجاهز')}</span>`
-        : v.status==='review'
+        : effStatus==='review'
           ? `<span class="chip chip-blue">${tUI('● In Review','● قيد المراجعة')}</span>`
           : `<span class="chip chip-amber">${tUI('⏳ Pending','⏳ تحت العمل')}</span>`;
 
@@ -2451,7 +2712,7 @@
           matchedCodes.forEach(c=>{
             usedCodes.add(c);
             const val = v.results && v.results[c];
-            if(val!==undefined && val!==''){ filled++; }
+            if(isVisitTestCompleted(v, c, map)){ filled++; }
             const fl = evalFlag(val, map[c], p, v);
             if(fl==='HIGH'||fl==='LOW'||fl==='CRIT'||fl==='ABNORMAL'||fl==='BORDERLINE') abn = true;
           });
@@ -2463,14 +2724,14 @@
         const t = map[c]; if(!t) return;
         const spec = resolveTestSpec(t, p, v);
         const val = v.results && v.results[c];
-        const hasVal = t.type==='structured' ? (val && Object.keys(val).length>0) : (val!==undefined && val!=='');
+        const hasVal = isVisitTestCompleted(v, c, map);
         const fl = evalFlag(val, t, p, v);
         const abn = fl==='HIGH'||fl==='LOW'||fl==='CRIT'||fl==='ABNORMAL'||fl==='BORDERLINE';
         shownTags.push(`<span class="test-tag ${hasVal?'done':''} ${abn?'abn':''}"><span class="dot"></span>${esc(spec.name)}</span>`);
       });
 
       return `
-        <div class="visit-card st-${v.status}">
+        <div class="visit-card st-${effStatus}">
           <div class="vc-top">
             <div class="vc-patient">
               <span class="vc-name" dir="auto">${esc(p.name)}</span>
@@ -2489,7 +2750,6 @@
           </div>
           ${buildVisitPipelineHTML(v)}
           ${(()=>{
-            const prog = countVisitCompletedTests(v, map);
             const cls = prog.pct===100 ? 'done' : (prog.pct>0 ? 'mid' : '');
             return `<div class="vc-progress-wrap">
               <div class="vc-progress-track"><div class="vc-progress-fill ${cls}" style="width:${prog.pct}%"></div></div>
@@ -2515,7 +2775,7 @@
             </div>
             <div class="vc-actions">
               <button type="button" class="btn-teal btn-sm" data-action="open-bench" data-id="${v.id}">${tUI('🧪 Results','🧪 النتائج')}</button>
-              ${v.status!=='approved'
+              ${!isTrulyApproved
                 ? `<button type="button" class="btn-green btn-sm" data-action="quick-approve" data-id="${v.id}">${tUI('✅ Approve','✅ اعتماد')}</button>`
                 : `<button type="button" class="btn-primary btn-sm" data-action="open-report" data-id="${v.id}">${tUI('📄 Report','📄 التقرير')}</button>`}
               ${visitHasCulture(v) ? `<button type="button" class="btn-outline btn-sm" style="border-color:#c4b5fd;color:#6d28d9;background:#f5f3ff" data-action="open-in-micro" data-id="${v.id}">${tUI('🧫 Culture','🧫 مزرعة')}</button>` : ""}
@@ -2728,10 +2988,14 @@
     const visit = {
       uid: (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : ('v_' + Date.now() + '_' + Math.random().toString(36).slice(2,8)),
       id: (function(){
-        const maxV = (state.visits || []).reduce((mx, vx) => {
-          const m = String(vx.id || '').match(/^V-\d{4}-(\d+)$/);
+        let maxV = (state.visits || []).reduce((mx, vx) => {
+          const m = String(vx && vx.id || '').match(/^V-\d{4}-(\d+)$/);
           return m ? Math.max(mx, parseInt(m[1], 10)) : mx;
         }, Number(state.settings.nextVisitSeq || 0));
+        (Array.isArray(state.deletedVisitIds) ? state.deletedVisitIds : []).forEach(did => {
+          const m = String(did || '').match(/^V-\d{4}-(\d+)$/);
+          if(m) maxV = Math.max(maxV, parseInt(m[1], 10));
+        });
         const nxt = maxV + 1;
         state.settings.nextVisitSeq = nxt;
         return `V-${ym}-${String(nxt).padStart(3,'0')}`;
@@ -4846,19 +5110,39 @@
       const ageUnit = document.getElementById('ftAgeUnit').value;
       const phone = document.getElementById('ftPhone').value.trim();
       const refDoc = document.getElementById('ftRefDoc').value.trim() || 'Self';
-      const patient = { id:'AAHL-'+(1001+state.patients.length), name, age:Number(age)||35, ageUnit, sex, phone, createdAt:new Date().toISOString() };
+      const now = new Date();
+      const nowIso = now.toISOString();
+      const maxP = (state.patients || []).reduce((mx, p) => {
+        const m = String(p && p.id || '').match(/AAHL-(\d+)/);
+        return m ? Math.max(mx, parseInt(m[1], 10)) : mx;
+      }, Math.max(1000, Number(state.settings.nextPatientSeq || 1000)));
+      const nextP = maxP + 1;
+      state.settings.nextPatientSeq = nextP;
+      const pUid = (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : ('p_' + Date.now() + '_' + Math.random().toString(36).slice(2,8));
+      const patient = { uid: pUid, id: 'AAHL-' + nextP, name, age: Number(age)||35, ageUnit, sex, phone, createdAt: nowIso, updatedAt: nowIso };
       state.patients.unshift(patient);
 
       const map = getCatalogMap();
       const sub = tests.reduce((s,c)=>s+(Number(map[c]&&map[c].price)||0), 0) || 150;
-      const now = new Date();
       const ym = String(now.getFullYear()).slice(-2) + String(now.getMonth()+1).padStart(2,'0');
+      let maxV = (state.visits || []).reduce((mx, vx) => {
+        const m = String(vx && vx.id || '').match(/^V-\d{4}-(\d+)$/);
+        return m ? Math.max(mx, parseInt(m[1], 10)) : mx;
+      }, Number(state.settings.nextVisitSeq || 0));
+      (Array.isArray(state.deletedVisitIds) ? state.deletedVisitIds : []).forEach(did => {
+        const m = String(did || '').match(/^V-\d{4}-(\d+)$/);
+        if(m) maxV = Math.max(maxV, parseInt(m[1], 10));
+      });
+      const nextV = maxV + 1;
+      state.settings.nextVisitSeq = nextV;
+      const vUid = (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : ('v_' + Date.now() + '_' + Math.random().toString(36).slice(2,8));
       visit = {
-        id:`V-${ym}-${String(state.visits.length+1).padStart(2,'0')}`,
-        patientId:patient.id, createdAt:now.toISOString(),
+        uid: vUid,
+        id: `V-${ym}-${String(nextV).padStart(3,'0')}`,
+        patientId: patient.id, createdAt: nowIso, updatedAt: nowIso,
         refDoc, branch:'Main Lab', notes:'Express Fast Text Entry',
         tests:[...tests], results:{}, customOverrides:{}, deptNotes:{},
-        status:'review', approvedAt:null, subtotal:sub, discount:0, net:sub, paid:sub, payMethod:'Cash'
+        status:'review', approvedAt:null, subtotal:sub, discount:0, net:sub, total:sub, paid:sub, payMethod:'Cash'
       };
       state.visits.unshift(visit);
     }else{
@@ -4867,31 +5151,26 @@
 
     Object.assign(visit.results, results);
     runAutoFormulas(visit);
+    visit.updatedAt = new Date().toISOString();
     if(approveAndPrint){
-      const ftChk = validateClinicalLogic(visit);
-      if(ftChk.errors.length){
-        visit.status = 'review';
+      if(visit.status === 'pending') visit.status = 'review';
+      enforceVisitApprovalIntegrity(visit, getCatalogMap(), { touchTimestamp: false });
+      const approvedOk = approveVisitSafely(visit, 'Fast Text Approved');
+      if(!approvedOk){
         saveState();
-        toast(`⛔ Clinical Logic Error: ${ftChk.errors[0].msg} — Fix in Results Entry before approving.`, 'err');
-        ui.benchVisitId = visit.id;
-        switchView('bench');
         return;
       }
-      visit.status = 'approved';
-      visit.approvedAt = new Date().toISOString();
-      visit.updatedAt = visit.approvedAt;
+      switchView('visits');
+      openReportModal(visit.id);
+      return;
     }else if(visit.status==='pending'){
       visit.status = 'review';
     }
+    enforceVisitApprovalIntegrity(visit, getCatalogMap(), { touchTimestamp: false });
     saveState();
     toast(`Saved ${tests.length} parameters to ${visit.id}`, 'ok');
-    if(approveAndPrint){
-      switchView('visits');
-      openReportModal(visit.id);
-    }else{
-      ui.benchVisitId = visit.id;
-      switchView('bench');
-    }
+    ui.benchVisitId = visit.id;
+    switchView('bench');
   }
 
   let editingVisitId = null;
@@ -6356,6 +6635,7 @@
         v.total = newNet;
         v.updatedAt = new Date().toISOString();
         runAutoFormulas(v);
+        enforceVisitApprovalIntegrity(v, catMap, { touchTimestamp: false });
         saveState();
         if(typeof window.isElrahmaVisit === 'function' && window.isElrahmaVisit(v) && typeof window.rhSyncVisitToPortalInbox === 'function'){
           window.rhSyncVisitToPortalInbox(v, false);
@@ -6536,11 +6816,12 @@
         if(!v.tests.includes(code)){
           v.tests.push(code);
           delete v.reportLayout;
+          const demoted = enforceVisitApprovalIntegrity(v, getCatalogMap(), { touchTimestamp: true });
           renderEditVisitTests(v);
           syncEditVisitPartnerUI(v);
           renderEditVisitAddResults();
           const t = getCatalogMap()[code];
-          toast(`✅ تمت إضافة ${t ? t.name : code} للزيارة`, 'ok');
+          toast(demoted ? `✅ تمت إضافة ${t ? t.name : code} — تم إلغاء الاعتماد لحين استكمال النتيجة` : `✅ تمت إضافة ${t ? t.name : code} للزيارة`, 'ok');
         }else{
           toast('التحليل مضاف بالفعل في هذه الزيارة', 'info');
         }
@@ -6558,10 +6839,11 @@
         });
         if(added > 0){
           delete v.reportLayout;
+          const demoted = enforceVisitApprovalIntegrity(v, getCatalogMap(), { touchTimestamp: true });
           renderEditVisitTests(v);
           syncEditVisitPartnerUI(v);
           renderEditVisitAddResults();
-          toast(`✅ تمت إضافة مجموعة ${b.name} (${added} تحليل)`, 'ok');
+          toast(demoted ? `✅ تمت إضافة مجموعة ${b.name} (${added} تحليل) — تم إلغاء الاعتماد لحين استكمال النتائج` : `✅ تمت إضافة مجموعة ${b.name} (${added} تحليل)`, 'ok');
         }else{
           toast(`كل تحاليل ${b.name} مضافة بالفعل`, 'info');
         }
@@ -6578,9 +6860,11 @@
         if(!visit.tests.includes(c)){
           visit.tests.push(c);
           const t = state.catalog.find(x=>x.code===c);
-          if(t && t.price){ visit.subtotal += Number(t.price); visit.net += Number(t.price); }
+          if(t && t.price){ visit.subtotal += Number(t.price); visit.net += Number(t.price); visit.total = visit.net; }
+          visit.updatedAt = new Date().toISOString();
+          const demoted = enforceVisitApprovalIntegrity(visit, getCatalogMap(), { touchTimestamp: false });
           saveState(); renderAll(); renderAddVisitTestList();
-          toast(`Added ${c} to visit ${visit.id}`, 'ok');
+          toast(demoted ? `Added ${c} to ${visit.id} — approval reset pending new result` : `Added ${c} to visit ${visit.id}`, 'ok');
         }else{
           toast(`${c} is already in this visit`, '');
         }
@@ -7104,6 +7388,7 @@
       if(visit){
         visit.results[numInp.dataset.resNum + '__num'] = numInp.value.trim();
         if(visit.status==='pending' && numInp.value.trim()) visit.status='review';
+        enforceVisitApprovalIntegrity(visit, getCatalogMap(), { touchTimestamp: false });
         visit.updatedAt = new Date().toISOString();
         saveState();
       }
@@ -7114,9 +7399,10 @@
     const visit = state.visits.find(v=>v.id===ui.benchVisitId);
     if(!visit) return;
     visit.results[inp.dataset.resCode] = inp.value;
-    if(visit.status==='pending') visit.status='review';
+    if(visit.status==='pending' && String(inp.value || '').trim()) visit.status='review';
     visit.updatedAt = new Date().toISOString();
     runAutoFormulas(visit);
+    enforceVisitApprovalIntegrity(visit, getCatalogMap(), { touchTimestamp: false });
     saveState();
     updateBenchLogicGuard(visit);
 
@@ -7192,7 +7478,8 @@
       const c = sel.dataset.structCode, f = sel.dataset.structField;
       if(!visit.results[c] || typeof visit.results[c]!=='object') visit.results[c]={};
       visit.results[c][f] = sel.value;
-      if(visit.status==='pending') visit.status='review';
+      if(visit.status==='pending' && String(sel.value || '').trim()) visit.status='review';
+      enforceVisitApprovalIntegrity(visit, getCatalogMap(), { touchTimestamp: false });
       visit.updatedAt = new Date().toISOString();
       saveState();
       scheduleBenchLivePreview();
@@ -7202,7 +7489,8 @@
     if(qSel){
       const visit = state.visits.find(v=>v.id===ui.benchVisitId); if(!visit) return;
       visit.results[qSel.dataset.resCode] = qSel.value;
-      if(visit.status==='pending') visit.status='review';
+      if(visit.status==='pending' && String(qSel.value || '').trim()) visit.status='review';
+      enforceVisitApprovalIntegrity(visit, getCatalogMap(), { touchTimestamp: false });
       visit.updatedAt = new Date().toISOString();
       saveState();
       scheduleBenchLivePreview();
@@ -10809,18 +11097,49 @@
     function setRhSubTab(tab){
       rhSubTab = tab || 'daily';
       document.querySelectorAll('[data-rh-tab]').forEach(b => b.classList.toggle('active', b.dataset.rhTab === rhSubTab));
-      const tDaily  = document.getElementById('rhTabDaily');
-      const tLedger = document.getElementById('rhTabLedger');
-      const tHub    = document.getElementById('rhTabHub');
-      if(tDaily)  tDaily.style.display  = (rhSubTab === 'daily')  ? 'flex' : 'none';
-      if(tLedger) tLedger.style.display = (rhSubTab === 'ledger') ? 'flex' : 'none';
-      if(tHub)    tHub.style.display    = (rhSubTab === 'hub')    ? 'flex' : 'none';
+      const tDaily    = document.getElementById('rhTabDaily');
+      const tWorklist = document.getElementById('rhTabWorklist');
+      const tLedger   = document.getElementById('rhTabLedger');
+      const tHub      = document.getElementById('rhTabHub');
+      if(tDaily)    tDaily.style.display    = (rhSubTab === 'daily')    ? 'flex' : 'none';
+      if(tWorklist) tWorklist.style.display = (rhSubTab === 'worklist') ? 'flex' : 'none';
+      if(tLedger)   tLedger.style.display   = (rhSubTab === 'ledger')   ? 'flex' : 'none';
+      if(tHub)      tHub.style.display      = (rhSubTab === 'hub')      ? 'flex' : 'none';
+      if(rhSubTab === 'worklist' && typeof window.rhRenderWorklist === 'function'){
+        try{ window.rhRenderWorklist(); }catch(_){}
+      }
     }
+    window.setRhSubTab = setRhSubTab;
+    window.aahlOpenPrintPreview = function(html, title, msg){
+      bcActivePreviewClaim = null;
+      const saveBtn = document.getElementById('bcBtnSavePreviewClaim');
+      if(saveBtn) saveBtn.style.display = 'none';
+      bcCurrentPrintTitle = title || 'AAHL LAB Print Preview';
+      const pagesEl = document.getElementById('bcPreviewPages');
+      const msgEl = document.getElementById('bcPreviewMsg');
+      const ov = document.getElementById('bcPreviewOverlay');
+      if(pagesEl) pagesEl.innerHTML = html || '';
+      if(msgEl) msgEl.textContent = msg || title || '';
+      if(ov) ov.classList.add('open');
+    };
     document.addEventListener('click', function(e){
       const tabBtn = e.target.closest('[data-rh-tab]');
       if(tabBtn){ setRhSubTab(tabBtn.dataset.rhTab); return; }
       const openDayBtn = e.target.closest('[data-rh-openday]');
-      if(openDayBtn){ setTimeout(() => setRhSubTab('daily'), 0); }
+      if(openDayBtn){ setTimeout(() => setRhSubTab('daily'), 0); return; }
+      const openWlDayBtn = e.target.closest('[data-rh-openwl]');
+      if(openWlDayBtn){
+        const targetDay = openWlDayBtn.dataset.rhOpenwl;
+        setRhSubTab('worklist');
+        if(typeof window.rhOpenWorklistForDate === 'function') window.rhOpenWorklistForDate(targetDay);
+        return;
+      }
+      if(e.target.closest('#rhBtnOpenWorklistToday')){
+        const dEl = document.getElementById('rhDayDate');
+        const targetDay = (dEl && dEl.value) ? dEl.value : '';
+        setRhSubTab('worklist');
+        if(typeof window.rhOpenWorklistForDate === 'function') window.rhOpenWorklistForDate(targetDay);
+      }
     });
 
 
@@ -14538,10 +14857,14 @@
               <td style="padding:7px 9px;text-align:center">${d.due <= 0 ? '<span style="color:#059669;font-weight:800">✅ خالص</span>' : '<span style="color:#d97706;font-weight:800">⏳ متبقي</span>'}</td>
               <td style="padding:7px 9px;text-align:center;white-space:nowrap">
                 ${d.due > 0 ? `<button type="button" class="bc-btn mini" data-rh-settleday="${bcEsc(d.day)}" style="background:#059669;color:#fff;margin-left:4px" title="تسديد كل حالات يوم ${bcEsc(d.day)} دفعة واحدة">💵 تسديد اليوم</button>` : ''}
+                <button type="button" class="bc-btn mini teal" data-rh-openwl="${bcEsc(d.day)}" style="margin-left:4px" title="فتح قائمة التشغيل اليومية (Worklist) ليوم ${bcEsc(d.day)}">📋 Worklist</button>
                 <button type="button" class="bc-btn mini sec" data-rh-openday="${bcEsc(d.day)}">فتح اليوم</button>
               </td>
             </tr>`).join('') + `</tbody></table>`;
         }
+      }
+      if(typeof window.rhRenderWorklist === 'function'){
+        try{ window.rhRenderWorklist(); }catch(_){}
       }
     };
 
@@ -15013,6 +15336,18 @@
         return false;
       });
     }
+    window.AAHL.visitIntegrity = {
+      isVisitTestCompleted,
+      countVisitCompletedTests,
+      enforceVisitApprovalIntegrity,
+      sanitizeAllVisitsApprovalIntegrity,
+      areDistinctVisitsSameId,
+      areDistinctPatientsSameId,
+      mergeCloudSnapshotIntoState,
+      buildVisitPipelineHTML,
+      approveVisitSafely,
+      isVisitEligibleForBatchAutoVerify
+    };
     if(typeof window.AAHL.bootModules === 'function'){
       window.AAHL.bootModules({
         get state(){ return state; },
@@ -15029,7 +15364,8 @@
           return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
         },
         lsGet, lsSet, syncWithFirebase, pullFromFirebase,
-        countVisitCompletedTests, deleteVisitFromFirebaseCloud, updateCloudSizeMeterUI,
+        isVisitTestCompleted, countVisitCompletedTests, enforceVisitApprovalIntegrity, openReportModal,
+        deleteVisitFromFirebaseCloud, updateCloudSizeMeterUI,
         runAutoFormulas, evalFlag, resolveTestSpec, triggerBlobDownload,
         approveVisitSafely, resizeImageToBase64, preprocessForOcr,
         extractOcrMap, parseShorthandToMap, validateAndCorrectClinicalOcr,

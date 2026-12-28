@@ -574,7 +574,7 @@ function createDomHarnessForHtml(htmlFile){
     crypto: globalThis.crypto,
     TextEncoder, TextDecoder,
     Uint8Array, Int8Array, Uint16Array, Uint32Array, Float32Array, Float64Array, ArrayBuffer, DataView,
-    confirm: () => false, alert: () => {}, prompt: () => null, print: () => {},
+    confirm: () => false, alert: () => {}, prompt: () => null, print: () => {}, scrollTo: () => {},
     addEventListener: () => {}, removeEventListener: () => {}, postMessage: () => {}
   };
   win.window = win;
@@ -1200,4 +1200,304 @@ test('AAHL.microBench renders full inline Micro Culture Editor in Results Entry 
   assert.ok(ngPayload.bodyHtml.includes('CULTURE FINDING'), 'No-Growth A4 bodyHtml must use Micro Lab No-Growth layout');
   assert.ok(ngPayload.bodyHtml.includes('No growth after 48 hours of incubation'));
 });
+
+test('El-Rahma & Cloud Sync Integrity: colliding Visit/Patient IDs never graft approved status or foreign results onto unfinished visits', () => {
+  const { html, win, ctx } = createDomHarnessForHtml('index.html');
+  const extScripts = [...html.matchAll(/<script\s+[^>]*src="([^"]+)"[^>]*>/g)]
+    .map(m => m[1].split('?')[0])
+    .filter(s => !s.startsWith('http'));
+  for(const s of extScripts) vm.runInContext(read(s), ctx, { filename: s });
+
+  const vi = win.AAHL.visitIntegrity;
+  assert.ok(vi, 'AAHL.visitIntegrity must be exposed');
+
+  // Local device accepted El-Rahma PCR_HBV order and got colliding IDs AAHL-1008 / V-2612-005
+  win.state.patients = [
+    { uid: 'pat-local-rahma', id: 'AAHL-1008', name: 'بدريه عبد الرحمن', age: 55, ageUnit: 'Years', sex: 'Female', phone: '', createdAt: '2026-12-27T00:17:00.000Z', updatedAt: '2026-12-27T00:17:00.000Z' }
+  ];
+  win.state.visits = [
+    {
+      uid: 'vis-local-rahma',
+      id: 'V-2612-005',
+      patientId: 'AAHL-1008',
+      labToLab: true,
+      partnerId: 'AL_RAHMA',
+      partnerName: 'الرحمة',
+      elrahmaOrderId: 'RH-261227-001',
+      createdAt: '2026-12-27T00:17:00.000Z',
+      updatedAt: '2026-12-27T00:17:00.000Z',
+      tests: ['PCR_HBV'],
+      results: {},
+      microReports: {},
+      status: 'pending',
+      approvedAt: null,
+      sampleReceived: true,
+      subtotal: 250, net: 250, total: 250, paid: 0
+    }
+  ];
+
+  // Cloud already had an older approved walk-in visit with the same V-2612-005 / AAHL-1008 IDs
+  const cloudData = {
+    patients: [
+      { uid: 'pat-cloud-old', id: 'AAHL-1008', name: 'أحمد حسن محمود', age: 40, ageUnit: 'Years', sex: 'Male', phone: '01000000000', createdAt: '2026-12-20T09:00:00.000Z', updatedAt: '2026-12-20T09:00:00.000Z' }
+    ],
+    visits: [
+      {
+        uid: 'vis-cloud-old',
+        id: 'V-2612-005',
+        patientId: 'AAHL-1008',
+        labToLab: false,
+        createdAt: '2026-12-20T09:00:00.000Z',
+        updatedAt: '2026-12-20T11:00:00.000Z',
+        approvedAt: '2026-12-20T11:00:00.000Z',
+        tests: ['HB', 'WBC'],
+        results: { HB: '13.5', WBC: '6.4' },
+        status: 'approved',
+        subtotal: 100, net: 100, total: 100, paid: 100
+      }
+    ],
+    settings: { nextVisitSeq: 5, nextPatientSeq: 1008 }
+  };
+
+  const res = plain(vi.mergeCloudSnapshotIntoState(cloudData));
+  assert.equal(res.merged, true);
+  assert.equal(win.state.visits.length, 2, 'Both the cloud visit and the colliding El-Rahma visit must be preserved');
+  assert.equal(win.state.patients.length, 2, 'Both colliding patients must be preserved with unique IDs');
+
+  const rahmaV = win.state.visits.find(v => v.elrahmaOrderId === 'RH-261227-001');
+  const cloudV = win.state.visits.find(v => v.id === 'V-2612-005');
+  assert.ok(rahmaV && cloudV, 'Both visits must exist after collision resolution');
+  assert.notEqual(rahmaV.id, 'V-2612-005', 'Colliding local El-Rahma visit must receive a fresh non-colliding ID');
+  assert.equal(rahmaV.status, 'pending', 'Unfinished El-Rahma visit must remain pending, NEVER approved');
+  assert.equal(rahmaV.approvedAt, null, 'Unfinished El-Rahma visit must not inherit approvedAt');
+  assert.equal(rahmaV.results.HB, undefined, 'Foreign cloud results must NOT be grafted onto the El-Rahma visit');
+  assert.equal(rahmaV.results.PCR_HBV, undefined);
+
+  const rahmaPat = win.state.patients.find(p => p.id === rahmaV.patientId);
+  assert.ok(rahmaPat && rahmaPat.name === 'بدريه عبد الرحمن', 'Re-IDd El-Rahma visit must remain linked to its own patient');
+  assert.equal(cloudV.status, 'approved', 'Legitimate completed cloud visit must remain approved');
+  assert.equal(cloudV.results.HB, '13.5');
+
+  const pipeHtml = vi.buildVisitPipelineHTML(rahmaV);
+  assert.ok(!pipeHtml.includes('>Approved<'), 'Pending 0/1 visit pipeline must NOT display Approved');
+  assert.ok(!pipeHtml.includes('>PDF<'), 'Pending 0/1 visit pipeline must NOT display Ready PDF');
+});
+
+test('El-Rahma & Cloud Sync Integrity: startup loadState and cloud merge auto-heal already-corrupted incomplete approved visits', () => {
+  const { html, win, ctx } = createDomHarnessForHtml('index.html');
+  // Seed corrupted localStorage BEFORE booting index.html (simulating existing V-2612-005 & V-2612-006 on user device)
+  const corruptedState = {
+    settings: { nextVisitSeq: 6, nextPatientSeq: 1009 },
+    patients: [
+      { id: 'AAHL-1008', name: 'بدريه عبد الرحمن', age: 55, ageUnit: 'Years', sex: 'Female', phone: '' },
+      { id: 'AAHL-1009', name: 'محمد الأمين عبدالرحمن', age: 48, ageUnit: 'Years', sex: 'Male', phone: '' }
+    ],
+    visits: [
+      {
+        id: 'V-2612-005', patientId: 'AAHL-1008', partnerId: 'AL_RAHMA', partnerName: 'الرحمة', labToLab: true,
+        elrahmaOrderId: 'RH-261227-001', createdAt: '2026-12-27T00:17:00.000Z', updatedAt: '2026-12-27T00:18:00.000Z',
+        tests: ['PCR_HBV'], results: { HB: '13.2' }, status: 'approved', approvedAt: '2026-12-20T11:00:00.000Z', approvedBy: 'Dr. Ahmed'
+      },
+      {
+        id: 'V-2612-006', patientId: 'AAHL-1009', partnerId: 'AL_RAHMA', partnerName: 'الرحمة', labToLab: true,
+        elrahmaOrderId: 'RH-261227-002', createdAt: '2026-12-27T00:17:00.000Z', updatedAt: '2026-12-27T00:18:00.000Z',
+        tests: ['PCR_HBV', 'ALT'], results: { ALT: '28' }, status: 'approved', approvedAt: '2026-12-20T11:00:00.000Z', approvedBy: 'Dr. Ahmed'
+      }
+    ],
+    deletedVisitIds: []
+  };
+  win.localStorage.setItem('aahl_lis_v2_0_state', JSON.stringify(corruptedState));
+
+  const extScripts = [...html.matchAll(/<script\s+[^>]*src="([^"]+)"[^>]*>/g)]
+    .map(m => m[1].split('?')[0])
+    .filter(s => !s.startsWith('http'));
+  for(const s of extScripts) vm.runInContext(read(s), ctx, { filename: s });
+
+  const v5 = win.state.visits.find(v => v.id === 'V-2612-005');
+  const v6 = win.state.visits.find(v => v.id === 'V-2612-006');
+  assert.equal(v5.status, 'pending', 'Corrupted 0/1 approved visit must self-heal to pending on loadState');
+  assert.equal(v5.approvedAt, null, 'Self-healed visit must clear approvedAt');
+  assert.equal(v5.approvedBy, null, 'Self-healed visit must clear approvedBy');
+  assert.equal(v6.status, 'review', 'Corrupted 1/2 partial approved visit must self-heal to review on loadState');
+  assert.equal(v6.approvedAt, null);
+  assert.equal(win.localStorage.getItem('aahl_pending_cloud_sync'), '1', 'Self-heal must queue a cloud sync to heal Firestore');
+
+  // Incoming stale corrupted cloud copy must NOT re-approve local visit
+  const vi = win.AAHL.visitIntegrity;
+  vi.mergeCloudSnapshotIntoState({
+    patients: [],
+    visits: [{
+      id: 'V-2612-005', patientId: 'AAHL-1008', partnerId: 'AL_RAHMA', labToLab: true,
+      elrahmaOrderId: 'RH-261227-001', createdAt: '2026-12-27T00:17:00.000Z', updatedAt: '2099-01-01T00:00:00.000Z',
+      tests: ['PCR_HBV'], results: {}, status: 'approved', approvedAt: '2099-01-01T00:00:00.000Z'
+    }]
+  });
+  const v5After = win.state.visits.find(v => v.id === 'V-2612-005');
+  assert.equal(v5After.status, 'pending', 'Incoming corrupted cloud visit with 0/1 results must be sanitized and never re-approve local visit');
+
+  // Same-visit rescue must NEVER mark approved if rescued results only cover 1 of 2 tests
+  win.state.visits.push({
+    uid: 'same-v-uid', id: 'V-2612-050', patientId: 'AAHL-1008',
+    createdAt: '2026-12-27T10:00:00.000Z', updatedAt: '2026-12-27T10:05:00.000Z',
+    tests: ['ALT', 'AST'], results: {}, status: 'pending', approvedAt: null
+  });
+  vi.mergeCloudSnapshotIntoState({
+    patients: [],
+    visits: [{
+      uid: 'same-v-uid', id: 'V-2612-050', patientId: 'AAHL-1008',
+      createdAt: '2026-12-27T10:00:00.000Z', updatedAt: '2026-12-27T10:02:00.000Z',
+      tests: ['ALT', 'AST'], results: { ALT: '30' }, status: 'approved', approvedAt: '2026-12-27T10:02:00.000Z'
+    }]
+  });
+  const v50 = win.state.visits.find(v => v.id === 'V-2612-050');
+  assert.equal(v50.results.ALT, '30', 'Same-visit rescue should still preserve entered ALT result');
+  assert.equal(v50.status, 'review', 'Partial same-visit rescue (1/2) must stay in review, never approved');
+  assert.equal(v50.approvedAt, null);
+
+  // Defensive pipeline & approval guards
+  assert.equal(vi.approveVisitSafely({ id: 'V-EMPTY', tests: [], results: {}, status: 'pending' }), false, 'Empty-test visit cannot be approved');
+  assert.equal(vi.approveVisitSafely({ id: 'V-MISS', tests: ['PCR_HBV'], results: {}, status: 'pending' }), false, 'Missing PCR_HBV cannot be approved');
+  assert.equal(vi.approveVisitSafely({ id: 'V-UNK', tests: ['UNKNOWN_CODE_999'], results: {}, status: 'pending' }), false, 'Unknown code with no result cannot be approved');
+  const catMap = Object.fromEntries(win.AAHL_DEFAULT_CATALOG.map(t => [t.code, t]));
+  assert.equal(vi.isVisitEligibleForBatchAutoVerify({ id: 'V-UNK', patientId: 'AAHL-1008', tests: ['UNKNOWN_CODE_999'], results: {}, status: 'pending' }, catMap), false, 'Batch auto-verify must reject unknown catalog codes');
+  const bogusPipe = vi.buildVisitPipelineHTML({ id: 'V-BOGUS', tests: ['PCR_HBV'], results: {}, status: 'approved', createdAt: '2026-12-27T00:17:00.000Z' });
+  assert.ok(!bogusPipe.includes('>Approved<'), 'buildVisitPipelineHTML must never show Approved checkmark when 0/1 tests are done');
+});
+
+test('El-Rahma inbox accept skips deletedVisitIds tombstones so deleted visit IDs are never reused', async () => {
+  let storedInboxDoc = {
+    fields: {
+      ordersJson: {
+        stringValue: JSON.stringify([{
+          id: 'RH-261228-001',
+          patientName: 'عميل جديد',
+          age: 33, ageUnit: 'Years', sex: 'Male', phone: '',
+          tests: ['PCR_HBV'],
+          status: 'pending',
+          createdAt: '2026-12-28T10:00:00.000Z',
+          updatedAt: '2026-12-28T10:00:00.000Z'
+        }])
+      },
+      pendingCount: { integerValue: '1' },
+      updatedAt: { stringValue: '2026-12-28T10:00:00.000Z' }
+    }
+  };
+  const env = createDomHarnessForHtml('index.html');
+  env.win.fetch = async (url, opts) => {
+    if(String(url).includes('elrahma_inbox')){
+      if(opts && opts.method === 'PATCH'){
+        storedInboxDoc = JSON.parse(opts.body);
+        return { ok: true, status: 200, json: async () => storedInboxDoc };
+      }
+      return { ok: true, status: 200, json: async () => storedInboxDoc };
+    }
+    return { ok: false, status: 404, json: async () => ({}) };
+  };
+  const ext = [...env.html.matchAll(/<script\s+[^>]*src="([^"]+)"[^>]*>/g)]
+    .map(m => m[1].split('?')[0])
+    .filter(s => !s.startsWith('http'));
+  for(const s of ext) vm.runInContext(read(s), env.ctx, { filename: s });
+
+  env.win.state.settings.nextVisitSeq = 3;
+  env.win.state.deletedVisitIds = ['V-2612-009'];
+
+  await env.win.rhFetchInbox(true);
+  const acc = await env.win.rhAcceptAllInboxOrders();
+  assert.equal(acc.ok, true);
+  assert.equal(acc.count, 1);
+  const seqNum = parseInt(String(acc.visits[0].id).split('-').pop(), 10);
+  assert.ok(seqNum >= 10, `Expected new visit sequence >= 10 past tombstoned V-2612-009, got ${acc.visits[0].id}`);
+  assert.equal(acc.visits[0].status, 'pending');
+  assert.equal(acc.visits[0].approvedAt, null);
+});
+
+test('AAHL.elrahmaWorklist builds day-by-day Worklist archive, filters by status/dept/tally, and renders lab vs financial print/text/CSV', () => {
+  const { html, win, ctx, elMap } = createDomHarnessForHtml('index.html');
+  const ext = [...html.matchAll(/<script\s+[^>]*src="([^"]+)"[^>]*>/g)]
+    .map(m => m[1].split('?')[0])
+    .filter(s => !s.startsWith('http'));
+  for(const s of ext) vm.runInContext(read(s), ctx, { filename: s });
+
+  const wl = win.AAHL.elrahmaWorklist;
+  assert.ok(wl, 'AAHL.elrahmaWorklist must be registered');
+
+  win.state.patients = [
+    { id: 'P-WL-1', name: 'بدريه عبد الرحمن', age: 55, ageUnit: 'Years', sex: 'Female', phone: '' },
+    { id: 'P-WL-2', name: 'محمد الأمين', age: 48, ageUnit: 'Years', sex: 'Male', phone: '01012345678' },
+    { id: 'P-WL-3', name: 'فريده محمد', age: 20, ageUnit: 'Years', sex: 'Female', phone: '' }
+  ];
+  win.state.visits = [
+    {
+      id: 'V-2612-010', patientId: 'P-WL-1', partnerId: 'AL_RAHMA', partnerName: 'الرحمة', labToLab: true,
+      date: '2026-12-28', createdAt: '2026-12-28T08:10:00.000Z',
+      tests: ['PCR_HBV'], results: {}, status: 'pending', net: 250, total: 250, paid: 0
+    },
+    {
+      id: 'V-2612-011', patientId: 'P-WL-2', partnerId: 'AL_RAHMA', partnerName: 'الرحمة', labToLab: true,
+      date: '2026-12-28', createdAt: '2026-12-28T09:20:00.000Z',
+      tests: ['ALT', 'AST'], results: { ALT: '26', AST: '24' }, status: 'approved', approvedAt: '2026-12-28T10:00:00.000Z', net: 40, total: 40, paid: 40
+    },
+    {
+      id: 'V-2612-009', patientId: 'P-WL-3', partnerId: 'AL_RAHMA', partnerName: 'الرحمة', labToLab: true,
+      date: '2026-12-27', createdAt: '2026-12-27T11:00:00.000Z',
+      tests: ['PCR_HBV'], results: { PCR_HBV: 'Not Detected (< 10 IU/mL)' }, status: 'approved', approvedAt: '2026-12-27T13:00:00.000Z', net: 250, total: 250, paid: 250
+    }
+  ];
+
+  const pendingInbox = [{
+    id: 'RH-261228-099', patientName: 'سعيد علي', age: 40, ageUnit: 'Years', sex: 'Male',
+    tests: ['PCR_HBV'], status: 'pending', createdAt: '2026-12-28T10:30:00.000Z'
+  }];
+
+  // 1. Day-by-day archive summary
+  const days = plain(wl.getAvailableWorklistDays('AL_RAHMA', pendingInbox));
+  assert.equal(days.length, 2, 'Must group visits & inbox orders across 2 distinct days');
+  assert.equal(days[0].date, '2026-12-28');
+  assert.equal(days[0].totalCases, 3, '2026-12-28 must include 2 lab visits + 1 pending portal order');
+  assert.equal(days[0].approvedCases, 1);
+  assert.equal(days[0].pendingCases, 2);
+  assert.equal(days[1].date, '2026-12-27');
+  assert.equal(days[1].totalCases, 1);
+
+  // 2. Collect full day 2026-12-28 and verify testCounts + department list
+  const d28 = plain(wl.collectWorklistForDate('2026-12-28', { partnerId: 'AL_RAHMA', includeInbox: true, inboxOrders: pendingInbox }));
+  assert.equal(d28.items.length, 3);
+  assert.equal(d28.summary.cases, 3);
+  assert.equal(d28.summary.totalAmount, 540, '250 + 40 + 250 = 540 EGP');
+  const pcrTally = d28.testCounts.find(tc => tc.code === 'PCR_HBV');
+  assert.ok(pcrTally && pcrTally.count === 2, 'PCR_HBV run count must aggregate across lab + inbox (x2)');
+  assert.ok(d28.departments.includes('Molecular Biology & PCR'));
+
+  // 3. Filter by status=pending and dept
+  const pendingOnly = plain(wl.collectWorklistForDate('2026-12-28', { partnerId: 'AL_RAHMA', status: 'pending', inboxOrders: pendingInbox }));
+  assert.equal(pendingOnly.items.length, 2, 'Pending filter must exclude approved visit V-2612-011');
+  const molOnly = plain(wl.collectWorklistForDate('2026-12-28', { partnerId: 'AL_RAHMA', dept: 'Molecular Biology & PCR', inboxOrders: pendingInbox }));
+  assert.equal(molOnly.items.length, 2);
+
+  // 4. Lab mode omits prices & adds bench write-in checkboxes; Financial mode includes prices & grand total
+  const labHtml = wl.buildWorklistPrintHTML(d28, { mode: 'lab' });
+  assert.ok(labHtml.includes('بدون أسعار'), 'Lab print HTML must identify bench mode');
+  assert.ok(labHtml.includes('النتيجة / ملاحظات الفني'), 'Lab print HTML must include technician write-in column');
+  assert.ok(!labHtml.includes('540 ج.م'), 'Lab print HTML must NOT expose financial grand total');
+
+  const finHtml = wl.buildWorklistPrintHTML(d28, { mode: 'financial' });
+  assert.ok(finHtml.includes('شامل الأسعار'));
+  assert.ok(finHtml.includes('540 ج.م'), 'Financial print HTML must display grand total');
+
+  const labTxt = wl.buildWorklistText(d28, { mode: 'lab' });
+  assert.ok(!labTxt.includes('ج.م'), 'Lab WhatsApp text must not include prices');
+  const finTxt = wl.buildWorklistText(d28, { mode: 'financial' });
+  assert.ok(finTxt.includes('540 ج.م'), 'Financial WhatsApp text must include grand total');
+
+  const csv = wl.buildWorklistCsv(d28, { mode: 'financial' });
+  assert.ok(csv.startsWith('\uFEFF'), 'CSV export must begin with UTF-8 BOM for Arabic Excel compatibility');
+  assert.ok(csv.includes('بدريه عبد الرحمن') && csv.includes('V-2612-010'));
+
+  // 5. DOM render smoke test
+  wl.openForDate('2026-12-28');
+  assert.ok(elMap.get('rhWlTableWrap').innerHTML.includes('بدريه عبد الرحمن'), 'Worklist DOM table must render 2026-12-28 cases');
+  assert.ok(elMap.get('rhWlDaysStrip').innerHTML.includes('2026-12-27'), 'Day archive strip must render 2026-12-27 chip');
+});
+
+
 

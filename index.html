@@ -3,16 +3,16 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>AAHL Lab — Clinical Laboratory Information System (LIS v4.61)</title>
+<title>AAHL Lab — Clinical Laboratory Information System (LIS v4.62)</title>
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles/tokens.css?v=4.61">
-<link rel="stylesheet" href="styles.css?v=4.61">
-<script src="catalog.js?v=4.61"></script>
+<link rel="stylesheet" href="styles/tokens.css?v=4.62">
+<link rel="stylesheet" href="styles.css?v=4.62">
+<script src="catalog.js?v=4.62"></script>
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#0f172a">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -21,7 +21,7 @@
   <link rel="apple-touch-icon" href="icon-192.png">
 </head>
 <body class="aahl-locked">
-<!-- ==================== AAHL LAB CLINICAL DUOTONE ICON SPRITE (LIS v4.61) ==================== -->
+<!-- ==================== AAHL LAB CLINICAL DUOTONE ICON SPRITE (LIS v4.62) ==================== -->
 <svg id="aahlIconSprite" xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
   <defs>
     <!-- Operations -->
@@ -239,7 +239,7 @@
         <div class="sb-brand-info sb-text">
           <div class="sb-brand-row">
             <h1 id="hdrLabName">AAHL Lab</h1>
-            <span class="badge-lis">LIS v4.61</span>
+            <span class="badge-lis">LIS v4.62</span>
           </div>
           <div class="sb-brand-sub">Command Pro · Live Sync</div>
         </div>
@@ -1000,8 +1000,9 @@
               <!-- Elrahma / Dynamic Partner Sub-Tabs (NEW in LIS v4.1) -->
               <div class="l2l-subtabs" id="rhSubTabs" style="display:none">
                 <button type="button" class="l2l-stab active" data-rh-tab="daily">📥 الشغل اليومي والوارد</button>
+                <button type="button" class="l2l-stab" data-rh-tab="worklist">📋 الـ Worklist اليومي</button>
                 <button type="button" class="l2l-stab" data-rh-tab="ledger">📅 دفتر الحساب اليومي</button>
-                <button type="button" class="l2l-stab" data-rh-tab="hub">⚙️ البوابة والأسعار والـ Worklist</button>
+                <button type="button" class="l2l-stab" data-rh-tab="hub">⚙️ البوابة والأسعار</button>
               </div>
 
               <!-- Blockchain-ONLY Live Stats (hidden completely on Elrahma / other partners) -->
@@ -1311,6 +1312,7 @@
                     <div id="rhPaneSub" class="l2l-muted-sub" style="margin-top:3px">كل زيارة مسجلة باسم الشريك تظهر هنا تلقائياً لتسوية حساب اليوم فوراً ومزامنة النتائج الجاهزة.</div>
                   </div>
                   <div class="l2l-card-head-actions">
+                    <button type="button" class="bc-btn mini l2l-btn-wl-print" id="rhBtnOpenWorklistToday" style="font-weight:800" title="فتح قائمة التشغيل اليومية (Worklist) للتاريخ المحدد">📋 Worklist اليوم</button>
                     <button type="button" class="bc-btn mini teal" id="rhBtnOpenBatchReg" style="font-weight:800">👥 تسجيل دفعة للشريك (Batch)</button>
                   </div>
                 </div>
@@ -1352,7 +1354,77 @@
               </div>
             </div>
 
-            <!-- RH TAB 2: DAY-BY-DAY FINANCIAL LEDGER -->
+            <!-- RH TAB 2: DAY-BY-DAY INTERACTIVE WORKLIST (اليوم بيومه) -->
+            <div id="rhTabWorklist" class="l2l-rh-pane" style="display:none">
+              <div class="bc-card l2l-main-card rh-wl-card">
+                <div class="l2l-card-head">
+                  <div>
+                    <h3 id="rhWlTitle" style="margin:0">📋 قائمة التشغيل اليومية (Worklist) — اليوم بيومه</h3>
+                    <div id="rhWlSubtitle" class="l2l-muted-sub" style="margin-top:3px">استعرض حالات أي يوم بالتفصيل، صفّي حسب القسم أو الحالة، واطبع كشف تشغيل فني (بدون أسعار) أو كشف مالي أو أرسله واتساب.</div>
+                  </div>
+                  <div class="l2l-card-head-actions rh-wl-actions-top">
+                    <button type="button" class="bc-btn mini teal" id="rhWlBtnPrint" title="معاينة وطباعة Worklist اليوم A4 / PDF">🖨️ طباعة / PDF</button>
+                    <button type="button" class="bc-btn mini l2l-btn-wl-wa" id="rhWlBtnWa" title="إرسال Worklist اليوم عبر واتساب">💬 واتساب</button>
+                    <button type="button" class="bc-btn mini sec" id="rhWlBtnCopy" title="نسخ نص الـ Worklist">📋 نسخ</button>
+                    <button type="button" class="bc-btn mini sec" id="rhWlBtnCsv" title="تصدير ملف Excel / CSV">⬇️ Excel</button>
+                  </div>
+                </div>
+
+                <!-- Day-by-Day Date Navigation -->
+                <div class="rh-wl-day-nav">
+                  <div class="rh-wl-day-picker-group">
+                    <button type="button" class="bc-btn mini sec" id="rhWlPrevDay" title="اليوم السابق">◀ السابق</button>
+                    <input type="date" id="rhWlDateInput" class="l2l-input-compact" aria-label="تاريخ الـ Worklist">
+                    <button type="button" class="bc-btn mini sec" id="rhWlNextDay" title="اليوم التالي">التالي ▶</button>
+                    <button type="button" class="bc-btn mini teal" id="rhWlBtnToday">📅 اليوم</button>
+                    <button type="button" class="bc-btn mini sec" id="rhWlBtnYesterday">أمس</button>
+                    <button type="button" class="bc-btn mini sec" id="rhWlBtnRefresh" title="تحديث من البوابة والحالات">🔄</button>
+                  </div>
+                  <div class="rh-wl-mode-seg" id="rhWlModeSeg" role="group" aria-label="وضع عرض الـ Worklist">
+                    <button type="button" class="rh-wl-mode-btn active" data-rh-wl-mode="lab" aria-pressed="true">🧪 تشغيلي (للمعمل)</button>
+                    <button type="button" class="rh-wl-mode-btn" data-rh-wl-mode="financial" aria-pressed="false">💰 مالي (بالأسعار)</button>
+                  </div>
+                </div>
+
+                <!-- Interactive Day-by-Day Archive Strip -->
+                <div class="rh-wl-days-strip-wrap">
+                  <span class="rh-wl-strip-lbl">📆 الأيام المتاحة:</span>
+                  <div id="rhWlDaysStrip" class="rh-wl-days-strip" role="list" aria-label="أيام الـ Worklist المتاحة"></div>
+                </div>
+
+                <!-- Filters Row -->
+                <div class="rh-wl-filters">
+                  <input type="text" id="rhWlSearch" class="l2l-search-inp" placeholder="🔎 بحث بالمريض أو رقم الزيارة أو التحليل..." aria-label="بحث في الـ Worklist">
+                  <select id="rhWlStatusFilter" class="l2l-select-inp" aria-label="فلتر الحالة">
+                    <option value="all">كل الحالات</option>
+                    <option value="pending">⏳ قيد العمل (غير معتمدة)</option>
+                    <option value="approved">✅ معتمدة وجاهزة</option>
+                    <option value="inbox">📥 بانتظار الاستلام (البوابة)</option>
+                  </select>
+                  <select id="rhWlDeptFilter" class="l2l-select-inp" aria-label="فلتر القسم">
+                    <option value="ALL">كل الأقسام</option>
+                  </select>
+                  <label class="rh-wl-chk-pill" title="تضمين الحالات المرسلة من بوابة الرحمة قبل استلامها">
+                    <input type="checkbox" id="rhWlIncludeInbox" checked>
+                    <span>تضمين وارد البوابة</span>
+                  </label>
+                </div>
+
+                <!-- Live KPIs -->
+                <div id="rhWlKpiRow" class="l2l-kpi-grid rh-wl-kpi-grid"></div>
+
+                <!-- Per-Test / Bundle Run Tally (Click any chip to filter!) -->
+                <div id="rhWlTestCountsWrap" class="rh-wl-tally-wrap" style="display:none"></div>
+
+                <!-- Selection Summary Banner -->
+                <div id="rhWlSelectionBar" class="rh-wl-sel-bar" style="display:none"></div>
+
+                <!-- Responsive Worklist Table -->
+                <div id="rhWlTableWrap" class="rh-wl-table-region" role="region" tabindex="0" aria-label="جدول قائمة التشغيل اليومية للرحمة"></div>
+              </div>
+            </div>
+
+            <!-- RH TAB 3: DAY-BY-DAY FINANCIAL LEDGER -->
             <div id="rhTabLedger" class="l2l-rh-pane" style="display:none">
               <div class="bc-card l2l-main-card">
                 <div class="l2l-card-head">
@@ -2002,7 +2074,7 @@
             </div>
           </div>
 
-          <!-- System Health, Offline Outbox & Firebase Diagnostics Monitor (LIS v4.61) -->
+          <!-- System Health, Offline Outbox & Firebase Diagnostics Monitor (LIS v4.62) -->
           <div class="card" id="systemDiagnosticsCard" style="margin-top:14px;border:1.5px solid rgba(16,185,129,0.35)">
             <div class="card-hdr">
               <div class="card-title">🩺 لوحة صحة النظام، طابور المزامنة الأوفلاين وفحص Firebase</div>
@@ -2013,7 +2085,7 @@
               </div>
             </div>
             <div class="diag-grid">
-              <div class="diag-tile"><div class="diag-lbl">الإصدار والمشروع</div><div class="diag-val" id="diagAppVersionLbl">LIS v4.61</div></div>
+              <div class="diag-tile"><div class="diag-lbl">الإصدار والمشروع</div><div class="diag-val" id="diagAppVersionLbl">LIS v4.62</div></div>
               <div class="diag-tile"><div class="diag-lbl">الوحدات المعمارية (Modules)</div><div class="diag-val" id="diagModulesLbl">—</div></div>
               <div class="diag-tile"><div class="diag-lbl">طابور المزامنة الأوفلاين (Outbox)</div><div class="diag-val" id="diagOutboxLbl">—</div></div>
               <div class="diag-tile"><div class="diag-lbl">سجل التنبيهات والأخطاء</div><div class="diag-val" id="diagErrorsLbl">—</div></div>
@@ -2851,26 +2923,26 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
   <div class="vas-grid" id="visitActionSheetGrid"></div>
 </div>
 
-<script src="js/shared/config.js?v=4.61"></script>
-<script src="js/shared/event-bus.js?v=4.61"></script>
-<script src="js/shared/clinical-engine.js?v=4.61"></script>
-<script src="js/shared/pdf-share.js?v=4.61"></script>
-<script src="js/shared/diagnostics.js?v=4.61"></script>
-<script src="js/modules/sync-outbox.js?v=4.61"></script>
-<script src="js/cloud-auth.js?v=4.61"></script>
-<script src="js/qr-code.js?v=4.61"></script>
-<script src="js/modules/storage-pwa.js?v=4.61"></script>
-<script src="js/modules/command-center.js?v=4.61"></script>
-<script src="js/modules/elrahma-inbox.js?v=4.61"></script>
-<script src="js/modules/cdss-guard.js?v=4.61"></script>
-<script src="js/modules/hdd-backup.js?v=4.61"></script>
-<script src="js/modules/v4-vault-qtv.js?v=4.61"></script>
-<script src="js/modules/diagnostics-panel.js?v=4.61"></script>
-<script src="js/modules/camera-grabber.js?v=4.61"></script>
-<script src="js/modules/batch-registration.js?v=4.61"></script>
-<script src="js/modules/micro-bench-editor.js?v=4.61"></script>
-<script src="js/lis-core.js?v=4.61"></script>
+<script src="js/shared/config.js?v=4.62"></script>
+<script src="js/shared/event-bus.js?v=4.62"></script>
+<script src="js/shared/clinical-engine.js?v=4.62"></script>
+<script src="js/shared/pdf-share.js?v=4.62"></script>
+<script src="js/shared/diagnostics.js?v=4.62"></script>
+<script src="js/modules/sync-outbox.js?v=4.62"></script>
+<script src="js/cloud-auth.js?v=4.62"></script>
+<script src="js/qr-code.js?v=4.62"></script>
+<script src="js/modules/storage-pwa.js?v=4.62"></script>
+<script src="js/modules/command-center.js?v=4.62"></script>
+<script src="js/modules/elrahma-inbox.js?v=4.62"></script>
+<script src="js/modules/cdss-guard.js?v=4.62"></script>
+<script src="js/modules/hdd-backup.js?v=4.62"></script>
+<script src="js/modules/v4-vault-qtv.js?v=4.62"></script>
+<script src="js/modules/diagnostics-panel.js?v=4.62"></script>
+<script src="js/modules/camera-grabber.js?v=4.62"></script>
+<script src="js/modules/batch-registration.js?v=4.62"></script>
+<script src="js/modules/micro-bench-editor.js?v=4.62"></script>
+<script src="js/lis-core.js?v=4.62"></script>
 <div id="microPrintHost"></div>
-<script src="js/auth-gate.js?v=4.61"></script>
+<script src="js/auth-gate.js?v=4.62"></script>
 </body>
 </html>

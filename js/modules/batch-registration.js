@@ -1674,6 +1674,10 @@
         const m = String((v && v.id) || '').match(/^V-\d{4}-(\d+)$/);
         return m ? Math.max(mx, parseInt(m[1], 10)) : mx;
       }, Number(st.settings.nextVisitSeq || 0));
+      (Array.isArray(st.deletedVisitIds) ? st.deletedVisitIds : []).forEach(did => {
+        const m = String(did || '').match(/^V-\d{4}-(\d+)$/);
+        if(m) maxV = Math.max(maxV, parseInt(m[1], 10));
+      });
 
       const baseMs = Date.now();
       const nowObj = new Date(baseMs);
