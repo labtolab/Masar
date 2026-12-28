@@ -665,8 +665,14 @@
     const map = getCatalogMap();
     const deptTests = (visit.tests || []).map(c => map[c]).filter(t => t && t.dept === dept);
     const fillable = [];
+    const mb = window.AAHL && window.AAHL.microBench;
     deptTests.forEach(t => {
-      if(t.type === 'structured' && Array.isArray(t.fields)){
+      if(mb && typeof mb.isCultureTest === 'function' && mb.isCultureTest(t, t.code)){
+        const hasMr = !!(visit.microReports && visit.microReports[t.code]);
+        const cur = visit.results && visit.results[t.code];
+        const isEmpty = !hasMr && (cur === undefined || cur === null || String(cur).trim() === '');
+        fillable.push({ t, kind: 'culture', isEmpty });
+      }else if(t.type === 'structured' && Array.isArray(t.fields)){
         const cur = visit.results && visit.results[t.code];
         const isEmpty = !(cur && typeof cur === 'object' && Object.values(cur).some(x => String(x || '').trim() !== ''));
         fillable.push({ t, kind: 'structured', isEmpty });
@@ -688,7 +694,9 @@
       targets = fillable;
     }
     targets.forEach(item => {
-      if(item.kind === 'structured'){
+      if(item.kind === 'culture' && mb && typeof mb.setQuickNoGrowthForTest === 'function'){
+        mb.setQuickNoGrowthForTest(visit, item.t.code, item.t, patient);
+      }else if(item.kind === 'structured'){
         const obj = {};
         item.t.fields.forEach(f => { obj[f.k] = f.def || ''; });
         visit.results[item.t.code] = obj;
@@ -1246,7 +1254,13 @@
         }
       });
     }
-    if(v.microReports && typeof v.microReports === 'object') cnt += Object.keys(v.microReports).length;
+    if(v.microReports && typeof v.microReports === 'object'){
+      Object.keys(v.microReports).forEach(k => {
+        const val = v.results && v.results[k];
+        const alreadyCounted = val !== undefined && val !== null && String(val).trim() !== '';
+        if(!alreadyCounted) cnt++;
+      });
+    }
     return cnt;
   }
 
@@ -3017,12 +3031,22 @@
       });
     }
 
+    const mb = window.AAHL && window.AAHL.microBench;
     const deptHTML = Object.keys(byDept).map(dept=>{
       const tests = byDept[dept];
-      const numericAndQual = tests.filter(t=>t.type!=='structured');
-      const structured = tests.filter(t=>t.type==='structured');
+      const cultureTests = (mb && typeof mb.isCultureTest === 'function')
+        ? tests.filter(t => mb.isCultureTest(t, t.code))
+        : [];
+      const cultureSet = new Set(cultureTests.map(t => t.code));
+      const numericAndQual = tests.filter(t => t.type !== 'structured' && !cultureSet.has(t.code));
+      const structured = tests.filter(t => t.type === 'structured');
 
       let body = '';
+      if(cultureTests.length && mb && typeof mb.renderCultureCardHTML === 'function'){
+        cultureTests.forEach(t => {
+          body += mb.renderCultureCardHTML(visit, t, patient);
+        });
+      }
       if(numericAndQual.length){
         body += `
           <div class="table-wrap">
@@ -10257,6 +10281,13 @@
       microPendingMsgs.push(msg);
     }
   }
+  window.postToMicro = function(msg){
+    if(!microFrameLoaded){
+      microPendingMsgs.push(msg);
+      return;
+    }
+    postToMicro(msg);
+  };
 
   function mapCultureTest(code, testObj){
     const c = (code||'').toUpperCase();
@@ -15004,7 +15035,7 @@
         extractOcrMap, parseShorthandToMap, validateAndCorrectClinicalOcr,
         discoverGeminiFlashModels,
         getActivePartner, calcVisitSubtotalForPartner,
-        pushVisitCulturesToMicro, SMART_TEST_ALIASES,
+        pushVisitCulturesToMicro, scheduleBenchLivePreview, SMART_TEST_ALIASES,
         get isElrahmaVisit(){ return window.isElrahmaVisit; }
       });
     }

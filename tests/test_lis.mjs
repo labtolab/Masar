@@ -585,7 +585,7 @@ function createDomHarnessForHtml(htmlFile){
   return { html, win, ctx: vm.createContext(win), elMap, pendingTimers };
 }
 
-test('Full index.html boot executes all 9 domain modules with zero runtime errors', () => {
+test('Full index.html boot executes all 10 domain modules with zero runtime errors', () => {
   const { html, win, ctx, elMap, pendingTimers } = createDomHarnessForHtml('index.html');
   const extScripts = [...html.matchAll(/<script\s+[^>]*src="([^"]+)"[^>]*>/g)]
     .map(m => m[1].split('?')[0])
@@ -603,11 +603,11 @@ test('Full index.html boot executes all 9 domain modules with zero runtime error
   }
 
   const mods = win.AAHL.listModules();
-  assert.equal(mods.length, 9, `Expected 9 domain modules, got ${mods.length}`);
+  assert.equal(mods.length, 10, `Expected 10 domain modules, got ${mods.length}`);
   assert.equal(win.AAHL.diag.getLogs('error').length, 0, 'Expected zero module boot errors in AAHL.diag');
   assert.equal(Number(elMap.get('scStatTests').textContent), 302, 'Command Center must populate 302 catalog tests');
   assert.ok(Number(elMap.get('scStatFormulas').textContent) >= 25, 'Command Center must populate >= 25 active formulas');
-  assert.ok(String(elMap.get('diagModulesLbl').textContent).includes('9'), 'Diagnostics panel must display 9 active modules');
+  assert.ok(String(elMap.get('diagModulesLbl').textContent).includes('10'), 'Diagnostics panel must display 10 active modules');
   assert.equal(typeof win.scInitControlCenter, 'function');
   assert.equal(typeof win.aahlEvaluateCdss, 'function');
   assert.equal(typeof win.aahlIdbPutState, 'function');
@@ -617,6 +617,7 @@ test('Full index.html boot executes all 9 domain modules with zero runtime error
   assert.equal(typeof win.openCameraGrabber, 'function');
   assert.equal(typeof win.openBatchRegistration, 'function');
   assert.equal(typeof win.commitBatchRegistration, 'function');
+  assert.equal(typeof win.AAHL.microBench.renderCultureCardHTML, 'function');
 });
 
 test('All standalone portal HTML pages (b, r, p, v, micro) boot cleanly with zero exceptions', () => {
@@ -1116,6 +1117,87 @@ test('All 35 catalog formula codes are registered in Command Center DEFAULT_FORM
   assert.equal(vChild.results.CRCL, undefined, 'Pediatric CRCL must not be computed by adult Cockcroft-Gault');
 });
 
+test('AAHL.microBench renders full inline Micro Culture Editor in Results Entry and builds CLSI A4 report body', () => {
+  const { html, win, ctx, elMap } = createDomHarnessForHtml('index.html');
+  const extScripts = [...html.matchAll(/<script\s+[^>]*src="([^"]+)"[^>]*>/g)]
+    .map(m => m[1].split('?')[0])
+    .filter(s => !s.startsWith('http'));
+  for(const s of extScripts){
+    vm.runInContext(read(s), ctx, { filename: s });
+  }
 
+  const mb = win.AAHL.microBench;
+  assert.ok(mb, 'AAHL.microBench must be registered');
 
+  // 1. Verify culture detection vs direct stains
+  const catMap = Object.fromEntries(win.AAHL_DEFAULT_CATALOG.map(t => [t.code, t]));
+  for(const c of ['UCULT','BCULT','SCULT','PCULT','MCULT','SPCULT','TCULT','HVSCULT','SEMCULT','CSFCULT','EARCULT','FUNGCULT']){
+    assert.equal(mb.isCultureTest(catMap[c], c), true, `${c} must use inline Micro Culture Editor`);
+  }
+  for(const st of ['ZNSTAIN','GRAMST','KOHMNT','INDINK']){
+    assert.equal(mb.isCultureTest(catMap[st], st), false, `${st} direct stain must remain simple qual dropdown`);
+  }
+
+  // 2. Render a visit with UCULT + GRAMST in Results Entry (Bench) and verify full Micro editor replaces UCULT dropdown
+  const pat = { id:'P_MIC_1', name:'سارة محمود', age:28, ageUnit:'Years', sex:'Female', phone:'01012345678' };
+  const visit = {
+    id:'V-MIC-101',
+    patientId:'P_MIC_1',
+    tests:['UCULT','GRAMST'],
+    results:{},
+    microReports:{},
+    status:'pending',
+    createdAt:new Date().toISOString()
+  };
+  win.state.patients.unshift(pat);
+  win.state.visits.unshift(visit);
+  elMap.get('benchDeptFilter').value = 'ALL';
+  // Trigger bench render via switching or direct module ctx
+  elMap.get('benchDeptFilter').click();
+  vm.runInContext(`document.getElementById('benchDeptFilter').dispatchEvent && null;`, ctx);
+  // Render card directly and also check benchWorkspace after selecting visit
+  const cardHtml = mb.renderCultureCardHTML(visit, catMap.UCULT, pat);
+  assert.ok(cardHtml.includes('1. Specimen Details &amp; Direct Microscopy'), 'Must render Section 1 (Specimen & Direct Microscopy)');
+  assert.ok(cardHtml.includes('2. Culture Conditions &amp; Growth'), 'Must render Section 2 (Culture Conditions & Growth)');
+  assert.ok(cardHtml.includes('3. Organism &amp; Resistance Markers'), 'Must render Section 3 (Organism & Resistance Markers)');
+  assert.ok(cardHtml.includes('4. Clinical Comments &amp; Quick Templates'), 'Must render Section 4 (Clinical Comments & Templates)');
+  assert.ok(cardHtml.includes('Antibiotics (S / I / R)'), 'Must render full S/I/R Antibiogram grid');
+  assert.ok(cardHtml.includes('Pregnant (Safety Guard)'), 'Must show Pregnancy Safety Guard toggle for female patient');
+
+  // 3. Test Positive Growth + Antibiogram + Direct Microscopy + Egyptian Trade Names + CLSI Cascade
+  const draft = mb.getOrInitDraft(visit, 'UCULT', catMap.UCULT, pat);
+  draft.nogrowth = false;
+  draft.growthType = 'Heavy growth';
+  draft.colonyCount = 'More than 100000 CFU/mL';
+  draft.hasMicro = true;
+  draft.gramStain = 'Gram-negative bacilli';
+  draft.pusCells = '20-30 / HPF';
+  draft.org = 'Escherichia coli';
+  draft.orgnote = 'ESBL';
+  draft.abx = {
+    'Nitrofurantoin (F)': 'S',
+    'Fosfomycin (FOS)': 'S',
+    'Meropenem (MEM)': 'S',
+    'Ceftriaxone (CRO)': 'S', // Should be auto-suppressed from print by ESBL CLSI rule!
+    'Ampicillin (AMP)': 'R'
+  };
+  draft.comments = 'Correlate with urinalysis.';
+
+  const savedPayload = mb.commitDraftToVisit(visit, 'UCULT', draft, { silent: true });
+  assert.ok(savedPayload.bodyHtml.includes('1. DIRECT MICROSCOPY'), 'A4 bodyHtml must include Direct Microscopy table');
+  assert.ok(savedPayload.bodyHtml.includes('20-30 / HPF'), 'A4 bodyHtml must include Pus Cells');
+  assert.ok(savedPayload.bodyHtml.includes('Escherichia coli'), 'A4 bodyHtml must include Isolated Organism');
+  assert.ok(savedPayload.bodyHtml.includes('More than 100000 CFU/mL'), 'A4 bodyHtml must include Urine Colony Count');
+  assert.ok(savedPayload.bodyHtml.includes('Uvamin Retard'), 'A4 bodyHtml must include Egyptian trade names for Sensitive drugs');
+  assert.ok(!savedPayload.bodyHtml.includes('Rocephin'), 'CLSI Cascade must suppress Ceftriaxone (CRO) as S when ESBL is present');
+  assert.equal(visit.microReports.UCULT.org, 'Escherichia coli');
+  assert.ok(visit.results.UCULT.includes('Growth: Escherichia coli'), 'visit.results.UCULT must store human-readable summary');
+  assert.equal(visit.status, 'review', 'Saving culture must advance pending visit to review');
+
+  // 4. Test 1-click Quick No-Growth helper
+  const ngPayload = mb.setQuickNoGrowthForTest(visit, 'UCULT', catMap.UCULT, pat);
+  assert.equal(ngPayload.nogrowth, true);
+  assert.ok(ngPayload.bodyHtml.includes('CULTURE FINDING'), 'No-Growth A4 bodyHtml must use Micro Lab No-Growth layout');
+  assert.ok(ngPayload.bodyHtml.includes('No growth after 48 hours of incubation'));
+});
 

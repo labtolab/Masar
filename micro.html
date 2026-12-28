@@ -1302,9 +1302,9 @@
   }
 </style>
 
-<script src="js/shared/config.js?v=4.60"></script>
-<script src="js/shared/pdf-share.js?v=4.60"></script>
-<script src="js/cloud-auth.js?v=4.60"></script>
+<script src="js/shared/config.js?v=4.61"></script>
+<script src="js/shared/pdf-share.js?v=4.61"></script>
+<script src="js/cloud-auth.js?v=4.61"></script>
 </head>
 <body class="embedded-in-aahl aahl-locked">
 <script>if(window.self === window.top){ document.body.classList.remove('embedded-in-aahl'); }</script>
@@ -10179,6 +10179,45 @@ if($('mpBtnAcReset')){
         if(_safeStamp) state.branding.stamp = _safeStamp;
       }
     }
+    if(d.type === 'MICRO_UPSERT_FROM_BENCH' && d.payload && d.payload.draft){
+      try {
+        var bp = d.payload;
+        var dr = bp.draft;
+        if(!Array.isArray(state.savedReports)) state.savedReports = [];
+        if(!Array.isArray(state.registered)) state.registered = [];
+        var linkedReg = state.registered.find(function(r){
+          return r.aahlVisitId === bp.visitId && (r.aahlTestCode === bp.testCode || r.ttype === dr.ttype);
+        });
+        if(linkedReg) linkedReg.done = true;
+        var existingIdx = state.savedReports.findIndex(function(x){
+          return x.aahlVisitId === bp.visitId && (x.aahlTestCode === bp.testCode || x.ttype === dr.ttype);
+        });
+        var rec = Object.assign(newCase(), dr, {
+          aahlVisitId: bp.visitId || '',
+          aahlTestCode: bp.testCode || '',
+          regId: linkedReg ? linkedReg.id : null,
+          name: bp.patientName || 'Patient',
+          age: bp.age || '',
+          sex: bp.sex || '',
+          phone: bp.phone || '',
+          labRef: bp.visitId || '',
+          refDoctor: bp.refDoctor || '',
+          branch: bp.branch || '',
+          savedAt: Date.now()
+        });
+        if(typeof stampSyncRecord === 'function') stampSyncRecord(rec);
+        if(existingIdx >= 0){
+          rec.id = state.savedReports[existingIdx].id;
+          state.savedReports[existingIdx] = rec;
+        }else{
+          state.savedReports.unshift(rec);
+        }
+        save();
+        if(typeof renderSavedReports === 'function') renderSavedReports();
+        if(typeof renderRegistered === 'function') renderRegistered();
+        notifyParentCount();
+      } catch(_e){}
+    }
   });
 
   setTimeout(function(){
@@ -10197,6 +10236,6 @@ if($('mpBtnAcReset')){
 
 })();
 </script>
-<script src="js/auth-gate.js?v=4.60"></script>
+<script src="js/auth-gate.js?v=4.61"></script>
 </body>
 </html>
