@@ -1619,6 +1619,96 @@ test('Blockchain Virology: Enter key navigates cleanly in both row mode and colu
   helpers.navigateOnEnter(r0Hcv, false); assert.equal(focusedId, 'r1-hcv');
 });
 
+test('Search & Command Palette (v4.64): finds registered patients with 0 visits and normalizes Arabic spelling variants', () => {
+  const { html, win, ctx } = createDomHarnessForHtml('index.html');
+  const extScripts = [...html.matchAll(/<script\s+[^>]*src="([^"]+)"[^>]*>/g)]
+    .map(m => m[1].split('?')[0])
+    .filter(s => !s.startsWith('http'));
+  for(const s of extScripts) vm.runInContext(read(s), ctx, { filename: s });
+
+  const vi = win.AAHL.visitIntegrity;
+  assert.equal(vi.normalizeSearchText('أَحْمَد إِبْراهيم'), 'احمد ابراهيم');
+  assert.equal(vi.normalizeSearchText('بدرية علي'), vi.normalizeSearchText('بدريه على'));
+  assert.equal(vi.normalizeSearchText('٠١٠٠١٢٣٤٥٦٧'), '01001234567');
+
+  // Seed patient جهاد محمد فؤاد (AAHL-1016) with 0 visits + another patient with a visit
+  win.state.patients = [
+    { id: 'AAHL-1016', name: 'جهاد محمد فؤاد', age: 38, ageUnit: 'Years', sex: 'Female', phone: '01012345678' },
+    { id: 'AAHL-1017', name: 'أحمد إبراهيم', age: 42, ageUnit: 'Years', sex: 'Male', phone: '01122334455' }
+  ];
+  win.state.visits = [
+    { id: 'V-2612-090', patientId: 'AAHL-1017', tests: ['CBC'], results: {}, status: 'pending', createdAt: '2026-12-29T10:00:00.000Z' }
+  ];
+
+  // Searching 'جهاد' in Command Palette must return AAHL-1016 even though she has 0 visits
+  const jihadHits = plain(vi.buildCommandPaletteItems('جهاد'));
+  assert.ok(jihadHits.some(it => it.id === 'patient-AAHL-1016'), 'Command Palette must find registered patient with 0 visits');
+
+  // Searching 'احمد ابراهيم' (without hamza) must find 'أحمد إبراهيم'
+  const ahmedHits = plain(vi.buildCommandPaletteItems('احمد ابراهيم'));
+  assert.ok(ahmedHits.some(it => it.id === 'visit-V-2612-090'), 'Command Palette must match Arabic names ignoring hamza variants');
+});
+
+test('Cloud Sync Tombstone Protection (v4.64): offline ID collision with deleted visit rescues new distinct visit instead of dropping it', () => {
+  const { html, win, ctx } = createDomHarnessForHtml('index.html');
+  const extScripts = [...html.matchAll(/<script\s+[^>]*src="([^"]+)"[^>]*>/g)]
+    .map(m => m[1].split('?')[0])
+    .filter(s => !s.startsWith('http'));
+  for(const s of extScripts) vm.runInContext(read(s), ctx, { filename: s });
+
+  const vi = win.AAHL.visitIntegrity;
+
+  // Local device created a brand-new visit V-2612-020 offline with uid 'vis-new-jihad'
+  win.state.patients = [
+    { uid: 'pat-jihad', id: 'AAHL-1016', name: 'جهاد محمد فؤاد', age: 38, ageUnit: 'Years', sex: 'Female', phone: '' }
+  ];
+  win.state.visits = [
+    {
+      uid: 'vis-new-jihad',
+      id: 'V-2612-020',
+      patientId: 'AAHL-1016',
+      tests: ['CBC'],
+      results: {},
+      status: 'pending',
+      createdAt: '2026-12-28T18:00:00.000Z',
+      updatedAt: '2026-12-28T18:00:00.000Z'
+    }
+  ];
+  win.state.deletedVisitIds = [];
+  win.state.deletedVisitMeta = {};
+
+  // Cloud has a tombstone for V-2612-020 from an OLD deleted visit (different uid: 'vis-old-deleted')
+  const cloudData = {
+    patients: [
+      { uid: 'pat-jihad', id: 'AAHL-1016', name: 'جهاد محمد فؤاد', age: 38, ageUnit: 'Years', sex: 'Female', phone: '' }
+    ],
+    visits: [
+      // Even if a stale copy of the old deleted visit lingered in cloud, it MUST stay deleted
+      {
+        uid: 'vis-old-deleted',
+        id: 'V-2612-020',
+        patientId: 'AAHL-1016',
+        tests: ['HB'],
+        results: {},
+        status: 'pending',
+        createdAt: '2026-12-25T10:00:00.000Z'
+      }
+    ],
+    deletedVisitIds: ['V-2612-020'],
+    deletedVisitMeta: {
+      'V-2612-020': { uid: 'vis-old-deleted', deletedAt: '2026-12-26T10:00:00.000Z' }
+    },
+    settings: { nextVisitSeq: 20, nextPatientSeq: 1016 }
+  };
+
+  const res = plain(vi.mergeCloudSnapshotIntoState(cloudData));
+  assert.equal(res.merged, true);
+  assert.equal(win.state.visits.length, 1, 'New distinct visit must be rescued while old deleted visit stays deleted');
+  assert.equal(win.state.visits[0].uid, 'vis-new-jihad', 'Rescued visit must be the brand-new visit');
+  assert.notEqual(win.state.visits[0].id, 'V-2612-020', 'Rescued visit must receive a fresh non-tombstoned ID');
+  assert.ok(win.state.deletedVisitIds.includes('V-2612-020'), 'Original tombstone must be preserved');
+});
+
 
 
 

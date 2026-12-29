@@ -856,6 +856,7 @@
           state.reagents = parsed.reagents || [];
           state.auditLog = parsed.auditLog || [];
           state.deletedVisitIds = Array.isArray(parsed.deletedVisitIds) ? parsed.deletedVisitIds : [];
+          state.deletedVisitMeta = (parsed.deletedVisitMeta && typeof parsed.deletedVisitMeta === 'object') ? parsed.deletedVisitMeta : {};
           state.catalogOverrides = (parsed.catalogOverrides && typeof parsed.catalogOverrides === 'object') ? parsed.catalogOverrides : {};
           state.customFormulas = (parsed.customFormulas && typeof parsed.customFormulas === 'object') ? parsed.customFormulas : {};
           loadedFromStorage = true;
@@ -1191,6 +1192,7 @@
     // 1. Lightweight meta/config document (no visits/patients bloat!)
     const cfgPayload = {
       deletedVisitIds: Array.isArray(state.deletedVisitIds) ? state.deletedVisitIds.slice(-500) : [],
+      deletedVisitMeta: (state.deletedVisitMeta && typeof state.deletedVisitMeta === 'object') ? state.deletedVisitMeta : {},
       partners: state.partners,
       expenses: state.expenses,
       doctorRates: state.doctorRates,
@@ -1360,14 +1362,52 @@
     return stScore + resCnt * 10 + mrCnt * 25 + (ts / 1e13);
   }
 
-  function normalizeIdentityName(s){
+  function normalizeSearchText(s){
     return String(s || '')
       .trim()
       .toLowerCase()
-      .replace(/[أإآ]/g, 'ا')
+      .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+      .replace(/[أإآٱ]/g, 'ا')
       .replace(/ة/g, 'ه')
       .replace(/ى/g, 'ي')
+      .replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x0660))
+      .replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 0x06F0))
       .replace(/\s+/g, ' ');
+  }
+
+  function normalizeIdentityName(s){
+    return normalizeSearchText(s);
+  }
+
+  function pruneDeletedVisitMeta(metaObj, keepIds){
+    const out = {};
+    if(!metaObj || typeof metaObj !== 'object') return out;
+    const keepSet = new Set(Array.isArray(keepIds) ? keepIds : []);
+    Object.keys(metaObj).forEach(id => {
+      if(keepSet.has(id) && metaObj[id] && typeof metaObj[id] === 'object'){
+        out[id] = {
+          uid: String(metaObj[id].uid || ''),
+          deletedAt: String(metaObj[id].deletedAt || '')
+        };
+      }
+    });
+    return out;
+  }
+
+  function isVisitKilledByTombstone(visit, delSet, delMeta){
+    if(!visit || !visit.id || !delSet || !delSet.has(visit.id)) return false;
+    const meta = (delMeta && typeof delMeta === 'object') ? delMeta[visit.id] : null;
+    if(meta && typeof meta === 'object'){
+      // Distinct visit UID collided with a previously deleted ID -> do NOT kill it; re-ID it safely!
+      if(visit.uid && meta.uid && String(visit.uid) !== String(meta.uid)) return false;
+      // Fallback for legacy visits without UID: if created strictly after the old visit was deleted
+      if(!meta.uid && meta.deletedAt && visit.createdAt){
+        const vTs = Date.parse(visit.createdAt) || 0;
+        const dTs = Date.parse(meta.deletedAt) || 0;
+        if(vTs > 0 && dTs > 0 && vTs > dTs + 60000) return false;
+      }
+    }
+    return true;
   }
 
   function areDistinctPatientsSameId(lp, cp){
@@ -1417,12 +1457,34 @@
     const localReal = countRealVisits(state.visits);
     const cloudReal = countRealVisits(cloudData.visits);
 
-    // Merge deletedVisitIds tombstones so deleted visits are NEVER resurrected from cloud
+    // Merge deletedVisitIds tombstones & metadata so deleted visits stay deleted WITHOUT killing brand-new colliding visits
     const delSet = new Set([
       ...(Array.isArray(state.deletedVisitIds) ? state.deletedVisitIds : []),
       ...(Array.isArray(cloudData.deletedVisitIds) ? cloudData.deletedVisitIds : [])
     ]);
     state.deletedVisitIds = Array.from(delSet).slice(-500);
+    const mergedDelMeta = {};
+    const absorbDelMeta = (src) => {
+      if(!src || typeof src !== 'object') return;
+      Object.keys(src).forEach(id => {
+        const entry = src[id];
+        if(!entry || typeof entry !== 'object') return;
+        const prev = mergedDelMeta[id];
+        if(!prev){
+          mergedDelMeta[id] = { uid: String(entry.uid || ''), deletedAt: String(entry.deletedAt || '') };
+        }else{
+          const prevTs = Date.parse(prev.deletedAt || '') || 0;
+          const nextTs = Date.parse(entry.deletedAt || '') || 0;
+          mergedDelMeta[id] = {
+            uid: nextTs >= prevTs ? (String(entry.uid || '') || prev.uid) : (prev.uid || String(entry.uid || '')),
+            deletedAt: nextTs >= prevTs ? (String(entry.deletedAt || '') || prev.deletedAt) : (prev.deletedAt || String(entry.deletedAt || ''))
+          };
+        }
+      });
+    };
+    absorbDelMeta(state.deletedVisitMeta);
+    absorbDelMeta(cloudData.deletedVisitMeta);
+    state.deletedVisitMeta = pruneDeletedVisitMeta(mergedDelMeta, state.deletedVisitIds);
 
     // Track highest sequence numbers across local, cloud, and deleted tombstones
     let maxPSeq = Math.max(
@@ -1480,14 +1542,19 @@
       }
     });
 
-    // Merge Visits (respect tombstones; detect distinct-visit ID collisions; never graft foreign results or invalid approved status!)
+    // Merge Visits (respect tombstones; rescue distinct visits colliding with a tombstone; never graft foreign results or invalid approved status!)
     const hasAnyReal = (localReal > 0 || cloudReal > 0);
     const vMap = new Map();
     const localOnlyVisitIds = new Set();
+    const tombstoneRescueQueue = [];
     (state.visits || []).forEach(v => {
       if(!v || !v.id) return;
-      if(delSet.has(v.id)) return;
       if(hasAnyReal && v.demo) return;
+      if(delSet.has(v.id)){
+        if(isVisitKilledByTombstone(v, delSet, state.deletedVisitMeta)) return;
+        tombstoneRescueQueue.push(v);
+        return;
+      }
       vMap.set(v.id, v);
       localOnlyVisitIds.add(v.id);
     });
@@ -1522,12 +1589,29 @@
     let updatedVisits = 0;
     let reassignedVisits = 0;
     let repairedVisits = 0;
+
+    // Safely re-ID any distinct local visit whose ID collided with an offline tombstone from another device
+    tombstoneRescueQueue.forEach(lv => {
+      const newVid = allocateFreshVisitId(lv.createdAt);
+      const movedLv = Object.assign({}, lv, { id: newVid, updatedAt: new Date().toISOString() });
+      if(movedLv.patientId && localPatientReId.has(movedLv.patientId)){
+        movedLv.patientId = localPatientReId.get(movedLv.patientId);
+      }
+      vMap.set(newVid, movedLv);
+      reassignedVisits++;
+    });
+
     (cloudData.visits || []).forEach(cv => {
       if(!cv || !cv.id) return;
-      if(delSet.has(cv.id)) return;
       if(hasAnyReal && cv.demo) return;
+      let cleanCv = Object.assign({}, cv);
+      if(delSet.has(cleanCv.id)){
+        if(isVisitKilledByTombstone(cleanCv, delSet, state.deletedVisitMeta)) return;
+        const newVid = allocateFreshVisitId(cleanCv.createdAt);
+        cleanCv = Object.assign(cleanCv, { id: newVid, updatedAt: new Date().toISOString() });
+        reassignedVisits++;
+      }
       // Sanitize incoming cloud visit copy first so a previously corrupted cloud visit cannot outscore or re-corrupt local state
-      const cleanCv = Object.assign({}, cv);
       const cvWasRepaired = enforceVisitApprovalIntegrity(cleanCv, catMap, { touchTimestamp: false });
       if(cvWasRepaired) repairedVisits++;
 
@@ -1912,6 +1996,7 @@
           patients: state.patients,
           visits: state.visits,
           deletedVisitIds: Array.isArray(state.deletedVisitIds) ? state.deletedVisitIds.slice(-500) : [],
+          deletedVisitMeta: (state.deletedVisitMeta && typeof state.deletedVisitMeta === 'object') ? state.deletedVisitMeta : {},
           partners: state.partners,
           expenses: state.expenses,
           doctorRates: state.doctorRates,
@@ -2611,11 +2696,16 @@
     updateVisitFilterCounts();
     const clrBtn = document.getElementById('visitSearchClear');
     if(clrBtn) clrBtn.classList.toggle('show', !!ui.visitSearch.trim());
-    const q = ui.visitSearch.trim().toLowerCase();
+    const q = normalizeSearchText(ui.visitSearch);
     const map = getCatalogMap();
     updateBatchApproveNormalButton(map);
-    const list = state.visits.filter(v=>{
+    const matchesVisitQuery = (v) => {
+      if(!q) return true;
       const p = getPatient(v.patientId);
+      const hay = normalizeSearchText(`${p.name} ${p.id} ${p.phone} ${v.id} ${v.refDoc||''} ${v.branch||''}`);
+      return hay.includes(q);
+    };
+    const list = state.visits.filter(v=>{
       const due = Math.max(0,(Number(v.net)||0)-(Number(v.paid)||0));
       if(ui.visitFilter==='today' && !isToday(v.createdAt)) return false;
       if(ui.visitFilter==='pending' && v.status!=='pending') return false;
@@ -2625,15 +2715,37 @@
       if(ui.visitFilter==='lab2lab' && !(v.labToLab||v.partnerId)) return false;
       if(ui.visitFilter==='awaiting_sample' && !isVisitAwaitingSample(v)) return false;
       if(ui.visitFilter==='critical' && !hasVisitCritical(v, map)) return false;
-      if(q){
-        const hay = `${p.name} ${p.id} ${p.phone} ${v.id} ${v.refDoc||''} ${v.branch||''}`.toLowerCase();
-        if(!hay.includes(q)) return false;
-      }
-      return true;
+      return matchesVisitQuery(v);
     });
 
     const wrap = document.getElementById('visitList');
     if(!list.length){
+      if(q){
+        const allVisitMatches = (ui.visitFilter !== 'all') ? state.visits.filter(matchesVisitQuery) : [];
+        if(allVisitMatches.length > 0){
+          wrap.innerHTML = `<div style="text-align:center;padding:28px;color:var(--muted)">
+            <div style="margin-bottom:10px">${tUI(`Found <strong>${allVisitMatches.length}</strong> matching visit(s) hidden by the active filter.`, `تم العثور على <strong>${allVisitMatches.length}</strong> زيارة مطابقة مخفية بسبب الفلتر النشط.`)}</div>
+            <button type="button" class="btn-primary btn-sm" data-action="clear-visit-filter">${tUI('Show All Matching Visits','عرض كل الزيارات المطابقة')}</button>
+          </div>`;
+          return;
+        }
+        const patMatches = (state.patients || []).filter(p => normalizeSearchText(`${p.name||''} ${p.id||''} ${p.phone||''}`).includes(q)).slice(0, 5);
+        if(patMatches.length > 0){
+          wrap.innerHTML = `<div style="padding:18px;border:1.5px solid var(--border);border-radius:12px;background:var(--card)">
+            <div style="font-weight:700;margin-bottom:6px">${tUI('No visits found, but matching registered patient(s) exist in Patients Directory:','لا توجد زيارات مطابقة حالياً، لكن يوجد مريض مسجل بالاسم في سجل المرضى:')}</div>
+            <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">
+              ${patMatches.map(p=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--border);border-radius:10px">
+                <div><strong dir="auto">${esc(p.name)}</strong> <span class="chip chip-teal">${esc(p.id)}</span> <span style="color:var(--muted);font-size:12.5px">${esc(p.age||'')} ${esc(p.ageUnit||'')} &bull; ${esc(p.sex||'')}${p.phone ? ' &bull; ' + esc(p.phone) : ''}</span></div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap">
+                  <button type="button" class="btn-soft btn-sm" data-action="open-history" data-pid="${esc(p.id)}">${tUI('View History','عرض السجل')}</button>
+                  <button type="button" class="btn-primary btn-sm" data-action="new-visit-for" data-pid="${esc(p.id)}">${tUI('+ New Visit','+ زيارة جديدة')}</button>
+                </div>
+              </div>`).join('')}
+            </div>
+          </div>`;
+          return;
+        }
+      }
       wrap.innerHTML = `<div style="text-align:center;padding:34px;color:var(--muted)">No matching visits found. Click <strong>+ New Visit</strong> to register a patient.</div>`;
       return;
     }
@@ -3688,10 +3800,10 @@
 
   /* ==================== RENDER: PATIENTS DIRECTORY ==================== */
   function renderPatientsDir(){
-    const q = (document.getElementById('patientDirSearch').value||'').trim().toLowerCase();
+    const q = normalizeSearchText(document.getElementById('patientDirSearch').value||'');
     const list = state.patients.filter(p=>{
       if(!q) return true;
-      return `${p.name} ${p.id} ${p.phone}`.toLowerCase().includes(q);
+      return normalizeSearchText(`${p.name} ${p.id} ${p.phone}`).includes(q);
     });
     // O(V) single-pass index instead of O(P*V) nested filter
     const visitStatsByPid = new Map();
@@ -4717,7 +4829,10 @@
           }).join('')}
         </div>
       </div>
-    `).join('') : '<div style="padding:20px;color:var(--muted)">No visits recorded yet.</div>');
+    `).join('') : `<div style="padding:20px;color:var(--muted);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+      <span>${tUI('No visits recorded for this patient yet.','لا توجد زيارات مسجلة لهذا المريض حالياً.')}</span>
+      <button type="button" class="btn-primary btn-sm" data-action="new-visit-for" data-pid="${esc(p.id)}">${tUI('+ New Visit','+ تسجيل زيارة جديدة')}</button>
+    </div>`);
     initPatientTrendChart(patientId);
     openModal('historyModal');
   }
@@ -6551,9 +6666,15 @@
           toast(`✅ تم تسديد الحساب بالكامل للحالة ${v.id} ومزامنة Lab-to-Lab`, 'ok');
         }
       }
+      else if(act==='clear-visit-filter'){
+        ui.visitFilter = 'all';
+        document.querySelectorAll('.filter-pill').forEach(b=>b.classList.toggle('active', b.dataset.filter==='all'));
+        renderVisits();
+      }
       else if(act==='new-visit-for'){
         const p = state.patients.find(x=>x.id===pid);
         if(p){
+          closeModal('historyModal');
           resetRegForm();
           ui.regPatientId = p.id;
           document.getElementById('regName').value = p.name;
@@ -7067,10 +7188,10 @@
 
   // Registration inputs
   document.getElementById('regName').addEventListener('input', e=>{
-    const q = e.target.value.trim().toLowerCase();
+    const q = normalizeSearchText(e.target.value);
     const box = document.getElementById('patientSuggest');
     if(!q){ ui.regPatientId=null; document.getElementById('regPatientIdView').value=''; box.style.display='none'; return; }
-    const hits = state.patients.filter(p=>p.name.toLowerCase().includes(q) || (p.phone||'').includes(q)).slice(0,5);
+    const hits = state.patients.filter(p=>normalizeSearchText(`${p.name||''} ${p.phone||''} ${p.id||''}`).includes(q)).slice(0,5);
     if(!hits.length){ box.style.display='none'; return; }
     box.innerHTML = hits.map(p=>`
       <div class="suggest-item" data-pick-patient="${p.id}">
@@ -7797,6 +7918,12 @@
       state.deletedVisitIds.push(delId);
       if(state.deletedVisitIds.length > 500) state.deletedVisitIds = state.deletedVisitIds.slice(-500);
     }
+    state.deletedVisitMeta = (state.deletedVisitMeta && typeof state.deletedVisitMeta === 'object') ? state.deletedVisitMeta : {};
+    state.deletedVisitMeta[delId] = {
+      uid: String(vRef.uid || ''),
+      deletedAt: new Date().toISOString()
+    };
+    state.deletedVisitMeta = pruneDeletedVisitMeta(state.deletedVisitMeta, state.deletedVisitIds);
     state.visits = state.visits.filter(x=>x.id!==delId);
     if(typeof window.rhSyncVisitToPortalInbox === 'function') window.rhSyncVisitToPortalInbox(vRef, true);
     if(ui.benchVisitId===delId) ui.benchVisitId = null;
@@ -9469,7 +9596,7 @@
     else openCommandPalette();
   }
   function buildCommandPaletteItems(query){
-    const q = String(query || '').trim().toLowerCase();
+    const q = normalizeSearchText(query);
     const isAr = ui.lang === 'ar';
     const items = [];
     const views = [
@@ -9496,13 +9623,15 @@
       { id:'a-lock', group:isAr?'إجراءات سريعة':'Quick Actions', icon:'🔒', title:isAr?'قفل شاشة المعمل':'Lock Lab Session', sub:'lock security password', run:()=>document.getElementById('btnAahlLockNow')?.click() }
     ];
 
-    // Live visits / patients search
+    // Live visits search
     const visitMatches = [];
+    const matchedPatientIds = new Set();
     const sortedV = [...(state.visits || [])].sort((a,b)=>new Date(b.createdAt||0)-new Date(a.createdAt||0));
     for(const v of sortedV){
       const p = getPatient(v.patientId);
-      const hay = `${p.name||''} ${p.phone||''} ${p.id||''} ${v.id||''} ${v.refDoc||''}`.toLowerCase();
+      const hay = normalizeSearchText(`${p.name||''} ${p.phone||''} ${p.id||''} ${v.id||''} ${v.refDoc||''}`);
       if(!q || hay.includes(q)){
+        if(p && p.id) matchedPatientIds.add(p.id);
         visitMatches.push({
           id: 'visit-' + v.id,
           group: isAr ? 'الزيارات والمرضى' : 'Visits & Patients',
@@ -9515,9 +9644,36 @@
       }
     }
 
-    const filterFn = (x)=> !q || `${x.title} ${x.sub} ${x.group}`.toLowerCase().includes(q);
+    // Live registered patients search (catches patients with 0 visits or visits outside the top 8)
+    const patientMatches = [];
     if(q){
-      items.push(...visitMatches, ...views.filter(filterFn), ...actions.filter(filterFn));
+      const visitCounts = new Map();
+      (state.visits || []).forEach(v => {
+        if(v && v.patientId) visitCounts.set(v.patientId, (visitCounts.get(v.patientId) || 0) + 1);
+      });
+      for(const p of (state.patients || [])){
+        if(!p || !p.id || matchedPatientIds.has(p.id)) continue;
+        const hay = normalizeSearchText(`${p.name||''} ${p.phone||''} ${p.id||''}`);
+        if(hay.includes(q)){
+          const cnt = visitCounts.get(p.id) || 0;
+          patientMatches.push({
+            id: 'patient-' + p.id,
+            group: isAr ? 'سجل المرضى' : 'Registered Patients',
+            icon: '👤',
+            title: `${p.name || 'Patient'} — ${p.id}`,
+            sub: cnt > 0
+              ? `${p.phone || p.id} • ${cnt} ${isAr?'زيارة':'visits'}`
+              : `${p.phone || p.id} • ${isAr?'لا توجد زيارات — اضغط لفتح السجل أو إضافة زيارة':'0 visits — click for History / New Visit'}`,
+            run: ()=>{ openHistoryModal(p.id); }
+          });
+          if(patientMatches.length >= 6) break;
+        }
+      }
+    }
+
+    const filterFn = (x)=> !q || normalizeSearchText(`${x.title} ${x.sub} ${x.group}`).includes(q);
+    if(q){
+      items.push(...visitMatches, ...patientMatches, ...views.filter(filterFn), ...actions.filter(filterFn));
     }else{
       items.push(...views.slice(0, 6), ...actions.slice(0, 4), ...visitMatches);
     }
@@ -15470,7 +15626,10 @@
       mergeCloudSnapshotIntoState,
       buildVisitPipelineHTML,
       approveVisitSafely,
-      isVisitEligibleForBatchAutoVerify
+      isVisitEligibleForBatchAutoVerify,
+      normalizeSearchText,
+      isVisitKilledByTombstone,
+      buildCommandPaletteItems
     };
     if(typeof window.AAHL.bootModules === 'function'){
       window.AAHL.bootModules({
