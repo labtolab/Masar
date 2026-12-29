@@ -1709,6 +1709,68 @@ test('Cloud Sync Tombstone Protection (v4.64): offline ID collision with deleted
   assert.ok(win.state.deletedVisitIds.includes('V-2612-020'), 'Original tombstone must be preserved');
 });
 
+test('Calcium Naming/Unit & Per-Test Approval (v4.65): CA/CAION defaults, unit-aware validation, and test-by-test approve/unapprove', () => {
+  const { html, win, ctx } = createDomHarnessForHtml('index.html');
+  // Seed legacy localStorage catalog with old CA name & old CAION mmol/L unit to verify non-destructive migration
+  win.localStorage.setItem('aahl_lis_v2_0_state', JSON.stringify({
+    settings: { nextVisitSeq: 10, nextPatientSeq: 1010, doctor: 'Dr. Ahmed' },
+    catalog: [
+      { code: 'CA', name: 'Total Serum Calcium (Ca²⁺)', dept: 'Clinical Chemistry', type: 'numeric', unit: 'mg/dL', ref: { M:[8.6,10.2], F:[8.6,10.2], C:[8.8,10.8] } },
+      { code: 'CAION', name: 'Ionized Calcium', dept: 'Clinical Chemistry', type: 'numeric', unit: 'mmol/L', ref: { M:[1.15,1.32], F:[1.15,1.32], C:[1.15,1.35] } }
+    ],
+    patients: [
+      { id: 'AAHL-1010', name: 'Test Calcium Patient', age: 35, ageUnit: 'Years', sex: 'Female', phone: '' }
+    ],
+    visits: [
+      {
+        id: 'V-2612-010',
+        patientId: 'AAHL-1010',
+        tests: ['CA', 'CAION'],
+        results: { CA: '6.2' },
+        status: 'review',
+        createdAt: '2026-12-29T10:00:00.000Z'
+      }
+    ]
+  }));
+
+  const extScripts = [...html.matchAll(/<script\s+[^>]*src="([^"]+)"[^>]*>/g)]
+    .map(m => m[1].split('?')[0])
+    .filter(s => !s.startsWith('http'));
+  for(const s of extScripts) vm.runInContext(read(s), ctx, { filename: s });
+
+  const ca = win.state.catalog.find(t => t.code === 'CA');
+  const caion = win.state.catalog.find(t => t.code === 'CAION');
+  assert.equal(ca.name, 'Total Serum Calcium', 'CA name must have (Ca²⁺) removed');
+  assert.equal(caion.unit, 'mg/dL', 'CAION unit must be migrated to mg/dL');
+  assert.deepEqual(plain(caion.ref.M), [4.6, 5.3], 'CAION ref range must be updated for mg/dL');
+
+  const vi = win.AAHL.visitIntegrity;
+  const v = win.state.visits.find(x => x.id === 'V-2612-010');
+
+  // 1. Cannot approve empty CAION
+  assert.equal(vi.toggleApproveSingleTest(v, 'CAION'), false, 'Must block approving an empty test');
+  assert.equal(vi.isVisitTestApproved(v, 'CAION'), false);
+
+  // 2. Approve CA individually (1/2) -> visit stays in review
+  assert.equal(vi.toggleApproveSingleTest(v, 'CA'), true, 'Must approve completed CA test individually');
+  assert.equal(vi.isVisitTestApproved(v, 'CA'), true);
+  assert.equal(vi.isVisitTestApproved(v, 'CAION'), false);
+  assert.equal(v.status, 'review', 'Partial approval must keep visit in review');
+  assert.deepEqual(plain(vi.countVisitApprovedTests(v)), { approved: 1, total: 2, pct: 50 });
+
+  // 3. Enter low CAION in mg/dL (3.8 <= 6.2) and approve CAION -> auto-promotes whole visit to approved!
+  v.results.CAION = '3.8';
+  assert.equal(vi.toggleApproveSingleTest(v, 'CAION'), true, 'Unit-aware check must allow 3.8 mg/dL <= 6.2 mg/dL');
+  assert.equal(v.status, 'approved', 'Approving the final remaining test must auto-approve the visit');
+  assert.deepEqual(plain(vi.countVisitApprovedTests(v)), { approved: 2, total: 2, pct: 100 });
+
+  // 4. Un-approve CAION -> demotes visit back to review while keeping CA approved!
+  assert.equal(vi.toggleApproveSingleTest(v, 'CAION'), true);
+  assert.equal(v.status, 'review');
+  assert.equal(vi.isVisitTestApproved(v, 'CA'), true, 'Un-approving one test must keep other approved tests intact');
+  assert.equal(vi.isVisitTestApproved(v, 'CAION'), false);
+});
+
 
 
 

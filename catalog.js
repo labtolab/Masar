@@ -2182,7 +2182,7 @@ window.AAHL_DEFAULT_CATALOG = [
   },
   {
     "code": "CA",
-    "name": "Total Serum Calcium (Ca²⁺)",
+    "name": "Total Serum Calcium",
     "dept": "Clinical Chemistry",
     "subGroup": "ELECTROLYTES & MINERALS",
     "method": "Arsenazo III Colorimetric Assay",
@@ -2217,20 +2217,20 @@ window.AAHL_DEFAULT_CATALOG = [
     "method": "Ion-Selective Electrode (ISE)",
     "panel": "ELEC",
     "type": "numeric",
-    "unit": "mmol/L",
+    "unit": "mg/dL",
     "price": 110,
     "ref": {
       "M": [
-        1.15,
-        1.32
+        4.6,
+        5.3
       ],
       "F": [
-        1.15,
-        1.32
+        4.6,
+        5.3
       ],
       "C": [
-        1.15,
-        1.35
+        4.6,
+        5.4
       ]
     }
   },

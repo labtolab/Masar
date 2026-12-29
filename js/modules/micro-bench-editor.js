@@ -1653,13 +1653,17 @@
         topSHtml = `<span class="mbe-top-s">${top3.length ? `Top Preferred (S): <b>${esc(top3.join(' → '))}</b>` : 'اختر المضادات الحساسة (S) لترتيب الأولوية السريرية تلقائياً'}</span>`;
       }
 
+      const isTestApproved = (window.AAHL && window.AAHL.visitIntegrity && typeof window.AAHL.visitIntegrity.isVisitTestApproved === 'function')
+        ? window.AAHL.visitIntegrity.isVisitTestApproved(visit, code)
+        : (visit && visit.status === 'approved');
       return `
-        <div class="mbe-hdr ${isHiddenTest ? 'bench-row-hidden' : ''}">
+        <div class="mbe-hdr ${isHiddenTest ? 'bench-row-hidden' : ''}${isTestApproved ? ' bench-row-approved' : ''}">
           <div class="bench-t-row" style="flex-wrap:wrap;gap:8px">
             <button type="button" class="bench-del-test" data-del-test="${esc(code)}" title="حذف التحليل من الزيارة">&times;</button>
             <button type="button" class="bench-eye-btn ${isHiddenTest ? 'is-hidden' : ''}" data-toggle-hide-test="${esc(code)}" title="${isHiddenTest ? 'التحليل مخفي من التقرير — اضغط لإظهاره' : 'إخفاء التحليل بالكامل من التقرير'}">${isHiddenTest ? '🙈' : '👁️'}</button>
+            <button type="button" class="bench-appr-btn ${isTestApproved ? 'is-approved' : ''}" data-toggle-approve-test="${esc(code)}" title="${isTestApproved ? 'التحليل معتمد — اضغط لإلغاء اعتماده' : 'اعتماد هذا التحليل فقط (Approve Test)'}">${isTestApproved ? '✅' : '✓'}</button>
             <span class="mbe-title-ico">🧫</span>
-            <strong class="mbe-title" style="${isHiddenTest ? 'text-decoration:line-through;opacity:.5' : ''}">${esc(spec.name)}</strong>
+            <button type="button" class="bench-name-edit-btn" data-inline-edit="${esc(code)}" data-inline-focus="name" title="اضغط لتعديل اسم التحليل"><strong class="mbe-title" style="${isHiddenTest ? 'text-decoration:line-through;opacity:.5' : ''}">${esc(spec.name)}</strong><span class="bench-edit-ico">✎</span></button>
             <span class="mbe-status-pill ${c.isSaved ? 'saved' : 'pending'}" data-mbe-status>${esc(statusText)}</span>
           </div>
           <div class="mbe-hdr-actions">
@@ -1668,7 +1672,7 @@
               ${tplOptions}
             </select>
             <button type="button" class="mbe-btn mini ok-btn" data-mbe-act="quickNoGrowth" data-mbe-code="${esc(code)}" title="تسجيل عدم وجود نمو بكتيري بضغطة واحدة">⚡ No Growth (48h)</button>
-            <button type="button" class="btn-outline btn-sm" data-inline-edit="${esc(code)}">✎ Rename</button>
+            <button type="button" class="btn-outline btn-sm" data-inline-edit="${esc(code)}" data-inline-focus="name">✎ Rename</button>
             <button type="button" class="mbe-btn mini sec" data-mbe-act="resetDraft" data-mbe-code="${esc(code)}" title="إعادة ضبط خانات المزرعة">↺ Reset</button>
           </div>
         </div>

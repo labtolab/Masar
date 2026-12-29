@@ -2587,6 +2587,30 @@ body.dark-mode .struct-eye-btn{background:#1e293b;border-color:#334155;color:#cb
 body.dark-mode .bench-eye-btn.is-hidden,
 body.dark-mode .struct-eye-btn.is-hidden{background:#450a0a;border-color:#dc2626;color:#fca5a5}
 
+.bench-appr-btn{
+  border:1px solid #cbd5e1;background:#f8fafc;color:#475569;
+  width:24px;height:24px;border-radius:7px;cursor:pointer;
+  display:inline-flex;align-items:center;justify-content:center;
+  font-size:12.5px;font-weight:900;line-height:1;padding:0;flex-shrink:0;transition:all .15s;
+}
+.bench-appr-btn:hover{background:#dcfce7;border-color:#16a34a;color:#15803d}
+.bench-appr-btn.is-approved{
+  background:#dcfce7;border-color:#16a34a;color:#15803d;
+  box-shadow:0 0 0 2px rgba(22,163,74,.14);
+}
+tr.bench-row-approved{background:rgba(22,163,74,.05)}
+.bench-name-edit-btn{
+  border:none;background:transparent;padding:1px 4px;margin:0;border-radius:6px;
+  cursor:pointer;display:inline-flex;align-items:center;gap:4px;
+  color:inherit;font:inherit;text-align:start;transition:background .15s;
+}
+.bench-name-edit-btn:hover{background:rgba(13,148,136,.1)}
+.bench-name-edit-btn .bench-edit-ico{font-size:11px;opacity:.55;color:var(--teal);transition:opacity .15s}
+.bench-name-edit-btn:hover .bench-edit-ico{opacity:1}
+body.dark-mode .bench-appr-btn{background:#1e293b;border-color:#334155;color:#cbd5e1}
+body.dark-mode .bench-appr-btn.is-approved{background:#052e16;border-color:#16a34a;color:#86efac}
+body.dark-mode tr.bench-row-approved{background:rgba(22,163,74,.1)}
+
 /* Clean Print Preview Mode inside #reportModal */
 #reportModal.clean-preview .rl-bar{display:none !important}
 #reportModal.clean-preview .modal-body{

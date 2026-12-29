@@ -525,21 +525,53 @@
     return { done, total, pct: Math.round((done / total) * 100) };
   }
 
+  function isVisitTestApproved(v, code, map){
+    if(!v || !code) return false;
+    const m = map || getCatalogMap();
+    if(!isVisitTestCompleted(v, code, m)) return false;
+    if(v.status === 'approved') return true;
+    return Boolean(v.approvedTests && v.approvedTests[code]);
+  }
+
+  function countVisitApprovedTests(v, map){
+    const tests = Array.isArray(v && v.tests) ? v.tests.filter(Boolean) : [];
+    const total = tests.length;
+    if(!total) return { approved: 0, total: 0, pct: 0 };
+    const m = map || getCatalogMap();
+    let approved = 0;
+    tests.forEach(c => {
+      if(isVisitTestApproved(v, c, m)) approved++;
+    });
+    return { approved, total, pct: Math.round((approved / total) * 100) };
+  }
+
   function enforceVisitApprovalIntegrity(v, map, opts){
     if(!v || typeof v !== 'object' || v.demo) return false;
-    if(v.status !== 'approved') return false;
     const m = map || getCatalogMap();
-    const prog = countVisitCompletedTests(v, m);
-    if(prog.total === 0 || prog.done < prog.total){
-      v.status = prog.done > 0 ? 'review' : 'pending';
-      v.approvedAt = null;
-      v.approvedBy = null;
-      if(opts && opts.touchTimestamp){
-        v.updatedAt = new Date().toISOString();
-      }
-      return true;
+    let changed = false;
+    // Prune any stale per-test approval whose result is missing or test was removed
+    if(v.approvedTests && typeof v.approvedTests === 'object'){
+      const testSet = new Set(Array.isArray(v.tests) ? v.tests : []);
+      Object.keys(v.approvedTests).forEach(code => {
+        if(!testSet.has(code) || !isVisitTestCompleted(v, code, m)){
+          delete v.approvedTests[code];
+          changed = true;
+        }
+      });
     }
-    return false;
+    if(v.status === 'approved'){
+      const prog = countVisitCompletedTests(v, m);
+      if(prog.total === 0 || prog.done < prog.total){
+        v.status = prog.done > 0 ? 'review' : 'pending';
+        v.approvedAt = null;
+        v.approvedBy = null;
+        changed = true;
+      }
+    }
+    if(changed && opts && opts.touchTimestamp){
+      v.updatedAt = new Date().toISOString();
+    }
+    return changed;
   }
 
   function sanitizeAllVisitsApprovalIntegrity(touchTimestamp){
@@ -552,6 +584,76 @@
       }
     });
     return repaired;
+  }
+
+  function toggleApproveSingleTest(v, code){
+    if(!v || !code) return false;
+    const roleSel = document.getElementById('activeRoleSelect') || document.getElementById('userRoleSelect') || document.getElementById('roleSelect');
+    const curRole = (roleSel && roleSel.value) || ui.activeRole || (state.settings && state.settings.currentRole) || 'Admin';
+    if(String(curRole).toLowerCase() === 'reception'){
+      toast('⛔ صلاحية الاستقبال (Reception) لا تسمح باعتماد النتائج — يلزم مراجعة الطبيب/الكيميائي', 'err');
+      logAudit('Blocked Test Approval Attempt (Reception)', `${v.id}:${code}`);
+      return false;
+    }
+    const map = getCatalogMap();
+    const testObj = map[code];
+    const testLabel = (testObj && testObj.name) || code;
+    const tests = Array.isArray(v.tests) ? v.tests.filter(Boolean) : [];
+    const nowIso = new Date().toISOString();
+    const approver = (state.settings && state.settings.doctor) || curRole || 'Doctor';
+
+    const currentlyApproved = isVisitTestApproved(v, code, map);
+    if(currentlyApproved){
+      // Un-approve this single test while keeping other tests' approval intact
+      if(!v.approvedTests || typeof v.approvedTests !== 'object') v.approvedTests = {};
+      if(v.status === 'approved'){
+        tests.forEach(c => {
+          if(c !== code && isVisitTestCompleted(v, c, map) && !v.approvedTests[c]){
+            v.approvedTests[c] = { at: v.approvedAt || nowIso, by: v.approvedBy || approver };
+          }
+        });
+        v.status = 'review';
+        v.approvedAt = null;
+        v.approvedBy = null;
+      }
+      delete v.approvedTests[code];
+      v.updatedAt = nowIso;
+      saveState();
+      logAudit('Test Unapproved', `${v.id}:${code}`);
+      renderAll();
+      toast(`↩ تم إلغاء اعتماد «${testLabel}»`, 'warn');
+      return true;
+    }
+
+    // Approving this single test: require completed result & no clinical error involving this test
+    if(!isVisitTestCompleted(v, code, map)){
+      toast(`⛔ لا يمكن اعتماد «${testLabel}» — أدخل النتيجة أولاً`, 'err');
+      return false;
+    }
+    const chk = validateClinicalLogic(v);
+    const testErr = (chk.errors || []).find(err => Array.isArray(err.codes) && err.codes.includes(code));
+    if(testErr){
+      updateBenchLogicGuard(v);
+      toast(`⛔ Cannot Approve ${testLabel}: ${testErr.msg}`, 'err');
+      return false;
+    }
+
+    if(!v.approvedTests || typeof v.approvedTests !== 'object') v.approvedTests = {};
+    v.approvedTests[code] = { at: nowIso, by: approver };
+    if(v.status === 'pending') v.status = 'review';
+    v.updatedAt = nowIso;
+
+    const apprProg = countVisitApprovedTests(v, map);
+    if(apprProg.total > 0 && apprProg.approved >= apprProg.total && (!chk.errors || !chk.errors.length)){
+      // All tests in the visit are now approved -> promote whole visit cleanly!
+      return approveVisitSafely(v, 'All Tests Approved');
+    }
+
+    saveState();
+    logAudit('Test Approved', `${v.id}:${code} (${apprProg.approved}/${apprProg.total} by ${approver})`);
+    renderAll();
+    toast(`✅ تم اعتماد «${testLabel}» (${apprProg.approved}/${apprProg.total})`, 'ok');
+    return true;
   }
 
   function approveVisitSafely(v, sourceLabel){
@@ -588,6 +690,10 @@
     v.approvedAt = new Date().toISOString();
     v.updatedAt = v.approvedAt;
     v.approvedBy = (state.settings && state.settings.doctor) || curRole || 'Doctor';
+    if(!v.approvedTests || typeof v.approvedTests !== 'object') v.approvedTests = {};
+    tests.forEach(c => {
+      if(!v.approvedTests[c]) v.approvedTests[c] = { at: v.approvedAt, by: v.approvedBy };
+    });
     v.reportVersion = (Number(v.reportVersion) || 0) + 1;
     if(typeof ensureVisitVerifyToken === 'function') ensureVisitVerifyToken(v);
     if(typeof deductReagentsForVisit === 'function') deductReagentsForVisit(v);
@@ -844,6 +950,19 @@
           if(curPtcon) curPtcon.formula = 'PTCON';
           const curInr = state.catalog.find(x=>x.code==='INR');
           if(curInr) curInr.formula = 'INR';
+          // Migrate legacy Calcium naming & Ionized Calcium unit (mmol/L -> mg/dL) if user has not customized them
+          const curCa = state.catalog.find(x=>x.code==='CA');
+          if(curCa && curCa.name === 'Total Serum Calcium (Ca²⁺)'){
+            curCa.name = 'Total Serum Calcium';
+            needSaveAfterLoad = true;
+          }
+          const curCaIon = state.catalog.find(x=>x.code==='CAION');
+          const hasCaIonOverride = parsed.catalogOverrides && parsed.catalogOverrides.CAION && parsed.catalogOverrides.CAION.unit;
+          if(curCaIon && !hasCaIonOverride && String(curCaIon.unit || '').trim().toLowerCase() === 'mmol/l'){
+            curCaIon.unit = 'mg/dL';
+            curCaIon.ref = { M: [4.6, 5.3], F: [4.6, 5.3], C: [4.6, 5.4] };
+            needSaveAfterLoad = true;
+          }
           state.patients = parsed.patients || [];
           state.visits = parsed.visits || [];
           state.partners = (parsed.partners && parsed.partners.length) ? parsed.partners : JSON.parse(JSON.stringify(DEFAULT_PARTNERS));
@@ -3481,16 +3600,18 @@
                     inputControl = `<input type="text" class="res-input ${inpCls}" data-res-code="${t.code}" value="${esc(val)}" placeholder="Enter...">`;
                   }
                   const isHiddenTest = !!(visit.hiddenTests && visit.hiddenTests[t.code]);
+                  const isTestApproved = isVisitTestApproved(visit, t.code, map);
                   const gaugeHTML = (t.type === 'numeric' && Array.isArray(spec.refArr) && spec.refArr.length === 2)
                     ? `<div class="bench-gauge-slot" data-gauge-for="${t.code}">${buildBenchRangeGaugeHTML(val, spec, t, patient, visit)}</div>`
                     : '';
                   return `
-                    <tr class="${isHiddenTest?'bench-row-hidden':''}">
+                    <tr class="${isHiddenTest?'bench-row-hidden':''}${isTestApproved?' bench-row-approved':''}">
                       <td>
                         <div class="bench-t-row">
                           <button type="button" class="bench-del-test" data-del-test="${t.code}" title="حذف التحليل من الزيارة">&times;</button>
                           <button type="button" class="bench-eye-btn ${isHiddenTest?'is-hidden':''}" data-toggle-hide-test="${t.code}" title="${isHiddenTest?'مخفي من تقرير المريض — اضغط لإظهاره':'ظاهر في التقرير — اضغط لإخفائه من تقرير المريض'}">${isHiddenTest?'🙈':'👁️'}</button>
-                          <strong>${esc(spec.name)}</strong>${isHiddenTest?'<span class="hidden-pill-tag">مخفي</span>':''}
+                          <button type="button" class="bench-appr-btn ${isTestApproved?'is-approved':''}" data-toggle-approve-test="${t.code}" title="${isTestApproved?'التحليل معتمد — اضغط لإلغاء اعتماده':'اعتماد هذا التحليل فقط (Approve Test)'}">${isTestApproved?'✅':'✓'}</button>
+                          <button type="button" class="bench-name-edit-btn" data-inline-edit="${t.code}" data-inline-focus="name" title="اضغط لتعديل اسم التحليل أو الوحدة أو النسبة الطبيعية"><strong>${esc(spec.name)}</strong><span class="bench-edit-ico">✎</span></button>${isHiddenTest?'<span class="hidden-pill-tag">مخفي</span>':''}
                           ${t.formula ? `<span class="calc-tag">Auto</span>` : ''}
                           ${spec.isCustom ? `<span class="custom-tag">Custom</span>` : ''}
                         </div>
@@ -3522,18 +3643,20 @@
       structured.forEach(t=>{
         const spec = resolveTestSpec(t, patient, visit);
         const curObj = (visit.results[t.code] && typeof visit.results[t.code]==='object') ? visit.results[t.code] : {};
+        const isStructApproved = isVisitTestApproved(visit, t.code, map);
         body += `
-          <div style="border-top:1px solid var(--border);padding:10px 14px;background:#fcfdff;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+          <div style="border-top:1px solid var(--border);padding:10px 14px;background:${isStructApproved?'#f0fdf4':'#fcfdff'};display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
             <div class="bench-t-row">
               <button type="button" class="bench-del-test" data-del-test="${t.code}" title="حذف التحليل من الزيارة">&times;</button>
               ${(()=>{
                 const isH = !!(visit.hiddenTests && visit.hiddenTests[t.code]);
                 return `<button type="button" class="bench-eye-btn ${isH?'is-hidden':''}" data-toggle-hide-test="${t.code}" title="${isH?'التحليل مخفي من التقرير — اضغط لإظهاره':'إخفاء التحليل بالكامل من التقرير'}">${isH?'🙈':'👁️'}</button>`;
               })()}
-              <strong style="color:var(--navy);font-size:13.5px;${(visit.hiddenTests && visit.hiddenTests[t.code])?'text-decoration:line-through;opacity:.5':''}">${esc(spec.name)}</strong>
+              <button type="button" class="bench-appr-btn ${isStructApproved?'is-approved':''}" data-toggle-approve-test="${t.code}" title="${isStructApproved?'التحليل معتمد — اضغط لإلغاء اعتماده':'اعتماد هذا التحليل فقط (Approve Test)'}">${isStructApproved?'✅':'✓'}</button>
+              <button type="button" class="bench-name-edit-btn" data-inline-edit="${t.code}" data-inline-focus="name" title="اضغط لتعديل اسم التحليل"><strong style="color:var(--navy);font-size:13.5px;${(visit.hiddenTests && visit.hiddenTests[t.code])?'text-decoration:line-through;opacity:.5':''}">${esc(spec.name)}</strong><span class="bench-edit-ico">✎</span></button>
             </div>
-            <div style="display:flex;gap:6px">
-              <button type="button" class="btn-outline btn-sm" data-inline-edit="${t.code}">✎ Rename</button>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <button type="button" class="btn-outline btn-sm" data-inline-edit="${t.code}" data-inline-focus="name">✎ Rename</button>
               <button type="button" class="btn-soft btn-sm" data-fill-normal="${t.code}">⚡ Fill All Normal</button>
             </div>
           </div>
@@ -3608,6 +3731,10 @@
       `;
     }).join('');
 
+    const apprProg = countVisitApprovedTests(visit, map);
+    const apprSummaryBadge = apprProg.total > 0
+      ? ` &bull; <span class="chip ${apprProg.approved >= apprProg.total ? 'chip-green' : (apprProg.approved > 0 ? 'chip-teal' : 'chip-slate')}" style="font-size:11px;padding:1px 7px">✓ ${apprProg.approved}/${apprProg.total} ${tUI('Approved','معتمد')}</span>`
+      : '';
     ws.innerHTML = `
       <div class="card">
         <div class="card-hdr">
@@ -3618,7 +3745,7 @@
               <button type="button" class="phone-pill ${patient.phone?'':'missing'}" data-action="edit-patient" data-id="${visit.id}">${patient.phone ? `📞 ${esc(patient.phone)}` : tUI('➕ Add Phone','➕ إضافة تليفون')}</button>
             </div>
             <div style="font-size:12.5px;color:var(--muted);margin-top:3px">
-              ${esc(patient.age)} ${esc(patient.ageUnit)} &bull; ${esc(patient.sex)} &bull; ${tUI('Ref:','الطبيب:')} ${esc(visit.refDoc||'Self')} &bull; ${tUI('Status:','الحالة:')} <strong>${visit.status.toUpperCase()}</strong>
+              ${esc(patient.age)} ${esc(patient.ageUnit)} &bull; ${esc(patient.sex)} &bull; ${tUI('Ref:','الطبيب:')} ${esc(visit.refDoc||'Self')} &bull; ${tUI('Status:','الحالة:')} <strong>${visit.status.toUpperCase()}</strong>${apprSummaryBadge}
             </div>
           </div>
           <div style="display:flex;gap:7px;flex-wrap:wrap">
@@ -3629,7 +3756,7 @@
             <button type="button" class="btn-amber-soft btn-sm" id="toggleQuickPasteBtn">${tUI('⚡ Quick Paste','⚡ لصق سريع')}</button>
             <button type="button" class="btn-soft btn-sm" id="benchAddTestBtn">${tUI('+ Add Test','+ إضافة تحليل')}</button>
             <button type="button" class="btn-outline btn-sm" id="benchSaveDraftBtn">${tUI('Save In Review','حفظ للمراجعة')}</button>
-            <button type="button" class="btn-green btn-sm" id="benchApproveBtn">${tUI('✓ Approve','✓ اعتماد نهائي')}</button>
+            <button type="button" class="btn-green btn-sm" id="benchApproveBtn">${tUI('✓ Approve All','✓ اعتماد الكل')}</button>
             <button type="button" class="btn-preview btn-sm" id="benchPreviewBtn" title="معاينة التقرير قبل الطباعة أو الإرسال">${tUI('👁️ Print Preview','👁️ معاينة التقرير')}</button>
             <button type="button" class="btn-primary btn-sm" id="benchPrintBtn">${tUI('📄 A4 Report','📄 تقرير A4')}</button>
           </div>
@@ -3741,7 +3868,7 @@
   }
 
   /* ==================== INLINE DUAL-SCOPE TEST / RANGE EDITOR ==================== */
-  function openInlineRangeModal(visitId, code){
+  function openInlineRangeModal(visitId, code, focusField){
     const visit = state.visits.find(v=>v.id===visitId);
     const test = state.catalog.find(t=>t.code===code);
     if(!visit || !test) return;
@@ -3777,6 +3904,12 @@
     }
     document.getElementById('irResetOverrideBtn').style.display = spec.isCustom ? '' : 'none';
     openModal('inlineRangeModal');
+    if(focusField === 'name'){
+      setTimeout(()=>{
+        const el = document.getElementById('irName');
+        if(el){ el.focus(); if(typeof el.select === 'function') el.select(); }
+      }, 40);
+    }
   }
 
   function renderAddVisitTestList(){
@@ -6723,10 +6856,19 @@
     const qBtn = e.target.closest('[data-bench-select]');
     if(qBtn){ ui.benchVisitId = qBtn.dataset.benchSelect; renderBench(); return; }
 
+    // Per-test Approve / Unapprove button inside Lab Bench
+    const apprTestBtn = e.target.closest('[data-toggle-approve-test]');
+    if(apprTestBtn && ui.benchVisitId){
+      const code = apprTestBtn.getAttribute('data-toggle-approve-test');
+      const v = state.visits.find(x => x.id === ui.benchVisitId);
+      if(v && code) toggleApproveSingleTest(v, code);
+      return;
+    }
+
     // Inline test name / normal range edit button inside Lab Bench
     const inlBtn = e.target.closest('[data-inline-edit]');
     if(inlBtn && ui.benchVisitId){
-      openInlineRangeModal(ui.benchVisitId, inlBtn.dataset.inlineEdit);
+      openInlineRangeModal(ui.benchVisitId, inlBtn.dataset.inlineEdit, inlBtn.dataset.inlineFocus || '');
       return;
     }
 
@@ -7162,6 +7304,15 @@
     if(visit && visit.customOverrides && visit.customOverrides[code]){
       delete visit.customOverrides[code];
     }
+    if(!state.catalogOverrides || typeof state.catalogOverrides !== 'object') state.catalogOverrides = {};
+    state.catalogOverrides[code] = {
+      name: test.name,
+      unit: test.unit,
+      normalText: test.normalText || '',
+      ref: test.ref ? JSON.parse(JSON.stringify(test.ref)) : undefined,
+      options: Array.isArray(test.options) ? test.options.slice() : undefined,
+      normal: test.normal
+    };
     saveState();
     closeModal('inlineRangeModal');
     renderAll();
@@ -10586,12 +10737,17 @@
       addErr(['FE','TIBC'], `Serum Iron (${iron}) > TIBC (${tibc}) — Transferrin Saturation would exceed 100%.`, `الحديد (${iron}) لا يمكن أن يكون أكبر من TIBC (${tibc}).`);
     }
 
-    // 7. Calcium: Ionized Calcium <= Total Calcium (CAION is mmol/L -> mg/dL = mmol/L * 4.0)
+    // 7. Calcium: Ionized Calcium <= Total Calcium (unit-aware: mg/dL direct, mmol/L -> * 4.008)
     const ca = num('CA'), caion = num('CAION');
     if(ca !== null && caion !== null){
-      const caionMgDl = caion <= 4.0 ? (caion * 4.0) : caion;
+      const caionTest = (state.catalog || []).find(t => t && t.code === 'CAION');
+      const caionUnit = (visit && visit.customOverrides && visit.customOverrides.CAION && visit.customOverrides.CAION.unit)
+        || (caionTest && caionTest.unit) || 'mg/dL';
+      const isMmol = /mmol/i.test(String(caionUnit));
+      const caionMgDl = isMmol ? (caion * 4.008) : caion;
       if(caionMgDl > ca + 0.2){
-        addErr(['CA','CAION'], `Ionized Calcium (${caion} mmol/L ≈ ${caionMgDl.toFixed(1)} mg/dL) > Total Calcium (${ca} mg/dL) — impossible.`, `الكالسيوم المتأين (${caion}) لا يمكن أن يتجاوز الكالسيوم الكلي (${ca}).`);
+        const caionLabel = isMmol ? `${caion} mmol/L ≈ ${caionMgDl.toFixed(1)} mg/dL` : `${caion} mg/dL`;
+        addErr(['CA','CAION'], `Ionized Calcium (${caionLabel}) > Total Calcium (${ca} mg/dL) — impossible.`, `الكالسيوم المتأين (${caion}) لا يمكن أن يتجاوز الكالسيوم الكلي (${ca}).`);
       }
     }
 
@@ -15619,6 +15775,9 @@
     window.AAHL.visitIntegrity = {
       isVisitTestCompleted,
       countVisitCompletedTests,
+      isVisitTestApproved,
+      countVisitApprovedTests,
+      toggleApproveSingleTest,
       enforceVisitApprovalIntegrity,
       sanitizeAllVisitsApprovalIntegrity,
       areDistinctVisitsSameId,
