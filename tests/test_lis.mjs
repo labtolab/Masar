@@ -1058,8 +1058,8 @@ test('Wave 2 & 3: Security, persistence, sync, portal, and Service Worker audit 
   assert.ok(swJs.includes('firebaseapp.com') && swJs.includes('accounts.google.com'), 'sw.js must bypass Firebase/Google Auth hosts');
   assert.ok(swJs.includes("req.mode === 'navigate'"), 'sw.js must restrict index.html fallback strictly to navigation requests');
 
-  assert.ok(coreJs.includes('pullCollectionsFromFirebase(!silent || !mainCloudPullDone)'), 'First pull per session must always be a full pull so clock skew cannot hide PC work on mobile');
-  assert.ok(coreJs.includes('30 * 60 * 1000'), 'Incremental pull must use 30-minute overlap against device clock skew');
+  assert.ok(coreJs.includes('pullCollectionsFromFirebase(!!forceFullOverride || !silent || !mainCloudPullDone)'), 'First pull per session (and periodic reconciliation) must always be a full pull so clock skew cannot hide PC work on mobile');
+  assert.ok(coreJs.includes('6 * 60 * 60 * 1000'), 'Incremental pull must use 6-hour overlap against device clock skew');
   assert.ok(coreJs.includes('🔒 Auth Required'), 'pullFromFirebase/syncWithFirebase must surface 401/403 Auth Required instead of pretending to be Offline');
 });
 
@@ -1769,6 +1769,65 @@ test('Calcium Naming/Unit & Per-Test Approval (v4.65): CA/CAION defaults, unit-a
   assert.equal(v.status, 'review');
   assert.equal(vi.isVisitTestApproved(v, 'CA'), true, 'Un-approving one test must keep other approved tests intact');
   assert.equal(vi.isVisitTestApproved(v, 'CAION'), false);
+});
+
+test('PC-to-Mobile Concurrent Sync (v4.66): editing different tests on the same visit merges results, notes, and per-test approvals without overwrite', () => {
+  const { html, win, ctx } = createDomHarnessForHtml('index.html');
+  const extScripts = [...html.matchAll(/<script\s+[^>]*src="([^"]+)"[^>]*>/g)]
+    .map(m => m[1].split('?')[0])
+    .filter(s => !s.startsWith('http'));
+  for(const s of extScripts) vm.runInContext(read(s), ctx, { filename: s });
+
+  const vi = win.AAHL.visitIntegrity;
+  // PC has CA entered & approved at 18:00:05
+  win.state.patients = [
+    { uid: 'pat-sync-1', id: 'AAHL-1050', name: 'محمود سامي', age: 40, ageUnit: 'Years', sex: 'Male', phone: '' }
+  ];
+  win.state.visits = [
+    {
+      uid: 'vis-sync-1',
+      id: 'V-2612-050',
+      patientId: 'AAHL-1050',
+      tests: ['CA', 'CAION'],
+      results: { CA: '9.1' },
+      approvedTests: { CA: { at: '2026-12-29T18:00:05.000Z', by: 'Dr. PC' } },
+      deptNotes: { 'Clinical Chemistry': 'PC verified total calcium' },
+      status: 'review',
+      createdAt: '2026-12-29T17:55:00.000Z',
+      updatedAt: '2026-12-29T18:00:05.000Z'
+    }
+  ];
+
+  // Mobile entered CAION & approved it at 18:00:10 (newer timestamp, missing CA!)
+  const cloudFromMobile = {
+    patients: [
+      { uid: 'pat-sync-1', id: 'AAHL-1050', name: 'محمود سامي', age: 40, ageUnit: 'Years', sex: 'Male', phone: '' }
+    ],
+    visits: [
+      {
+        uid: 'vis-sync-1',
+        id: 'V-2612-050',
+        patientId: 'AAHL-1050',
+        tests: ['CA', 'CAION'],
+        results: { CAION: '4.9' },
+        approvedTests: { CAION: { at: '2026-12-29T18:00:10.000Z', by: 'Dr. Mobile' } },
+        deptNotes: {},
+        status: 'review',
+        createdAt: '2026-12-29T17:55:00.000Z',
+        updatedAt: '2026-12-29T18:00:10.000Z'
+      }
+    ],
+    settings: { nextVisitSeq: 50, nextPatientSeq: 1050 }
+  };
+
+  const res = plain(vi.mergeCloudSnapshotIntoState(cloudFromMobile));
+  assert.equal(res.merged, true);
+  assert.equal(win.state.visits.length, 1);
+  const v = win.state.visits[0];
+  assert.equal(v.results.CA, '9.1', 'PC result CA must NOT be wiped by newer Mobile update');
+  assert.equal(v.results.CAION, '4.9', 'Mobile result CAION must be merged in');
+  assert.equal(v.deptNotes['Clinical Chemistry'], 'PC verified total calcium', 'PC clinical note must be preserved');
+  assert.ok(v.approvedTests && v.approvedTests.CA && v.approvedTests.CAION, 'Per-test approvals from both PC and Mobile must be preserved');
 });
 
 

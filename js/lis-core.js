@@ -1072,15 +1072,16 @@
     if(typeof window.rhScheduleAutoSync === 'function') try{ window.rhScheduleAutoSync(); }catch(e){}
     if(window.AAHL && window.AAHL.events) window.AAHL.events.emit('state:saved', { visits: (state.visits || []).length });
     if(!skipCloudPush){
+      // Always record pending flag immediately so closing/switching mobile apps before debounce fires never loses unpushed edits
+      try{ lsSet('aahl_pending_cloud_sync', '1'); }catch(_){}
       if(!navigator.onLine){
-        try{ lsSet('aahl_pending_cloud_sync', '1'); }catch(_){}
         if(window.AAHL && window.AAHL.outbox) window.AAHL.outbox.enqueue('main-cloud', 'state');
         const _lbl = document.getElementById('cloudLabel');
         if(_lbl) _lbl.textContent = 'Offline · Pending Sync';
       }else if(mainCloudPullDone){
+        const _lbl = document.getElementById('cloudLabel');
+        if(_lbl && !_syncInFlight) _lbl.textContent = `⏳ Pending (${countRealVisits(state.visits) || state.visits.length})`;
         scheduleMainCloudSync();
-      }else{
-        try{ lsSet('aahl_pending_cloud_sync', '1'); }catch(_){}
       }
     }
   }
@@ -1088,8 +1089,9 @@
   function scheduleMainCloudSync(){
     if(mainCloudSyncTimer) clearTimeout(mainCloudSyncTimer);
     mainCloudSyncTimer = setTimeout(()=>{
+      mainCloudSyncTimer = null;
       syncWithFirebase(true, false);
-    }, 2500);
+    }, 1200);
   }
 
   /* ==================== PHASE 2: SCALABLE COLLECTIONS SYNC ENGINE (Auth loaded via js/cloud-auth.js) ==================== */
@@ -1204,8 +1206,8 @@
     const base = getCloudBaseDocUrl();
     const lastPull = getLastColPullTs();
     const canIncremental = !forceFull && mainCloudPullDone && !!lastPull && (countRealVisits(state.visits) > 0 || (state.patients || []).length > 3);
-    // 30-minute overlap defends against PC/mobile clock skew on incremental 45s/focus pulls
-    const sinceIso = canIncremental ? new Date(Math.max(0, (Date.parse(lastPull) || Date.now()) - 30 * 60 * 1000)).toISOString() : '';
+    // 6-hour overlap defends against PC/mobile clock skew & timezone/DST drift on incremental pulls
+    const sinceIso = canIncremental ? new Date(Math.max(0, (Date.parse(lastPull) || Date.now()) - 6 * 60 * 60 * 1000)).toISOString() : '';
 
     async function fetchSmart(colName){
       if(canIncremental && sinceIso){
@@ -1243,7 +1245,11 @@
       let maxTs = 0;
       const trackTs = (obj) => {
         if(!obj) return;
-        const t = Math.max(Date.parse(obj.updatedAt || '') || 0, Date.parse(obj.approvedAt || '') || 0);
+        const t = Math.max(
+          Date.parse(obj.updatedAt || '') || 0,
+          Date.parse(obj.approvedAt || '') || 0,
+          Date.parse(obj.createdAt || '') || 0
+        );
         if(t > maxTs && t <= Date.now() + 5 * 60 * 1000) maxTs = t;
       };
       (patRes.items || []).forEach(trackTs);
@@ -1254,10 +1260,33 @@
       patients: patRes.ok ? patRes.items : [],
       visits: visRes.ok ? visRes.items : []
     });
-    // Seed synced map with pulled records so we don't immediately re-upload unchanged docs
+    // Seed synced map with pulled records, and on FULL pulls evict stale syncMap entries for any local doc missing from Firestore!
     const syncMap = loadColSyncedMap();
-    cloudData.patients.forEach(p => { if(p && p.id) syncMap['p:' + p.id] = recordSyncSignature(p); });
-    cloudData.visits.forEach(v => { if(v && v.id) syncMap['v:' + v.id] = recordSyncSignature(v); });
+    const cloudPatIds = new Set();
+    const cloudVisIds = new Set();
+    cloudData.patients.forEach(p => { if(p && p.id){ cloudPatIds.add(p.id); syncMap['p:' + p.id] = recordSyncSignature(p); } });
+    cloudData.visits.forEach(v => { if(v && v.id){ cloudVisIds.add(v.id); syncMap['v:' + v.id] = recordSyncSignature(v); } });
+    let missingInCloud = 0;
+    const delSetCheck = new Set([
+      ...(Array.isArray(state.deletedVisitIds) ? state.deletedVisitIds : []),
+      ...(Array.isArray(cfgData.deletedVisitIds) ? cfgData.deletedVisitIds : [])
+    ]);
+    if(patRes.ok && !patRes.incremental){
+      (state.patients || []).forEach(p => {
+        if(p && p.id && !/^AAHL-100[123]$/.test(p.id) && !cloudPatIds.has(p.id)){
+          if(syncMap['p:' + p.id]) delete syncMap['p:' + p.id];
+          missingInCloud++;
+        }
+      });
+    }
+    if(visRes.ok && !visRes.incremental){
+      (state.visits || []).forEach(v => {
+        if(v && v.id && !v.demo && !delSetCheck.has(v.id) && !cloudVisIds.has(v.id)){
+          if(syncMap['v:' + v.id]) delete syncMap['v:' + v.id];
+          missingInCloud++;
+        }
+      });
+    }
     saveColSyncedMap(syncMap);
     return {
       reached: true,
@@ -1265,6 +1294,7 @@
       hasData: (cloudData.visits.length > 0 || cloudData.patients.length > 0 || cfgReached),
       incremental: !!(patRes.incremental && visRes.incremental),
       fullyMigrated: Boolean(cfgData && cfgData.collectionsMigratedAt),
+      missingInCloud,
       cloudData
     };
   }
@@ -1755,40 +1785,78 @@
         localOnlyVisitIds.delete(cleanCv.id);
         const lvTs = visitEffectiveTs(lv);
         const cvTs = visitEffectiveTs(cleanCv);
-        const lvRes = visitResultCount(lv);
-        const cvRes = visitResultCount(cleanCv);
         const lvScore = visitFreshnessScore(lv);
         const cvScore = visitFreshnessScore(cleanCv);
-        if(cvTs > lvTs){
-          const merged = Object.assign({}, lv, cleanCv);
+        const isResultNonEmpty = (val) => {
+          if(val === undefined || val === null) return false;
+          if(typeof val === 'object') return Object.values(val).some(x => String(x || '').trim() !== '');
+          return String(val).trim() !== '';
+        };
+        const mergeSameVisitFields = (primary, secondary) => {
+          const out = Object.assign({}, secondary, primary);
+          const mergedRes = Object.assign({}, secondary.results || {});
+          let addedFromSecondary = false;
+          Object.keys(primary.results || {}).forEach(k => {
+            if(isResultNonEmpty(primary.results[k]) || !isResultNonEmpty(mergedRes[k])){
+              mergedRes[k] = primary.results[k];
+            }
+          });
+          Object.keys(secondary.results || {}).forEach(k => {
+            if(isResultNonEmpty(secondary.results[k]) && !isResultNonEmpty((primary.results || {})[k])){
+              addedFromSecondary = true;
+            }
+          });
+          out.results = mergedRes;
+
+          const mergedMicro = Object.assign({}, secondary.microReports || {}, primary.microReports || {});
+          Object.keys(secondary.microReports || {}).forEach(k => {
+            if(secondary.microReports[k] && !(primary.microReports || {})[k]) addedFromSecondary = true;
+          });
+          out.microReports = mergedMicro;
+
+          const mergedNotes = Object.assign({}, secondary.deptNotes || {});
+          Object.keys(primary.deptNotes || {}).forEach(k => {
+            if(String(primary.deptNotes[k] || '').trim() !== '' || !String(mergedNotes[k] || '').trim()){
+              mergedNotes[k] = primary.deptNotes[k];
+            }
+          });
+          Object.keys(secondary.deptNotes || {}).forEach(k => {
+            if(String(secondary.deptNotes[k] || '').trim() !== '' && !String((primary.deptNotes || {})[k] || '').trim()){
+              addedFromSecondary = true;
+            }
+          });
+          out.deptNotes = mergedNotes;
+
+          // Preserve per-test approvals for tests that only secondary had completed & approved
+          const mergedAppr = Object.assign({}, primary.approvedTests || {});
+          Object.keys(secondary.approvedTests || {}).forEach(k => {
+            if(secondary.approvedTests[k] && !mergedAppr[k] && !isResultNonEmpty((primary.results || {})[k]) && isResultNonEmpty((secondary.results || {})[k])){
+              mergedAppr[k] = secondary.approvedTests[k];
+              addedFromSecondary = true;
+            }
+          });
+          if(Object.keys(mergedAppr).length) out.approvedTests = mergedAppr;
+
+          out.reportVersion = Math.max(Number(primary.reportVersion || 0), Number(secondary.reportVersion || 0)) || undefined;
+          if(addedFromSecondary){
+            out.updatedAt = new Date().toISOString();
+            const mProg = countVisitCompletedTests(out, catMap);
+            if(out.status === 'pending' && mProg.done > 0) out.status = 'review';
+          }
+          return { merged: out, addedFromSecondary };
+        };
+
+        if(cvTs > lvTs || (cvTs === lvTs && cvScore > lvScore)){
+          const { merged } = mergeSameVisitFields(cleanCv, lv);
           if(enforceVisitApprovalIntegrity(merged, catMap, { touchTimestamp: true })) repairedVisits++;
           vMap.set(cleanCv.id, merged);
           updatedVisits++;
-        }else if(cvTs === lvTs && cvScore > lvScore){
-          const merged = Object.assign({}, lv, cleanCv);
-          if(enforceVisitApprovalIntegrity(merged, catMap, { touchTimestamp: true })) repairedVisits++;
-          vMap.set(cleanCv.id, merged);
-          updatedVisits++;
-        }else if(lvRes === 0 && cvRes > 0){
-          // Rescue finished results from another device ONLY for the same visit AND ONLY when cloud has results matching lv.tests!
-          const lvTests = Array.isArray(lv.tests) ? lv.tests.filter(Boolean) : [];
-          const cvHasRelevant = lvTests.some(c => isVisitTestCompleted(cleanCv, c, catMap));
-          if(cvHasRelevant){
-            const mergedV = Object.assign({}, lv, {
-              results: Object.assign({}, lv.results || {}, cleanCv.results || {}),
-              microReports: Object.assign({}, lv.microReports || {}, cleanCv.microReports || {}),
-              deptNotes: Object.assign({}, lv.deptNotes || {}, cleanCv.deptNotes || {}),
-              reportVersion: Math.max(Number(lv.reportVersion || 0), Number(cleanCv.reportVersion || 0)) || undefined,
-              updatedAt: new Date().toISOString()
-            });
-            const mProg = countVisitCompletedTests(mergedV, catMap);
-            const canBeApproved = cleanCv.status === 'approved' && mProg.total > 0 && mProg.done >= mProg.total;
-            mergedV.status = canBeApproved
-              ? 'approved'
-              : (mProg.done > 0 ? (lv.status === 'pending' || cleanCv.status === 'review' || cleanCv.status === 'approved' ? 'review' : lv.status) : lv.status);
-            mergedV.approvedAt = canBeApproved ? (cleanCv.approvedAt || lv.approvedAt || null) : null;
-            mergedV.approvedBy = canBeApproved ? (cleanCv.approvedBy || lv.approvedBy || null) : null;
-            vMap.set(cleanCv.id, mergedV);
+        }else{
+          // Local visit is newer or equal, but rescue any distinct test results/notes/microReports entered on the other device!
+          const { merged, addedFromSecondary } = mergeSameVisitFields(lv, cleanCv);
+          if(addedFromSecondary){
+            if(enforceVisitApprovalIntegrity(merged, catMap, { touchTimestamp: true })) repairedVisits++;
+            vMap.set(cleanCv.id, merged);
             updatedVisits++;
           }
         }
@@ -2007,7 +2075,12 @@
     }catch(_e){ return 0; }
   }
 
-  async function pullFromFirebase(silent){
+  function fmtSyncClock(){
+    const d = new Date();
+    return String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
+  }
+
+  async function pullFromFirebase(silent, forceFullOverride){
     const btn = document.getElementById('cloudBtn');
     const lbl = document.getElementById('cloudLabel');
     if(btn) btn.classList.add('syncing');
@@ -2017,14 +2090,16 @@
     let repaired = 0;
     let reassigned = 0;
     let totalChanges = 0;
+    let missingInCloud = 0;
     let cloudReached = false;
     let authRequired = false;
     let colFullyMigrated = false;
     if(isCollectionsModeEnabled()){
       try{
-        const colRes = await pullCollectionsFromFirebase(!silent || !mainCloudPullDone);
+        const colRes = await pullCollectionsFromFirebase(!!forceFullOverride || !silent || !mainCloudPullDone);
         if(colRes && colRes.reached) cloudReached = true;
         if(colRes && colRes.authRequired) authRequired = true;
+        if(colRes && colRes.missingInCloud) missingInCloud += colRes.missingInCloud;
         if(colRes && colRes.fullyMigrated){
           colFullyMigrated = true;
           if(state.settings) state.settings.collectionsMigratedAt = (colRes.cloudData && colRes.cloudData.collectionsMigratedAt) || state.settings.collectionsMigratedAt || new Date().toISOString();
@@ -2072,7 +2147,6 @@
       if(typeof renderAll === 'function') renderAll();
       if(repaired > 0 || reassigned > 0){
         try{ lsSet('aahl_pending_cloud_sync', '1'); }catch(_){}
-        if(cloudReached && !_syncInFlight) scheduleMainCloudSync();
         if(repaired > 0 && typeof window.rhScheduleAutoSync === 'function'){
           try{ window.rhScheduleAutoSync(); }catch(_){}
         }
@@ -2083,6 +2157,13 @@
         else if(restored > 0) toast(`☁️ تم استرجاع ${restored} حالة من السحابة بنجاح!`, 'ok');
       }
     }
+    if(missingInCloud > 0){
+      try{ lsSet('aahl_pending_cloud_sync', '1'); }catch(_){}
+    }
+    const hasPendingPush = lsGet('aahl_pending_cloud_sync') === '1';
+    if(cloudReached && hasPendingPush && !_syncInFlight){
+      scheduleMainCloudSync();
+    }
     if(btn){
       btn.classList.remove('syncing');
       if(cloudReached) btn.classList.remove('offline');
@@ -2090,7 +2171,7 @@
     }
     if(lbl){
       const cnt = countRealVisits(state.visits) || state.visits.length;
-      if(cloudReached) lbl.textContent = `Cloud: Synced (${cnt})`;
+      if(cloudReached) lbl.textContent = hasPendingPush ? `⏳ Syncing (${cnt})` : `Cloud: Synced (${cnt}) · ${fmtSyncClock()}`;
       else if(authRequired) lbl.textContent = `🔒 Auth Required (${cnt})`;
       else lbl.textContent = `Offline (${cnt})`;
     }
@@ -2098,7 +2179,7 @@
       window._aahlAuthToastShown = true;
       toast('🔒 انتهت جلسة السحابة أو لم تسجّل الدخول — افتح الإعدادات واضغط تسجيل الدخول لـ Firebase لمزامنة الموبايل والكمبيوتر', 'err');
     }
-    return { cloudReached, authRequired, restored, updated, totalChanges };
+    return { cloudReached, authRequired, restored, updated, totalChanges, missingInCloud };
   }
 
   let _syncInFlight = false;
@@ -2235,7 +2316,7 @@
       try{ lsSet('aahl_pending_cloud_sync', ''); }catch(_){}
       if(btn) btn.classList.remove('syncing','offline');
       const authMark = (window.AAHLAuth && window.AAHLAuth.getStatus().signedIn) ? '🔒 ' : '';
-      if(lbl) lbl.textContent = `${authMark}Cloud: Synced (${realCnt})`;
+      if(lbl) lbl.textContent = `${authMark}Cloud: Synced (${realCnt}) · ${fmtSyncClock()}`;
       if(!silent) toast(
         isCollectionsModeEnabled()
           ? `✅ تمت المزامنة عبر Collections بنجاح (${realCnt} حالة · ${colUploaded ? 'تم رفع ' + colUploaded + ' تحديث' : 'محدّث بالكامل'})`
@@ -8526,18 +8607,43 @@
 
   (function setupAutoCloudPull(){
     let _lastAutoPull = 0;
-    function triggerAutoPull(){
+    let _lastFullReconcile = Date.now();
+    function flushPendingImmediately(){
+      if(!navigator.onLine || _syncInFlight) return;
+      const hasPending = lsGet('aahl_pending_cloud_sync') === '1' || !!mainCloudSyncTimer;
+      if(hasPending){
+        if(mainCloudSyncTimer){ clearTimeout(mainCloudSyncTimer); mainCloudSyncTimer = null; }
+        syncWithFirebase(true, false);
+      }
+    }
+    function triggerAutoPull(fromForeground){
       if(document.hidden || _syncInFlight || !navigator.onLine) return;
       const ae = document.activeElement;
       if(ae && ae.closest && ae.closest('#benchWorkspace') && (ae.tagName==='INPUT' || ae.tagName==='TEXTAREA' || ae.tagName==='SELECT')) return;
       const now = Date.now();
-      if(now - _lastAutoPull < 10000) return;
+      const minGap = fromForeground ? 3000 : 10000;
+      if(now - _lastAutoPull < minGap) return;
       _lastAutoPull = now;
-      pullFromFirebase(true);
+      if(lsGet('aahl_pending_cloud_sync') === '1'){
+        if(mainCloudSyncTimer){ clearTimeout(mainCloudSyncTimer); mainCloudSyncTimer = null; }
+        syncWithFirebase(true, false);
+        return;
+      }
+      const needFullReconcile = (now - _lastFullReconcile >= 5 * 60 * 1000);
+      if(needFullReconcile) _lastFullReconcile = now;
+      pullFromFirebase(true, needFullReconcile);
     }
-    document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) triggerAutoPull(); });
-    window.addEventListener('focus', triggerAutoPull);
-    setInterval(triggerAutoPull, 45000);
+    document.addEventListener('visibilitychange', ()=>{
+      if(document.hidden){
+        // Mobile user switched to WhatsApp / locked phone -> flush pending edits immediately before OS suspends tab!
+        flushPendingImmediately();
+      }else{
+        triggerAutoPull(true);
+      }
+    });
+    window.addEventListener('pagehide', flushPendingImmediately);
+    window.addEventListener('focus', () => triggerAutoPull(true));
+    setInterval(() => triggerAutoPull(false), 15000);
     window.addEventListener('online', () => {
       const hasMainPending = lsGet('aahl_pending_cloud_sync') === '1';
       if(hasMainPending && typeof syncWithFirebase === 'function'){
@@ -8545,7 +8651,7 @@
           if(ok && typeof toast === 'function') toast('☁️ عاد الإنترنت — تم رفع التعديلات المعلقة للسحابة تلقائياً!', 'ok');
         }).catch(() => {});
       }else{
-        triggerAutoPull();
+        triggerAutoPull(true);
       }
       if(lsGet('aahl_pending_bc_sync') === '1' && typeof window.bcPushPendingOnline === 'function'){
         window.bcPushPendingOnline();
