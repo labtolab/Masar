@@ -2008,6 +2008,72 @@ test('El-Rahma Portal (v4.68): renders headerless/footerless pre-printed letterh
   assert.ok(customHtml.indexOf('TSH') < customHtml.indexOf('ALT (GPT)'), 'Reordered TSH must appear before ALT on Page 1');
 });
 
+test('Blockchain Portal (v4.69): EN/AR language toggle converts all icon/button/tab/KPI/list labels and persists preference', () => {
+  const bEnv = createDomHarnessForHtml('b.html');
+  const bExt = [...bEnv.html.matchAll(/<script\s+[^>]*src="([^"]+)"[^>]*>/g)]
+    .map(m => m[1].split('?')[0])
+    .filter(s => !s.startsWith('http'));
+  for(const s of bExt) vm.runInContext(read(s), bEnv.ctx, { filename: `b.html -> ${s}` });
+  const bInline = [...bEnv.html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)].map(m => m[1]);
+  bInline.forEach((code, i) => { if(code.trim()) vm.runInContext(code, bEnv.ctx, { filename: `b.html#inline-${i}` }); });
+
+  const langApi = bEnv.win.__bcPortalLang;
+  assert.ok(langApi, 'b.html must expose window.__bcPortalLang');
+  assert.equal(langApi.getLang(), 'en', 'Default language must start as English');
+  assert.equal(bEnv.elMap.get('btnLangToggle').textContent, '🌐 عربي');
+  assert.equal(bEnv.elMap.get('btnRefresh').textContent, '🔄 Refresh');
+  assert.equal(bEnv.elMap.get('btnLogout').textContent, '🚪 Sign Out');
+  assert.equal(bEnv.elMap.get('tabResLbl').textContent, '🧪 Lab Results');
+  assert.equal(bEnv.elMap.get('tabClmLbl').textContent, '💰 Financial Claims');
+
+  // Seed realistic batch + claims data
+  langApi.setDataForRender({
+    updatedAt: '2026-12-30T14:00:00.000Z',
+    batches: [{
+      id: 'B1',
+      date: 'December 30, 2026',
+      dateAr: '30 ديسمبر 2026',
+      cases: [{ code: '126126901', labRef: 'LAB-2026-1900', sel: { HBs: true }, val: { HBs: '0.24' }, flagged: false }]
+    }],
+    claims: [
+      { id: 'C1', ref: 'CLM-2026-1230', dateEn: 'December 30, 2026', dateAr: '30 ديسمبر 2026', grandTotal: 1600, paid: true, paidAt: '2026-12-30', cases: [{ code: '126126901' }] },
+      { id: 'C2', ref: 'CLM-2026-1231', dateEn: 'December 31, 2026', dateAr: '31 ديسمبر 2026', grandTotal: 800, paid: false, cases: [{ code: '126126902' }] }
+    ]
+  });
+  assert.ok(bEnv.elMap.get('portalKpis').innerHTML.includes('Ready Cases') && bEnv.elMap.get('portalKpis').innerHTML.includes('EGP'));
+  assert.ok(bEnv.elMap.get('resList').innerHTML.includes('Print / Download PDF') && bEnv.elMap.get('resList').innerHTML.includes('Batch:'));
+  assert.ok(bEnv.elMap.get('clmList').innerHTML.includes('✅ Paid') && bEnv.elMap.get('clmList').innerHTML.includes('⏳ Unpaid'));
+
+  // Switch EN -> AR
+  langApi.toggleLang();
+  assert.equal(langApi.getLang(), 'ar', 'Toggle must switch to Arabic');
+  assert.equal(bEnv.win.localStorage.getItem('bc_portal_lang_v1'), 'ar', 'Arabic choice must persist in localStorage');
+  assert.equal(bEnv.win.document.documentElement.lang, 'ar');
+  assert.equal(bEnv.win.document.documentElement.dir, 'rtl');
+  assert.equal(bEnv.elMap.get('btnLangToggle').textContent, '🌐 English');
+  assert.equal(bEnv.elMap.get('btnLoginLangToggle').textContent, '🌐 English');
+  assert.equal(bEnv.elMap.get('btnRefresh').textContent, '🔄 تحديث');
+  assert.equal(bEnv.elMap.get('btnLogout').textContent, '🚪 تسجيل الخروج');
+  assert.equal(bEnv.elMap.get('tabResLbl').textContent, '🧪 نتائج التحاليل');
+  assert.equal(bEnv.elMap.get('tabClmLbl').textContent, '💰 المطالبات المالية');
+  assert.equal(bEnv.elMap.get('btnPrintNow').textContent, '🖨️ طباعة / تحميل PDF');
+  assert.equal(bEnv.elMap.get('btnClosePrev').textContent, '↩️ رجوع للبوابة');
+  assert.ok(bEnv.elMap.get('portalKpis').innerHTML.includes('الحالات الجاهزة') && bEnv.elMap.get('portalKpis').innerHTML.includes('ج.م'));
+  assert.ok(bEnv.elMap.get('resList').innerHTML.includes('دفعة:') && bEnv.elMap.get('resList').innerHTML.includes('طباعة / تحميل PDF'));
+  assert.ok(bEnv.elMap.get('clmList').innerHTML.includes('✅ تم السداد') && bEnv.elMap.get('clmList').innerHTML.includes('⏳ غير مسددة'));
+
+  // Switch AR -> EN back
+  langApi.toggleLang();
+  assert.equal(langApi.getLang(), 'en', 'Second toggle must switch back to English');
+  assert.equal(bEnv.win.localStorage.getItem('bc_portal_lang_v1'), 'en');
+  assert.equal(bEnv.win.document.documentElement.lang, 'en');
+  assert.equal(bEnv.win.document.documentElement.dir, 'ltr');
+  assert.equal(bEnv.elMap.get('btnRefresh').textContent, '🔄 Refresh');
+  assert.equal(bEnv.elMap.get('tabResLbl').textContent, '🧪 Lab Results');
+  assert.ok(bEnv.elMap.get('portalKpis').innerHTML.includes('Balance Due'));
+});
+
+
 
 
 

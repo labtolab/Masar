@@ -9,10 +9,10 @@
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" defer></script>
-<script src="js/shared/config.js?v=4.68"></script>
-<script src="js/cloud-auth.js?v=4.68"></script>
-<script src="js/shared/clinical-engine.js?v=4.68"></script>
-<script src="js/shared/pdf-share.js?v=4.68"></script>
+<script src="js/shared/config.js?v=4.69"></script>
+<script src="js/cloud-auth.js?v=4.69"></script>
+<script src="js/shared/clinical-engine.js?v=4.69"></script>
+<script src="js/shared/pdf-share.js?v=4.69"></script>
 <style>
   *{box-sizing:border-box}
   body{
@@ -30,6 +30,7 @@
     background:radial-gradient(circle at 50% 0%,rgba(212,175,55,.18) 0%,#07101f 62%);
   }
   .login-card{
+    position:relative;
     background:rgba(16,32,59,.94);
     backdrop-filter:blur(16px);
     border:1.5px solid rgba(212,175,55,.45);
@@ -37,6 +38,9 @@
     max-width:430px;width:100%;
     box-shadow:0 26px 70px rgba(0,0,0,.65),0 0 0 1px rgba(212,175,55,.1) inset;
     text-align:center;
+  }
+  .login-lang-btn{
+    position:absolute;top:14px;inset-inline-end:14px;
   }
   .login-logo{
     width:124px;height:124px;margin:0 auto 14px;border-radius:16px;
@@ -173,6 +177,16 @@
     box-shadow:0 4px 14px rgba(212,175,55,.28);
   }
   .btn.mini{padding:6px 11px;font-size:12px;border-radius:9px}
+  .btn.lang-switch{
+    border:1.5px solid rgba(245,208,97,.65);
+    background:linear-gradient(135deg,rgba(14,159,142,.24),rgba(212,175,55,.22));
+    color:#fef3c7;
+    box-shadow:0 3px 12px rgba(0,0,0,.25);
+  }
+  .btn.lang-switch:hover{
+    border-color:#f5d061;
+    background:linear-gradient(135deg,rgba(14,159,142,.38),rgba(245,208,97,.32));
+  }
 
   .day-box{
     border:1px solid rgba(212,175,55,.24);border-radius:16px;overflow:hidden;
@@ -306,7 +320,7 @@
   .cl-ftr{position:absolute;left:14mm;right:14mm;bottom:6mm;border-top:1.2px solid #0E9F8E;padding-top:4px;display:flex;justify-content:space-between;font-size:7.8pt;color:#64748b}
 
 
-  /* WhatsApp PDF Action Button & Claim Action Group (LIS v4.68) */
+  /* WhatsApp PDF Action Button & Claim Action Group (LIS v4.69) */
   .claim-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
   .btn.wa{
     background:linear-gradient(135deg,#16a34a,#15803d);
@@ -332,7 +346,7 @@
     padding:10px 16px;border-radius:12px;font-size:13px;font-weight:700;
     box-shadow:0 12px 32px rgba(0,0,0,.45);z-index:100000;
     opacity:0;pointer-events:none;transition:opacity .22s ease,transform .22s ease;
-    max-width:92vw;text-align:center;direction:rtl;
+    max-width:92vw;text-align:center;
   }
   #bToast.show{opacity:1;transform:translateX(-50%) translateY(0)}
   #bToast.err{border-color:rgba(248,113,113,.6);color:#fecaca}
@@ -352,11 +366,12 @@
 
 <div id="loginScreen">
   <div class="login-card">
+    <button type="button" class="btn mini lang-switch login-lang-btn" id="btnLoginLangToggle" data-bc-lang-toggle="1" title="التبديل إلى اللغة العربية">🌐 عربي</button>
     <div class="login-logo" style="background:#fff;padding:0;border-radius:50%;overflow:hidden;box-shadow:0 10px 26px rgba(15,118,110,.38);"><img src="icon-512.png" alt="AAHL LAB" style="width:100%;height:100%;object-fit:contain;border-radius:50%;display:block;"></div>
-    <h1>Blockchain Results &amp; Claims Portal</h1>
-    <p>AAHL Lab — Blockchain Medical Laboratory Partner Portal</p>
+    <h1 id="loginTitle">Blockchain Results &amp; Claims Portal</h1>
+    <p id="loginSub">AAHL Lab — Blockchain Medical Laboratory Partner Portal</p>
     <button type="button" class="btn teal" id="btnGoogleLogin" style="width:100%;justify-content:center;padding:13px;font-size:15px;margin-bottom:10px;background:linear-gradient(135deg,#059669,#047857)">🔐 Sign In with Google (Authorized Partner / Lab)</button>
-    <div style="font-size:11.5px;color:#94a3b8;margin-bottom:8px">Or unlock with PIN after Google sign-in:</div>
+    <div id="loginPinHint" style="font-size:11.5px;color:#94a3b8;margin-bottom:8px">Or unlock with PIN after Google sign-in:</div>
     <input type="password" id="pinInput" placeholder="Enter Access PIN" autocomplete="off">
     <div class="login-err" id="loginErr"></div>
     <button type="button" class="btn teal" id="btnLogin" style="width:100%;justify-content:center;padding:13px;font-size:15px">🔓 Secure Sign In</button>
@@ -374,7 +389,7 @@
       <div class="brand-box">
         <div class="brand-ic" style="background:#fff;padding:0;border-radius:50%;overflow:hidden;"><img src="icon-512.png" alt="AAHL LAB" style="width:100%;height:100%;object-fit:contain;border-radius:50%;display:block;"></div>
         <div>
-          <h2>Blockchain Labs — Results &amp; Claims Portal</h2>
+          <h2 id="heroTitle">Blockchain Labs — Results &amp; Claims Portal</h2>
           <small><span class="pulse-dot"></span><span id="lastSyncLbl">Connecting to cloud...</span></small>
         </div>
       </div>
@@ -387,13 +402,14 @@
             <a class="dr-exec-phone" href="tel:01150045554">📞 01150045554</a>
           </div>
         </div>
+        <button type="button" class="btn mini lang-switch" id="btnLangToggle" data-bc-lang-toggle="1" title="التبديل إلى اللغة العربية">🌐 عربي</button>
         <button type="button" class="btn teal mini" id="btnRefresh">🔄 Refresh</button>
-        <button type="button" class="btn mini" id="btnLogout">Sign Out</button>
+        <button type="button" class="btn mini" id="btnLogout">🚪 Sign Out</button>
       </div>
     </div>
     <div class="tabs">
-      <button type="button" class="tab-btn active" data-tab="results">🧪 Lab Results (<span id="cntRes">0</span>)</button>
-      <button type="button" class="tab-btn" data-tab="claims">💰 Financial Claims (<span id="cntClm">0</span>)</button>
+      <button type="button" class="tab-btn active" data-tab="results"><span id="tabResLbl">🧪 Lab Results</span> (<span id="cntRes">0</span>)</button>
+      <button type="button" class="tab-btn" data-tab="claims"><span id="tabClmLbl">💰 Financial Claims</span> (<span id="cntClm">0</span>)</button>
     </div>
   </div>
 
@@ -404,8 +420,8 @@
       <div class="toolbar">
         <input type="text" id="resSearch" placeholder="🔎 Search by Patient Code, Lab Ref, or Date...">
         <select id="resFilter">
-          <option value="all">All Cases</option>
-          <option value="flagged">Equivocal / Reactive Only</option>
+          <option value="all" id="optResAll">All Cases</option>
+          <option value="flagged" id="optResFlagged">Equivocal / Reactive Only</option>
         </select>
       </div>
       <div id="resList"></div>
@@ -416,9 +432,9 @@
     <div class="card">
       <div class="toolbar">
         <select id="clmFilter">
-          <option value="all">All Claims</option>
-          <option value="unpaid">⏳ Unpaid Only</option>
-          <option value="paid">✅ Paid Only</option>
+          <option value="all" id="optClmAll">All Claims</option>
+          <option value="unpaid" id="optClmUnpaid">⏳ Unpaid Only</option>
+          <option value="paid" id="optClmPaid">✅ Paid Only</option>
         </select>
       </div>
       <div id="clmList"></div>
@@ -426,7 +442,7 @@
   </div>
 
   <div class="portal-footer">
-    <div>معمل مسار للتحاليل الطبية المتخصصة والفحوصات الفيروسية — بوابة بلوكتشين الرسمية</div>
+    <div id="footerDesc">Masar Medical Laboratory — Specialized Virology &amp; Official Blockchain Partner Portal</div>
     <div class="pf-sig">
       <small>Powered &amp; Supervised</small>
       by Dr. Ahmed Saleh <a href="tel:01150045554">📞 01150045554</a>
@@ -436,9 +452,10 @@
 
 <div id="previewOverlay">
   <div id="previewBar">
-    <button type="button" class="btn teal" id="btnPrintNow">🖨️ طباعة / تحميل PDF</button>
-    <button type="button" class="btn wa" id="btnWaPrev" style="display:none"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.82 9.82 0 0 0 12.04 2zm5.79 14.01c-.24.68-1.42 1.3-1.97 1.38-.51.08-1.15.11-1.85-.11-.43-.14-.98-.32-1.69-.63-2.97-1.28-4.91-4.29-5.06-4.49-.15-.2-1.21-1.61-1.21-3.07s.77-2.18 1.04-2.48c.27-.3.59-.37.79-.37h.57c.18 0 .43-.07.67.51.25.6.84 2.06.91 2.21.07.15.12.32.02.52-.1.2-.15.32-.3.49-.15.17-.31.38-.44.51-.15.15-.3.31-.13.61.17.3.77 1.27 1.65 2.06 1.14 1.01 2.1 1.33 2.4 1.48.3.15.47.12.64-.07.17-.2.74-.86.94-1.16.2-.3.4-.25.67-.15.27.1 1.73.82 2.03.97.3.15.5.22.57.35.07.12.07.72-.17 1.4z"/></svg><span>إرسال واتساب PDF</span></button>
-    <button type="button" class="btn" id="btnClosePrev">↩️ رجوع للبوابة</button>
+    <button type="button" class="btn teal" id="btnPrintNow">🖨️ Print / Download PDF</button>
+    <button type="button" class="btn wa" id="btnWaPrev" style="display:none"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.82 9.82 0 0 0 12.04 2zm5.79 14.01c-.24.68-1.42 1.3-1.97 1.38-.51.08-1.15.11-1.85-.11-.43-.14-.98-.32-1.69-.63-2.97-1.28-4.91-4.29-5.06-4.49-.15-.2-1.21-1.61-1.21-3.07s.77-2.18 1.04-2.48c.27-.3.59-.37.79-.37h.57c.18 0 .43-.07.67.51.25.6.84 2.06.91 2.21.07.15.12.32.02.52-.1.2-.15.32-.3.49-.15.17-.31.38-.44.51-.15.15-.3.31-.13.61.17.3.77 1.27 1.65 2.06 1.14 1.01 2.1 1.33 2.4 1.48.3.15.47.12.64-.07.17-.2.74-.86.94-1.16.2-.3.4-.25.67-.15.27.1 1.73.82 2.03.97.3.15.5.22.57.35.07.12.07.72-.17 1.4z"/></svg><span id="btnWaPrevLbl">Send WhatsApp PDF</span></button>
+    <button type="button" class="btn" id="btnClosePrev">↩️ Back to Portal</button>
+    <button type="button" class="btn mini lang-switch" id="btnPrevLangToggle" data-bc-lang-toggle="1" title="التبديل إلى اللغة العربية">🌐 عربي</button>
     <span id="previewMsg"></span>
   </div>
   <div id="previewPages"></div>
@@ -539,6 +556,216 @@
     return portalData;
   }
 
+  /* ==================== BILINGUAL EN / AR UI SWITCH ==================== */
+  const BC_LANG_LS = 'bc_portal_lang_v1';
+  const BC_I18N = {
+    en: {
+      docTitle: 'Blockchain Medical Laboratory — Results & Claims Portal',
+      toggleBtn: '🌐 عربي',
+      toggleTitle: 'التبديل إلى اللغة العربية',
+      loginTitle: 'Blockchain Results & Claims Portal',
+      loginSub: 'AAHL Lab — Blockchain Medical Laboratory Partner Portal',
+      btnGoogleLogin: '🔐 Sign In with Google (Authorized Partner / Lab)',
+      loginPinHint: 'Or unlock with PIN after Google sign-in:',
+      pinPlaceholder: 'Enter Access PIN',
+      btnLogin: '🔓 Secure Sign In',
+      heroTitle: 'Blockchain Labs — Results & Claims Portal',
+      connecting: 'Connecting to cloud...',
+      lastSynced: 'Last synced: ',
+      connectedCloud: 'Connected to Cloud Portal',
+      btnRefresh: '🔄 Refresh',
+      btnLogout: '🚪 Sign Out',
+      tabResults: '🧪 Lab Results',
+      tabClaims: '💰 Financial Claims',
+      kpiReadyCases: 'Ready Cases',
+      kpiTotalClaims: 'Total Claims',
+      kpiPaid: 'Paid',
+      kpiBalanceDue: 'Balance Due',
+      currency: 'EGP',
+      resSearchPh: '🔎 Search by Patient Code, Lab Ref, or Date...',
+      optResAll: 'All Cases',
+      optResFlagged: 'Equivocal / Reactive Only',
+      noResults: 'No completed results available yet.',
+      batchLbl: 'Batch',
+      readyLbl: 'ready',
+      printPdfBtn: '🖨️ Print / Download PDF',
+      waPdfBtn: 'WhatsApp PDF',
+      waPdfPrevBtn: 'Send WhatsApp PDF',
+      waDayTitle: 'Generate & Share Day Results PDF on WhatsApp',
+      waClaimTitle: 'Generate & Share Claim PDF on WhatsApp',
+      optClmAll: 'All Claims',
+      optClmUnpaid: '⏳ Unpaid Only',
+      optClmPaid: '✅ Paid Only',
+      noClaims: 'No financial claims available.',
+      casesLbl: 'cases',
+      badgePaid: '✅ Paid',
+      badgeUnpaid: '⏳ Unpaid',
+      footerDesc: 'Masar Medical Laboratory — Specialized Virology & Official Blockchain Partner Portal',
+      btnClosePrev: '↩️ Back to Portal',
+      verifying: '⏳ Verifying...',
+      invalidPin: '❌ Invalid Access PIN',
+      cloudErr: '⚠️ Could not connect to cloud database. Please check your internet.',
+      authUnavailable: '⚠️ Firebase Auth unavailable.',
+      googleSigningIn: '⏳ Signing in with Google...',
+      googleNotAuth: '❌ This Google account is not authorized for direct access — please enter your Portal PIN.',
+      googleDenied: 'Access denied. Ensure your Google account is authorized by AAHL Lab.',
+      prevCase: 'Case Report',
+      prevDay: 'Day Reports',
+      prevReportsWord: 'reports',
+      prevClaim: 'Financial Claim',
+      pdfPreparing: '⏳ Preparing PDF...',
+      toastGenClaim: '⏳ Generating Financial Claim PDF...',
+      toastGenResults: '⏳ Generating Lab Results PDF...',
+      toastAttached: '✅ Ready & attached: ',
+      toastShareCanceled: 'Share canceled — you can try again anytime',
+      toastDownloaded: '✅ Downloaded «{file}» — attach the file in WhatsApp chat',
+      toastClaimErr: '⚠️ Could not generate PDF: ',
+      toastResultsErr: '⚠️ Could not generate Results PDF: ',
+      unexpectedErr: 'Unexpected error'
+    },
+    ar: {
+      docTitle: 'معمل بلوكتشين — بوابة النتائج والمطالبات المالية',
+      toggleBtn: '🌐 English',
+      toggleTitle: 'Switch to English',
+      loginTitle: 'بوابة نتائج ومطالبات بلوكتشين',
+      loginSub: 'معمل مسار — البوابة الرسمية لشريك معمل بلوكتشين',
+      btnGoogleLogin: '🔐 تسجيل الدخول بحساب Google (الشريك / المعمل)',
+      loginPinHint: 'أو الدخول بكود البوابة (PIN):',
+      pinPlaceholder: 'أدخل كود الدخول (PIN)',
+      btnLogin: '🔓 تسجيل الدخول الآمن',
+      heroTitle: 'معمل بلوكتشين — بوابة النتائج والمطالبات',
+      connecting: 'جاري الاتصال بالسحابة...',
+      lastSynced: 'آخر تحديث: ',
+      connectedCloud: 'متصل بالبوابة السحابية',
+      btnRefresh: '🔄 تحديث',
+      btnLogout: '🚪 تسجيل الخروج',
+      tabResults: '🧪 نتائج التحاليل',
+      tabClaims: '💰 المطالبات المالية',
+      kpiReadyCases: 'الحالات الجاهزة',
+      kpiTotalClaims: 'إجمالي المطالبات',
+      kpiPaid: 'المدفوع',
+      kpiBalanceDue: 'المتبقي للسداد',
+      currency: 'ج.م',
+      resSearchPh: '🔎 ابحث بكود المريض أو رقم المرجع أو التاريخ...',
+      optResAll: 'كل الحالات',
+      optResFlagged: 'الحالات غير السلبية / المشتبهة فقط',
+      noResults: 'لا توجد نتائج مكتملة جاهزة للعرض حالياً.',
+      batchLbl: 'دفعة',
+      readyLbl: 'جاهزة',
+      printPdfBtn: '🖨️ طباعة / تحميل PDF',
+      waPdfBtn: 'واتساب PDF',
+      waPdfPrevBtn: 'إرسال واتساب PDF',
+      waDayTitle: 'توليد ومشاركة ملف نتائج اليوم PDF على واتساب',
+      waClaimTitle: 'توليد ومشاركة ملف المطالبة المالية PDF على واتساب',
+      optClmAll: 'كل المطالبات',
+      optClmUnpaid: '⏳ غير المسددة فقط',
+      optClmPaid: '✅ المسددة فقط',
+      noClaims: 'لا توجد مطالبات مالية حالياً.',
+      casesLbl: 'حالة',
+      badgePaid: '✅ تم السداد',
+      badgeUnpaid: '⏳ غير مسددة',
+      footerDesc: 'معمل مسار للتحاليل الطبية المتخصصة والفحوصات الفيروسية — بوابة بلوكتشين الرسمية',
+      btnClosePrev: '↩️ رجوع للبوابة',
+      verifying: '⏳ جاري التحقق...',
+      invalidPin: '❌ كود الدخول غير صحيح',
+      cloudErr: '⚠️ تعذّر الاتصال بقاعدة البيانات السحابية. تأكد من الإنترنت.',
+      authUnavailable: '⚠️ محرك تسجيل الدخول غير متاح حالياً.',
+      googleSigningIn: '⏳ جاري تسجيل الدخول بحساب Google...',
+      googleNotAuth: '❌ هذا الحساب غير مصرح له بالدخول المباشر — يرجى إدخال كود البوابة (PIN).',
+      googleDenied: 'تم رفض الدخول. تأكد أن حساب Google مصرح له من معمل مسار.',
+      prevCase: 'تقرير الحالة',
+      prevDay: 'تقارير يوم',
+      prevReportsWord: 'تقرير',
+      prevClaim: 'مطالبة مالية',
+      pdfPreparing: '⏳ جاري تجهيز PDF...',
+      toastGenClaim: '⏳ جاري توليد ملف المطالبة المالية PDF...',
+      toastGenResults: '⏳ جاري توليد ملف نتائج التحاليل PDF...',
+      toastAttached: '✅ تم تجهيز وإرفاق: ',
+      toastShareCanceled: 'تم إلغاء المشاركة — يمكنك المحاولة مرة أخرى',
+      toastDownloaded: '✅ تم تحميل «{file}» — أرفق الملف في محادثة واتساب',
+      toastClaimErr: '⚠️ تعذّر إنشاء الـ PDF: ',
+      toastResultsErr: '⚠️ تعذّر إنشاء ملف النتائج PDF: ',
+      unexpectedErr: 'خطأ غير متوقع'
+    }
+  };
+
+  function loadSavedLang(){
+    try{
+      const v = localStorage.getItem(BC_LANG_LS);
+      return v === 'ar' ? 'ar' : 'en';
+    }catch(_){ return 'en'; }
+  }
+  let bcLang = loadSavedLang();
+  function t(key){
+    const pack = BC_I18N[bcLang] || BC_I18N.en;
+    return pack[key] != null ? pack[key] : (BC_I18N.en[key] || key);
+  }
+  function getPortalDocTitle(){ return t('docTitle'); }
+
+  function setText(id, txt){
+    const el = document.getElementById(id);
+    if(el) el.textContent = txt;
+  }
+
+  let currentPreviewMsgBuilder = null;
+
+  function applyLanguage(lang, skipSave){
+    bcLang = (lang === 'ar') ? 'ar' : 'en';
+    if(!skipSave){
+      try{ localStorage.setItem(BC_LANG_LS, bcLang); }catch(_){}
+    }
+    if(document.documentElement){
+      document.documentElement.lang = bcLang;
+      document.documentElement.dir = bcLang === 'ar' ? 'rtl' : 'ltr';
+    }
+    if(!document.getElementById('previewOverlay')?.classList.contains('open')){
+      document.title = getPortalDocTitle();
+    }
+
+    ['btnLoginLangToggle', 'btnLangToggle', 'btnPrevLangToggle'].forEach(id => {
+      const btn = document.getElementById(id);
+      if(btn){
+        btn.textContent = t('toggleBtn');
+        btn.title = t('toggleTitle');
+        btn.setAttribute('aria-label', t('toggleTitle'));
+      }
+    });
+
+    setText('loginTitle', t('loginTitle'));
+    setText('loginSub', t('loginSub'));
+    setText('btnGoogleLogin', t('btnGoogleLogin'));
+    setText('loginPinHint', t('loginPinHint'));
+    const pinInp = document.getElementById('pinInput');
+    if(pinInp) pinInp.placeholder = t('pinPlaceholder');
+    setText('btnLogin', t('btnLogin'));
+
+    setText('heroTitle', t('heroTitle'));
+    setText('btnRefresh', t('btnRefresh'));
+    setText('btnLogout', t('btnLogout'));
+    setText('tabResLbl', t('tabResults'));
+    setText('tabClmLbl', t('tabClaims'));
+
+    const resSearch = document.getElementById('resSearch');
+    if(resSearch) resSearch.placeholder = t('resSearchPh');
+    setText('optResAll', t('optResAll'));
+    setText('optResFlagged', t('optResFlagged'));
+
+    setText('optClmAll', t('optClmAll'));
+    setText('optClmUnpaid', t('optClmUnpaid'));
+    setText('optClmPaid', t('optClmPaid'));
+
+    setText('footerDesc', t('footerDesc'));
+    setText('btnPrintNow', t('printPdfBtn'));
+    setText('btnWaPrevLbl', t('waPdfPrevBtn'));
+    setText('btnClosePrev', t('btnClosePrev'));
+
+    if(typeof currentPreviewMsgBuilder === 'function'){
+      setText('previewMsg', currentPreviewMsgBuilder());
+    }
+    renderPortal();
+    return bcLang;
+  }
+
   function caseHasEnteredResults(c){
     if(!c || !c.val || !c.sel) return false;
     return Object.keys(c.sel).some(k => c.sel[k] && c.val[k] !== undefined && String(c.val[k]).trim() !== '');
@@ -549,27 +776,32 @@
     const totIssued = portalData.claims.reduce((a, c) => a + (Number(c.grandTotal) || 0), 0);
     const totPaid   = portalData.claims.filter(c => c.paid).reduce((a, c) => a + (Number(c.grandTotal) || 0), 0);
     const totUnpaid = totIssued - totPaid;
+    const cur = t('currency');
 
-    document.getElementById('cntRes').textContent = totalCases;
-    document.getElementById('cntClm').textContent = portalData.claims.length;
-    document.getElementById('lastSyncLbl').textContent = portalData.updatedAt
-      ? 'Last synced: ' + new Date(portalData.updatedAt).toLocaleString('en-GB')
-      : 'Connected to Cloud Portal';
+    setText('cntRes', totalCases);
+    setText('cntClm', portalData.claims.length);
+    setText('lastSyncLbl', portalData.updatedAt
+      ? t('lastSynced') + new Date(portalData.updatedAt).toLocaleString(bcLang === 'ar' ? 'ar-EG' : 'en-GB')
+      : t('connectedCloud'));
 
-    document.getElementById('portalKpis').innerHTML =
-      `<div class="kpi"><div class="lbl">Ready Cases</div><div class="val">${totalCases}</div></div>` +
-      `<div class="kpi"><div class="lbl">Total Claims</div><div class="val">${totIssued.toLocaleString('en-US')} EGP</div></div>` +
-      `<div class="kpi"><div class="lbl">Paid</div><div class="val" style="color:#4ade80">${totPaid.toLocaleString('en-US')} EGP</div></div>` +
-      `<div class="kpi"><div class="lbl">Balance Due</div><div class="val" style="color:#fbbf24">${totUnpaid.toLocaleString('en-US')} EGP</div></div>`;
+    const kpiEl = document.getElementById('portalKpis');
+    if(kpiEl){
+      kpiEl.innerHTML =
+        `<div class="kpi"><div class="lbl">${esc(t('kpiReadyCases'))}</div><div class="val">${totalCases}</div></div>` +
+        `<div class="kpi"><div class="lbl">${esc(t('kpiTotalClaims'))}</div><div class="val">${totIssued.toLocaleString('en-US')} ${esc(cur)}</div></div>` +
+        `<div class="kpi"><div class="lbl">${esc(t('kpiPaid'))}</div><div class="val" style="color:#4ade80">${totPaid.toLocaleString('en-US')} ${esc(cur)}</div></div>` +
+        `<div class="kpi"><div class="lbl">${esc(t('kpiBalanceDue'))}</div><div class="val" style="color:#fbbf24">${totUnpaid.toLocaleString('en-US')} ${esc(cur)}</div></div>`;
+    }
 
     renderResultsList();
     renderClaimsList();
   }
 
   function renderResultsList(){
-    const q = (document.getElementById('resSearch').value || '').trim().toLowerCase();
-    const flt = document.getElementById('resFilter').value;
+    const q = (document.getElementById('resSearch')?.value || '').trim().toLowerCase();
+    const flt = document.getElementById('resFilter')?.value || 'all';
     const el = document.getElementById('resList');
+    if(!el) return;
     const batches = portalData.batches.filter(b => (b.cases || []).some(c => {
       if(!caseHasEnteredResults(c)) return false;
       if(flt === 'flagged' && !c.flagged) return false;
@@ -577,11 +809,12 @@
       return (c.code||'').toLowerCase().includes(q) || (c.labRef||'').toLowerCase().includes(q) || (b.date||'').toLowerCase().includes(q) || (b.dateAr||'').toLowerCase().includes(q);
     }));
     if(!batches.length){
-      el.innerHTML = '<div style="text-align:center;padding:24px;color:#94a3b8">No completed results available yet.</div>';
+      el.innerHTML = `<div style="text-align:center;padding:24px;color:#94a3b8">${esc(t('noResults'))}</div>`;
       return;
     }
     el.innerHTML = batches.map(b => {
       const readyCount = (b.cases || []).filter(caseHasEnteredResults).length;
+      const dateLbl = bcLang === 'ar' ? (b.dateAr || b.date) : (b.date || b.dateAr);
       const pills = (b.cases || []).map((c, idx) => {
         if(!caseHasEnteredResults(c)) return '';
         if(flt === 'flagged' && !c.flagged) return '';
@@ -591,10 +824,10 @@
       }).join('');
       return `<div class="day-box">` +
         `<div class="day-hdr">` +
-          `<div><b>📅 Batch: ${esc(b.date || b.dateAr)}</b> <span style="font-size:12px;color:#94a3b8">(${readyCount} ready)</span></div>` +
+          `<div><b>📅 ${esc(t('batchLbl'))}: ${esc(dateLbl)}</b> <span style="font-size:12px;color:#94a3b8">(${readyCount} ${esc(t('readyLbl'))})</span></div>` +
           `<div class="claim-actions">` +
-            `<button type="button" class="btn teal mini" data-print-day="${esc(b.id)}">🖨️ Print / Download PDF</button>` +
-            `<button type="button" class="btn wa mini" data-wa-day="${esc(b.id)}" title="Generate & Share Day Results PDF on WhatsApp"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.82 9.82 0 0 0 12.04 2zm5.79 14.01c-.24.68-1.42 1.3-1.97 1.38-.51.08-1.15.11-1.85-.11-.43-.14-.98-.32-1.69-.63-2.97-1.28-4.91-4.29-5.06-4.49-.15-.2-1.21-1.61-1.21-3.07s.77-2.18 1.04-2.48c.27-.3.59-.37.79-.37h.57c.18 0 .43-.07.67.51.25.6.84 2.06.91 2.21.07.15.12.32.02.52-.1.2-.15.32-.3.49-.15.17-.31.38-.44.51-.15.15-.3.31-.13.61.17.3.77 1.27 1.65 2.06 1.14 1.01 2.1 1.33 2.4 1.48.3.15.47.12.64-.07.17-.2.74-.86.94-1.16.2-.3.4-.25.67-.15.27.1 1.73.82 2.03.97.3.15.5.22.57.35.07.12.07.72-.17 1.4z"/></svg><span>WhatsApp PDF</span></button>` +
+            `<button type="button" class="btn teal mini" data-print-day="${esc(b.id)}">${esc(t('printPdfBtn'))}</button>` +
+            `<button type="button" class="btn wa mini" data-wa-day="${esc(b.id)}" title="${esc(t('waDayTitle'))}"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.82 9.82 0 0 0 12.04 2zm5.79 14.01c-.24.68-1.42 1.3-1.97 1.38-.51.08-1.15.11-1.85-.11-.43-.14-.98-.32-1.69-.63-2.97-1.28-4.91-4.29-5.06-4.49-.15-.2-1.21-1.61-1.21-3.07s.77-2.18 1.04-2.48c.27-.3.59-.37.79-.37h.57c.18 0 .43-.07.67.51.25.6.84 2.06.91 2.21.07.15.12.32.02.52-.1.2-.15.32-.3.49-.15.17-.31.38-.44.51-.15.15-.3.31-.13.61.17.3.77 1.27 1.65 2.06 1.14 1.01 2.1 1.33 2.4 1.48.3.15.47.12.64-.07.17-.2.74-.86.94-1.16.2-.3.4-.25.67-.15.27.1 1.73.82 2.03.97.3.15.5.22.57.35.07.12.07.72-.17 1.4z"/></svg><span>${esc(t('waPdfBtn'))}</span></button>` +
           `</div>` +
         `</div>` +
         `<div class="day-body">${pills}</div>` +
@@ -603,25 +836,28 @@
   }
 
   function renderClaimsList(){
-    const flt = document.getElementById('clmFilter').value;
+    const flt = document.getElementById('clmFilter')?.value || 'all';
     const el = document.getElementById('clmList');
+    if(!el) return;
     const list = portalData.claims.filter(c => flt === 'all' || (flt === 'paid' ? !!c.paid : !c.paid));
     if(!list.length){
-      el.innerHTML = '<div style="text-align:center;padding:24px;color:#94a3b8">No financial claims available.</div>';
+      el.innerHTML = `<div style="text-align:center;padding:24px;color:#94a3b8">${esc(t('noClaims'))}</div>`;
       return;
     }
+    const cur = t('currency');
     el.innerHTML = list.map(cl => {
       const isPaid = !!cl.paid;
+      const dateLbl = bcLang === 'ar' ? (cl.dateAr || cl.dateEn) : (cl.dateEn || cl.dateAr);
       return `<div class="claim-row ${isPaid ? 'paid' : ''}">` +
         `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">` +
-          `<b>📄 ${esc(cl.ref)}</b> · <span>${esc(cl.dateEn || cl.dateAr)}</span> · ` +
-          `<b style="color:#2dd4bf">${Number(cl.grandTotal||0).toLocaleString('en-US')} EGP</b> ` +
-          `<span style="font-size:12px;color:#94a3b8">(${(cl.cases||[]).length} cases)</span>` +
-          `<span class="badge ${isPaid ? 'paid' : 'unpaid'}">${isPaid ? '✅ Paid' + (cl.paidAt ? ' (' + esc(cl.paidAt) + ')' : '') : '⏳ Unpaid'}</span>` +
+          `<b>📄 ${esc(cl.ref)}</b> · <span>${esc(dateLbl)}</span> · ` +
+          `<b style="color:#2dd4bf">${Number(cl.grandTotal||0).toLocaleString('en-US')} ${esc(cur)}</b> ` +
+          `<span style="font-size:12px;color:#94a3b8">(${(cl.cases||[]).length} ${esc(t('casesLbl'))})</span>` +
+          `<span class="badge ${isPaid ? 'paid' : 'unpaid'}">${isPaid ? esc(t('badgePaid')) + (cl.paidAt ? ' (' + esc(cl.paidAt) + ')' : '') : esc(t('badgeUnpaid'))}</span>` +
         `</div>` +
         `<div class="claim-actions">` +
-          `<button type="button" class="btn teal mini" data-print-claim="${esc(cl.id)}">🖨️ Print / Download PDF</button>` +
-          `<button type="button" class="btn wa mini" data-wa-claim="${esc(cl.id)}" title="Generate & Share Claim PDF on WhatsApp"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.82 9.82 0 0 0 12.04 2zm5.79 14.01c-.24.68-1.42 1.3-1.97 1.38-.51.08-1.15.11-1.85-.11-.43-.14-.98-.32-1.69-.63-2.97-1.28-4.91-4.29-5.06-4.49-.15-.2-1.21-1.61-1.21-3.07s.77-2.18 1.04-2.48c.27-.3.59-.37.79-.37h.57c.18 0 .43-.07.67.51.25.6.84 2.06.91 2.21.07.15.12.32.02.52-.1.2-.15.32-.3.49-.15.17-.31.38-.44.51-.15.15-.3.31-.13.61.17.3.77 1.27 1.65 2.06 1.14 1.01 2.1 1.33 2.4 1.48.3.15.47.12.64-.07.17-.2.74-.86.94-1.16.2-.3.4-.25.67-.15.27.1 1.73.82 2.03.97.3.15.5.22.57.35.07.12.07.72-.17 1.4z"/></svg><span>WhatsApp PDF</span></button>` +
+          `<button type="button" class="btn teal mini" data-print-claim="${esc(cl.id)}">${esc(t('printPdfBtn'))}</button>` +
+          `<button type="button" class="btn wa mini" data-wa-claim="${esc(cl.id)}" title="${esc(t('waClaimTitle'))}"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.82 9.82 0 0 0 12.04 2zm5.79 14.01c-.24.68-1.42 1.3-1.97 1.38-.51.08-1.15.11-1.85-.11-.43-.14-.98-.32-1.69-.63-2.97-1.28-4.91-4.29-5.06-4.49-.15-.2-1.21-1.61-1.21-3.07s.77-2.18 1.04-2.48c.27-.3.59-.37.79-.37h.57c.18 0 .43-.07.67.51.25.6.84 2.06.91 2.21.07.15.12.32.02.52-.1.2-.15.32-.3.49-.15.17-.31.38-.44.51-.15.15-.3.31-.13.61.17.3.77 1.27 1.65 2.06 1.14 1.01 2.1 1.33 2.4 1.48.3.15.47.12.64-.07.17-.2.74-.86.94-1.16.2-.3.4-.25.67-.15.27.1 1.73.82 2.03.97.3.15.5.22.57.35.07.12.07.72-.17 1.4z"/></svg><span>${esc(t('waPdfBtn'))}</span></button>` +
         `</div>` +
       `</div>`;
     }).join('');
@@ -940,10 +1176,10 @@
     const origHtml = btnEl ? btnEl.innerHTML : '';
     if(btnEl){
       btnEl.disabled = true;
-      btnEl.innerHTML = '⏳ جاري تجهيز PDF...';
+      btnEl.innerHTML = esc(t('pdfPreparing'));
     }
     try{
-      showPortalToast('⏳ جاري توليد ملف المطالبة المالية PDF...');
+      showPortalToast(t('toastGenClaim'));
       const res = await generateClaimPdfFile(cl);
       const totalStr = Number(cl.grandTotal || 0).toLocaleString('en-US');
       const casesCnt = (cl.cases || []).length;
@@ -963,11 +1199,11 @@
         try{
           try{ if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(waText).catch(()=>{}); }catch(_){}
           await navigator.share({ files: [res.file] });
-          showPortalToast('✅ تم تجهيز وإرفاق: ' + res.fileName);
+          showPortalToast(t('toastAttached') + res.fileName);
           return;
         }catch(shareErr){
           if(shareErr && shareErr.name === 'AbortError'){
-            showPortalToast('تم إلغاء المشاركة — يمكنك المحاولة مرة أخرى');
+            showPortalToast(t('toastShareCanceled'));
             return;
           }
           // Fall through to download + WhatsApp web/app link if share threw a non-abort error
@@ -976,12 +1212,12 @@
 
       // 2. Desktop / Fallback: Download the exact PDF file + open WhatsApp with the summary message
       triggerBlobDownload(res.blob, res.fileName);
-      showPortalToast('✅ تم تحميل «' + res.fileName + '» — أرفق الملف في محادثة واتساب');
+      showPortalToast(t('toastDownloaded').replace('{file}', res.fileName));
       const waUrl = 'https://wa.me/?text=' + encodeURIComponent(waText + '\n\nمرفق ملف: ' + res.fileName);
       setTimeout(() => { window.open(waUrl, '_blank', 'noopener'); }, 450);
     }catch(err){
       console.error('Claim WhatsApp PDF Error:', err);
-      showPortalToast('⚠️ تعذّر إنشاء الـ PDF: ' + (err && err.message ? err.message : 'خطأ غير متوقع'), true);
+      showPortalToast(t('toastClaimErr') + (err && err.message ? err.message : t('unexpectedErr')), true);
     }finally{
       if(btnEl){
         btnEl.disabled = false;
@@ -1089,10 +1325,10 @@
     const origHtml = btnEl ? btnEl.innerHTML : '';
     if(btnEl){
       btnEl.disabled = true;
-      btnEl.innerHTML = '⏳ جاري تجهيز PDF...';
+      btnEl.innerHTML = esc(t('pdfPreparing'));
     }
     try{
-      showPortalToast('⏳ جاري توليد ملف نتائج التحاليل PDF...');
+      showPortalToast(t('toastGenResults'));
       const res = await generateResultsPdfFile(b, singleIdx);
       const waText = [
         'نتائج تحاليل بلوكتشين — ' + formatFileDate(b),
@@ -1106,23 +1342,23 @@
         try{
           try{ if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(waText).catch(()=>{}); }catch(_){}
           await navigator.share({ files: [res.file] });
-          showPortalToast('✅ تم تجهيز وإرفاق: ' + res.fileName);
+          showPortalToast(t('toastAttached') + res.fileName);
           return;
         }catch(shareErr){
           if(shareErr && shareErr.name === 'AbortError'){
-            showPortalToast('تم إلغاء المشاركة — يمكنك المحاولة مرة أخرى');
+            showPortalToast(t('toastShareCanceled'));
             return;
           }
         }
       }
 
       triggerBlobDownload(res.blob, res.fileName);
-      showPortalToast('✅ تم تحميل «' + res.fileName + '» — أرفق الملف في محادثة واتساب');
+      showPortalToast(t('toastDownloaded').replace('{file}', res.fileName));
       const waUrl = 'https://wa.me/?text=' + encodeURIComponent(waText + '\n\nمرفق ملف: ' + res.fileName);
       setTimeout(() => { window.open(waUrl, '_blank', 'noopener'); }, 450);
     }catch(err){
       console.error('Results WhatsApp PDF Error:', err);
-      showPortalToast('⚠️ تعذّر إنشاء ملف النتائج PDF: ' + (err && err.message ? err.message : 'خطأ غير متوقع'), true);
+      showPortalToast(t('toastResultsErr') + (err && err.message ? err.message : t('unexpectedErr')), true);
     }finally{
       if(btnEl){
         btnEl.disabled = false;
@@ -1131,21 +1367,22 @@
     }
   }
 
-  function openPreview(pagesHtml, msg, printTitle, claimObj, resultsCtx){
+  function openPreview(pagesHtml, msgOrBuilder, printTitle, claimObj, resultsCtx){
     currentPrintTitle = printTitle || '';
     currentPreviewClaim = claimObj || null;
     currentPreviewResults = resultsCtx || null;
+    currentPreviewMsgBuilder = typeof msgOrBuilder === 'function' ? msgOrBuilder : (() => String(msgOrBuilder || ''));
     const waPrev = document.getElementById('btnWaPrev');
     if(waPrev) waPrev.style.display = (currentPreviewClaim || currentPreviewResults) ? 'inline-flex' : 'none';
     document.getElementById('previewPages').innerHTML = pagesHtml;
-    document.getElementById('previewMsg').textContent = msg;
+    document.getElementById('previewMsg').textContent = currentPreviewMsgBuilder();
     document.getElementById('previewOverlay').classList.add('open');
   }
 
   async function attemptLogin(){
     const pin = (document.getElementById('pinInput').value || '').trim();
     const errEl = document.getElementById('loginErr');
-    errEl.textContent = '⏳ جاري التحقق...';
+    errEl.textContent = t('verifying');
     try{
       await fetchCloudData();
       if(await verifyPortalPin(pin, portalData, 'blockchain')){
@@ -1154,10 +1391,10 @@
         document.getElementById('portalApp').style.display = 'block';
         renderPortal();
       }else{
-        errEl.textContent = '❌ كود الدخول غير صحيح';
+        errEl.textContent = t('invalidPin');
       }
     }catch(e){
-      errEl.textContent = '⚠️ تعذّر الاتصال بقاعدة البيانات السحابية. تأكد من الإنترنت.';
+      errEl.textContent = t('cloudErr');
     }
   }
 
@@ -1171,18 +1408,18 @@
     const errEl = document.getElementById('loginErr');
     const gBtn = document.getElementById('btnGoogleLogin');
     if(!window.AAHLAuth || typeof window.AAHLAuth.signInWithGoogle !== 'function'){
-      errEl.textContent = '⚠️ Firebase Auth unavailable.';
+      errEl.textContent = t('authUnavailable');
       return;
     }
     if(gBtn) gBtn.disabled = true;
-    errEl.textContent = '⏳ Signing in with Google...';
+    errEl.textContent = t('googleSigningIn');
     try{
       const sess = await window.AAHLAuth.signInWithGoogle();
       if(!sess) return;
       const isStaff = await verifyGoogleStaffAccess();
       if(!isStaff){
         if(typeof window.AAHLAuth.signOut === 'function') window.AAHLAuth.signOut();
-        errEl.textContent = '❌ This Google account is not authorized for direct access — please enter your Portal PIN.';
+        errEl.textContent = t('googleNotAuth');
         return;
       }
       await fetchCloudData();
@@ -1191,11 +1428,32 @@
       document.getElementById('portalApp').style.display = 'block';
       renderPortal();
     }catch(e){
-      errEl.textContent = '⚠️ ' + (e && e.message ? e.message : 'Access denied. Ensure your Google account is authorized by AAHL Lab.');
+      errEl.textContent = '⚠️ ' + (e && e.message ? e.message : t('googleDenied'));
     }finally{
       if(gBtn) gBtn.disabled = false;
     }
   }
+
+  function toggleLanguage(){
+    return applyLanguage(bcLang === 'ar' ? 'en' : 'ar');
+  }
+  ['btnLoginLangToggle', 'btnLangToggle', 'btnPrevLangToggle'].forEach(id => {
+    document.getElementById(id)?.addEventListener('click', toggleLanguage);
+  });
+
+  window.__bcPortalLang = {
+    getLang: () => bcLang,
+    setLang: (lang) => applyLanguage(lang),
+    toggleLang: toggleLanguage,
+    applyLanguage,
+    dict: BC_I18N,
+    setDataForRender: (d) => {
+      if(d && typeof d === 'object'){
+        portalData = Object.assign({ portalPin:'2026', batches:[], claims:[], updatedAt:'' }, d);
+        renderPortal();
+      }
+    }
+  };
 
   document.getElementById('btnGoogleLogin')?.addEventListener('click', attemptGoogleLogin);
   document.getElementById('btnLogin').addEventListener('click', attemptLogin);
@@ -1213,7 +1471,7 @@
           if(!isStaff){
             if(typeof window.AAHLAuth.signOut === 'function') window.AAHLAuth.signOut();
             const errEl = document.getElementById('loginErr');
-            if(errEl) errEl.textContent = '❌ This Google account is not authorized for direct access — please enter your Portal PIN.';
+            if(errEl) errEl.textContent = t('googleNotAuth');
             return;
           }
           await fetchCloudData();
@@ -1252,7 +1510,7 @@
       const idx = +p1.dataset.idx;
       const c = b.cases[idx];
       const built = buildBatchResultsPagesHTML(b, idx);
-      openPreview(built.html, `تقرير الحالة ${c.code}`, buildResultsPdfFileName(b, c).replace(/\.pdf$/i, ''), null, { batch: b, singleIdx: idx });
+      openPreview(built.html, () => `${t('prevCase')} ${c.code}`, buildResultsPdfFileName(b, c).replace(/\.pdf$/i, ''), null, { batch: b, singleIdx: idx });
       return;
     }
     const pd = e.target.closest('[data-print-day]');
@@ -1260,7 +1518,7 @@
       const b = portalData.batches.find(x => x.id === pd.dataset.printDay);
       if(!b) return;
       const built = buildBatchResultsPagesHTML(b, null);
-      openPreview(built.html, `تقارير يوم ${b.dateAr || b.date} (${built.count} تقرير)`, buildResultsPdfFileName(b, null).replace(/\.pdf$/i, ''), null, { batch: b, singleIdx: null });
+      openPreview(built.html, () => `${t('prevDay')} ${bcLang === 'ar' ? (b.dateAr || b.date) : (b.date || b.dateAr)} (${built.count} ${t('prevReportsWord')})`, buildResultsPdfFileName(b, null).replace(/\.pdf$/i, ''), null, { batch: b, singleIdx: null });
     }
   });
 
@@ -1274,7 +1532,7 @@
     const pc = e.target.closest('[data-print-claim]');
     if(pc){
       const cl = portalData.claims.find(x => x.id === pc.dataset.printClaim);
-      if(cl) openPreview(buildClaimPagesHTML(cl), `مطالبة مالية ${cl.ref} — ${cl.paid ? '✅ تم السداد' : '⏳ غير مسددة'}`, 'مطالبة مالية - ' + formatFileDate(cl), cl);
+      if(cl) openPreview(buildClaimPagesHTML(cl), () => `${t('prevClaim')} ${cl.ref} — ${cl.paid ? t('badgePaid') : t('badgeUnpaid')}`, 'مطالبة مالية - ' + formatFileDate(cl), cl);
     }
   });
   document.getElementById('btnWaPrev')?.addEventListener('click', function(){
@@ -1282,19 +1540,28 @@
     else if(currentPreviewResults && currentPreviewResults.batch) sendResultsToWhatsApp(currentPreviewResults.batch, this, currentPreviewResults.singleIdx);
   });
 
-  document.getElementById('btnClosePrev').addEventListener('click', () => { document.getElementById('previewOverlay').classList.remove('open'); document.title = origDocTitle; });
+  document.getElementById('btnClosePrev').addEventListener('click', () => {
+    currentPreviewMsgBuilder = null;
+    document.getElementById('previewOverlay').classList.remove('open');
+    document.title = getPortalDocTitle();
+  });
   document.getElementById('btnPrintNow').addEventListener('click', () => {
     if(currentPrintTitle) document.title = currentPrintTitle;
-    const restore = () => { document.title = origDocTitle; window.removeEventListener('afterprint', restore); };
+    const restore = () => { document.title = getPortalDocTitle(); window.removeEventListener('afterprint', restore); };
     window.addEventListener('afterprint', restore);
     setTimeout(() => window.print(), 60);
   });
   document.addEventListener('keydown', e => {
     if(e.key === 'Escape'){
+      currentPreviewMsgBuilder = null;
       document.getElementById('previewOverlay').classList.remove('open');
-      document.title = origDocTitle;
+      document.title = getPortalDocTitle();
     }
   });
+
+  // Apply initial/saved language immediately on page load
+  applyLanguage(bcLang, true);
+
   (async function autoRestore(){
     try{
       if(sessionStorage.getItem('bc_portal_auth') === '1'){
