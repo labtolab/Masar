@@ -1929,6 +1929,86 @@ test('Cumulative A4 Comparison Report & Direct Partner Shortcuts (v4.67): compar
   assert.ok(cum.pagesHTML.includes('▼'), 'Improving glucose/HbA1c must show downward trend arrows');
 });
 
+test('El-Rahma Portal (v4.68): renders headerless/footerless pre-printed letterhead reports and supports interactive page organizer & merging', () => {
+  const rEnv = createDomHarnessForHtml('r.html');
+  const rExt = [...rEnv.html.matchAll(/<script\s+[^>]*src="([^"]+)"[^>]*>/g)]
+    .map(m => m[1].split('?')[0])
+    .filter(s => !s.startsWith('http'));
+  for(const s of rExt) vm.runInContext(read(s), rEnv.ctx, { filename: `r.html -> ${s}` });
+  const rInline = [...rEnv.html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)].map(m => m[1]);
+  rInline.forEach((code, i) => { if(code.trim()) vm.runInContext(code, rEnv.ctx, { filename: `r.html#inline-${i}` }); });
+
+  const lo = rEnv.win.__rhReportLayout;
+  assert.ok(lo, 'r.html must expose window.__rhReportLayout controller');
+  assert.ok(!rEnv.html.includes('a4-hdr') && !rEnv.html.includes('a4-ftr'), 'r.html must not contain AAHL header/footer classes for pre-printed stationery');
+
+  const sampleVisit = {
+    visitId: 'V-2612-888',
+    patientName: 'سعيد عبد الله حسن',
+    age: '44 Y',
+    sex: 'Male',
+    date: '2026-12-30',
+    rows: [
+      { code: 'HB', dept: 'Hematology', name: 'Hemoglobin', result: '13.8', unit: 'g/dL', ref: '13.0 - 17.0', flag: 'N' },
+      { code: 'RBC', dept: 'Hematology', name: 'RBC Count', result: '4.7', unit: '10^6/uL', ref: '4.5 - 5.9', flag: 'N' },
+      { code: 'WBC', dept: 'Hematology', name: 'WBC Count', result: '7.2', unit: '10^3/uL', ref: '4.0 - 11.0', flag: 'N' },
+      { code: 'PLT', dept: 'Hematology', name: 'Platelets', result: '250', unit: '10^3/uL', ref: '150 - 450', flag: 'N' },
+      { code: 'ALT', dept: 'Clinical Chemistry', name: 'ALT (GPT)', result: '48', unit: 'U/L', ref: '0 - 41', flag: 'H' },
+      { code: 'AST', dept: 'Clinical Chemistry', name: 'AST (GOT)', result: '34', unit: 'U/L', ref: '0 - 40', flag: 'N' },
+      { code: 'TSH', dept: 'Hormones', name: 'TSH', result: '2.4', unit: 'uIU/mL', ref: '0.4 - 4.2', flag: 'N' },
+      { code: 'UCULT', dept: 'Microbiology', name: 'Urine Culture & Sensitivity', result: 'E. coli', unit: '', ref: '', flag: 'A', microReport: { specimen: 'Urine', organism: 'Escherichia coli', colonyCount: '>100,000 CFU/mL', sensitive: ['Nitrofurantoin'], intermediate: [], resistant: ['Ampicillin'] } }
+    ]
+  };
+
+  // 1. Unit grouping: 4+ CBC rows collapse into 1 UNIT_CBC, leaving 5 logical units (CBC, ALT, AST, TSH, UCULT)
+  const units = lo.buildPortalReportUnits(sampleVisit);
+  assert.equal(units.length, 5, 'Must collapse CBC parameters into 1 logical unit');
+  assert.equal(units[0].key, 'UNIT_CBC');
+  assert.equal(units[0].rows.length, 4);
+  assert.equal(units[4].isMicro, true);
+
+  // 2. Default smart preset: CBC (page 1), Micro (page 2), Chemistry + Hormones (page 3) -> 3 pages, NO header/footer
+  lo.applyLayoutPreset(units, 'smart');
+  const smartHtml = lo.buildVisitReportHTML(sampleVisit, units);
+  assert.equal((smartHtml.match(/class="a4-page"/g) || []).length, 3, 'Smart preset must allocate 3 clean pages');
+  assert.ok(!smartHtml.includes('a4-hdr') && !smartHtml.includes('a4-ftr'), 'Rendered HTML must have no header or footer');
+  assert.ok(smartHtml.includes('--lh-top:35mm;--lh-bottom:22mm'), 'Default pre-printed letterhead safe margins must be applied');
+
+  // 3. Preset: merge-all -> all tests merged into 1 single A4 page
+  lo.applyLayoutPreset(units, 'merge-all');
+  const mergedHtml = lo.buildVisitReportHTML(sampleVisit, units);
+  assert.equal((mergedHtml.match(/class="a4-page"/g) || []).length, 1, 'merge-all preset must put all tests onto 1 page');
+
+  // 4. Preset: one-per-page -> each logical test/unit on its own dedicated page (5 pages)
+  lo.applyLayoutPreset(units, 'one-per-page');
+  const onePerHtml = lo.buildVisitReportHTML(sampleVisit, units);
+  assert.equal((onePerHtml.match(/class="a4-page"/g) || []).length, 5, 'one-per-page preset must create 1 page per test unit');
+
+  // 5. Preset: by-dept -> Hematology (CBC), Clinical Chemistry (ALT+AST), Hormones (TSH), Microbiology (UCULT) = 4 pages
+  lo.applyLayoutPreset(units, 'by-dept');
+  const deptHtml = lo.buildVisitReportHTML(sampleVisit, units);
+  assert.equal((deptHtml.match(/class="a4-page"/g) || []).length, 4, 'by-dept preset must group tests by department');
+
+  // 6. Custom merge + reorder + custom letterhead margins (top=42mm, bottom=28mm) + hide a unit
+  lo.setMargins(42, 28);
+  assert.deepEqual(plain(lo.getMargins()), { top: 42, bottom: 28 });
+  // Put ALT (idx 1) and TSH (idx 3) together on Page 1, CBC (idx 0) on Page 2, hide AST (idx 2), UCULT (idx 4) on Page 2
+  units[1].page = 1;
+  units[3].page = 1;
+  units[0].page = 2;
+  units[4].page = 2;
+  units[2].hidden = true;
+  // Swap order so TSH renders before ALT on Page 1
+  const customOrdered = [units[3], units[1], units[0], units[2], units[4]];
+  lo.normalizeUnitPages(customOrdered);
+  const customHtml = lo.buildVisitReportHTML(sampleVisit, customOrdered);
+  assert.equal((customHtml.match(/class="a4-page"/g) || []).length, 2, 'Custom layout must render exactly 2 pages');
+  assert.ok(customHtml.includes('--lh-top:42mm;--lh-bottom:28mm'), 'Custom margins must propagate to rendered A4 pages');
+  assert.ok(!customHtml.includes('AST (GOT)'), 'Hidden test must be excluded from printed output');
+  assert.ok(customHtml.indexOf('TSH') < customHtml.indexOf('ALT (GPT)'), 'Reordered TSH must appear before ALT on Page 1');
+});
+
+
 
 
 

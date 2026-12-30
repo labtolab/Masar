@@ -146,38 +146,105 @@
   .portal-footer .pf-sig small{color:#94a3b8;font-weight:600;font-size:11px;display:block}
   .portal-footer .pf-sig a{color:#f5d061;font-family:"JetBrains Mono",monospace;text-decoration:none;margin-left:6px}
 
-  /* ==================== PREVIEW OVERLAY & A4 MEDICAL REPORT ==================== */
-  #previewOverlay{display:none;position:fixed;inset:0;z-index:9999;background:#eef1f5;overflow:auto}
+  /* ==================== PREVIEW OVERLAY, PAGE ORGANIZER & PRE-PRINTED LETTERHEAD A4 ==================== */
+  #previewOverlay{display:none;position:fixed;inset:0;z-index:9999;background:#dbe2ea;overflow:auto;padding-bottom:28px}
   #previewOverlay.open{display:block}
   #previewBar{
-    position:sticky;top:0;z-index:10;background:#0a1628;color:#fff;padding:10px 18px;
-    border-bottom:2px solid #d4af37;display:flex;gap:10px;align-items:center;flex-wrap:wrap;
+    position:sticky;top:0;z-index:20;background:#0a1628;color:#fff;padding:10px 16px;
+    border-bottom:2px solid #d4af37;display:flex;gap:8px;align-items:center;flex-wrap:wrap;
+    box-shadow:0 6px 20px rgba(0,0,0,.35);
   }
-  #previewMsg{font-size:13px;color:#f5d061;font-weight:700}
+  #previewMsg{font-size:12.5px;color:#f5d061;font-weight:800;margin-inline-start:auto}
+  .rh-lh-margins{
+    display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;
+    background:rgba(255,255,255,.07);border:1px solid rgba(212,175,55,.32);
+    border-radius:10px;padding:4px 9px;font-size:11.5px;color:#e2e8f0;
+  }
+  .rh-lh-margins label{display:inline-flex;align-items:center;gap:4px;font-weight:700}
+  .rh-lh-margins input{
+    width:50px;background:#081224;color:#f5d061;border:1px solid rgba(212,175,55,.42);
+    border-radius:7px;padding:3px 5px;font:inherit;font-size:12px;font-weight:800;text-align:center;
+  }
+  #rhLayoutPanel{
+    max-width:210mm;margin:12px auto 0;background:#10203b;color:#f1f5f9;
+    border:1.5px solid rgba(212,175,55,.42);border-radius:14px;padding:12px 14px;
+    box-shadow:0 8px 24px rgba(10,22,40,.22);display:none;
+  }
+  #rhLayoutPanel.open{display:block}
+  .rh-lo-presets{
+    display:flex;gap:7px;flex-wrap:wrap;align-items:center;justify-content:space-between;
+    padding-bottom:10px;margin-bottom:10px;border-bottom:1px solid rgba(212,175,55,.22);
+  }
+  .rh-lo-preset-btns{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  .rh-lo-btn{
+    border:1px solid rgba(212,175,55,.35);background:rgba(255,255,255,.07);color:#f8fafc;
+    border-radius:9px;padding:6px 11px;font:inherit;font-size:12px;font-weight:800;cursor:pointer;transition:.15s;
+  }
+  .rh-lo-btn:hover{background:rgba(245,208,97,.18);border-color:#f5d061}
+  .rh-lo-btn.active{background:linear-gradient(135deg,#c99a2e,#f5d061);color:#0a1628;border-color:#f5d061}
+  .rh-lo-bulk{
+    display:flex;gap:6px;flex-wrap:wrap;align-items:center;
+    background:rgba(13,148,136,.16);border:1px solid rgba(94,234,212,.38);
+    border-radius:10px;padding:7px 10px;margin-bottom:10px;font-size:12px;color:#ccfbf1;
+  }
+  .rh-lo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(275px,1fr));gap:8px}
+  .rh-lo-item{
+    display:flex;align-items:center;justify-content:space-between;gap:8px;
+    background:#0a1628;border:1px solid rgba(212,175,55,.25);border-radius:10px;padding:7px 9px;
+    transition:.15s;
+  }
+  .rh-lo-item.sel{border-color:#f5d061;background:rgba(245,208,97,.1)}
+  .rh-lo-item.is-hidden{opacity:.48}
+  .rh-lo-left{display:flex;align-items:center;gap:7px;min-width:0;flex:1;cursor:pointer}
+  .rh-lo-left input{width:15px;height:15px;accent-color:#f5d061;flex-shrink:0;cursor:pointer}
+  .rh-lo-name{font-size:12.5px;font-weight:800;color:#fef3c7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .rh-lo-sub{font-size:10.5px;color:#94a3b8}
+  .rh-lo-ctrls{display:flex;align-items:center;gap:4px;flex-shrink:0}
+  .rh-lo-ord{
+    width:24px;height:24px;border-radius:6px;border:1px solid rgba(212,175,55,.32);
+    background:rgba(255,255,255,.07);color:#f1f5f9;font-size:12px;font-weight:900;cursor:pointer;
+    display:inline-flex;align-items:center;justify-content:center;padding:0;
+  }
+  .rh-lo-ord:disabled{opacity:.3;cursor:not-allowed}
+  .rh-lo-pgsel{
+    background:#10203b;color:#f5d061;border:1px solid rgba(212,175,55,.45);
+    border-radius:7px;padding:3px 5px;font:inherit;font-size:11.5px;font-weight:800;cursor:pointer;
+  }
 
   .a4-page{
+    --lh-top:35mm;
+    --lh-bottom:22mm;
     width:210mm;min-height:297mm;margin:14px auto;background:#fff;position:relative;
-    padding:14mm 15mm 18mm;direction:ltr;text-align:left;box-shadow:0 2px 14px rgba(0,0,0,.22);
+    padding:var(--lh-top) 14mm var(--lh-bottom);direction:ltr;text-align:left;
+    box-shadow:0 4px 18px rgba(0,0,0,.22);
     color:#0f172a;font-family:"Segoe UI",Tahoma,Arial,sans-serif;font-size:9.8pt;line-height:1.4;
     page-break-after:always;break-after:page;
   }
   .a4-page:last-child{page-break-after:auto;break-after:auto}
-  .a4-hdr{
-    display:flex;justify-content:space-between;align-items:center;padding-bottom:10px;
-    border-bottom:2.5px solid #0f766e;margin-bottom:12px;
+  /* Screen-only visual guides showing reserved pre-printed letterhead header/footer area */
+  .lh-guide-top,.lh-guide-bottom{
+    position:absolute;left:8mm;right:8mm;display:flex;align-items:center;justify-content:center;
+    font-family:"Cairo",sans-serif;font-size:11px;font-weight:700;color:#94a3b8;
+    background:repeating-linear-gradient(-45deg,#f8fafc,#f8fafc 6px,#f1f5f9 6px,#f1f5f9 12px);
+    border:1px dashed #cbd5e1;border-radius:6px;pointer-events:none;
   }
-  .a4-brand{font-size:18pt;font-weight:900;color:#12263F;line-height:1.15}
-  .a4-brand small{display:block;font-size:8.5pt;color:#0f766e;font-weight:700;margin-top:2px}
+  .lh-guide-top{top:3mm;height:calc(var(--lh-top) - 5mm);min-height:0;overflow:hidden}
+  .lh-guide-bottom{bottom:3mm;height:calc(var(--lh-bottom) - 5mm);min-height:0;overflow:hidden}
+  .lh-page-tag{
+    position:absolute;top:5px;right:10px;background:#0a1628;color:#f5d061;
+    font-family:"Cairo",sans-serif;font-size:11px;font-weight:800;padding:2px 9px;border-radius:999px;
+    pointer-events:none;
+  }
   .a4-meta-box{
-    display:grid;grid-template-columns:1fr 1fr;gap:6px 18px;
-    background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:9px 12px;margin-bottom:14px;font-size:9pt;
+    display:grid;grid-template-columns:1fr 1fr;gap:5px 18px;
+    background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:8px 12px;margin-bottom:12px;font-size:9.2pt;
   }
   .a4-meta-box b{color:#12263F}
   .a4-dept-bar{
     background:#12263F;color:#fff;font-weight:800;font-size:9.5pt;padding:5px 10px;
-    border-left:4px solid #0E9F8E;margin:12px 0 6px;letter-spacing:.3px;
+    border-left:4px solid #0E9F8E;margin:10px 0 6px;letter-spacing:.3px;
   }
-  table.a4-tbl{width:100%;border-collapse:collapse;font-size:9pt;margin-bottom:10px}
+  table.a4-tbl{width:100%;border-collapse:collapse;font-size:9pt;margin-bottom:9px}
   table.a4-tbl th{background:#f1f5f9;color:#12263F;padding:6px 8px;border:1px solid #cbd5e1;text-align:left;font-weight:800}
   table.a4-tbl td{padding:5.5px 8px;border:1px solid #e2e8f0;vertical-align:middle}
   .fl-high{color:#dc2626;font-weight:800}
@@ -192,15 +259,12 @@
   .fl-badge.crit{background:#991b1b;color:#fff;border:1px solid #7f1d1d}
   .fl-badge.lo{background:#dbeafe;color:#1d4ed8;border:1px solid #93c5fd}
   .fl-badge.ok{background:#dcfce7;color:#15803d;border:1px solid #86efac}
-  .a4-ftr{
-    position:absolute;bottom:10mm;left:15mm;right:15mm;border-top:1px solid #cbd5e1;padding-top:6px;
-    display:flex;justify-content:space-between;font-size:8pt;color:#64748b;
-  }
 
+  @page{size:A4;margin:0}
   @media print{
     body{background:#fff !important}
-    #loginScreen,#portalApp,#previewBar{display:none !important}
-    #previewOverlay{display:block !important;position:static !important;background:#fff !important;overflow:visible !important}
+    #loginScreen,#portalApp,#previewBar,#rhLayoutPanel,.lh-guide-top,.lh-guide-bottom,.lh-page-tag{display:none !important}
+    #previewOverlay{display:block !important;position:static !important;background:#fff !important;overflow:visible !important;padding:0 !important}
     .a4-page{margin:0 !important;box-shadow:none !important;width:210mm !important;min-height:297mm !important}
   }
 
@@ -385,10 +449,10 @@
   .br-summary-strip{display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-size:13px;font-weight:800;color:#cbd5e1}
   .br-summary-strip strong{color:#fde68a}
 </style>
-  <script src="js/shared/config.js?v=4.67"></script>
-  <script src="js/cloud-auth.js?v=4.67"></script>
-  <script src="catalog.js?v=4.67"></script>
-  <script src="js/modules/batch-registration.js?v=4.67"></script>
+  <script src="js/shared/config.js?v=4.68"></script>
+  <script src="js/cloud-auth.js?v=4.68"></script>
+  <script src="catalog.js?v=4.68"></script>
+  <script src="js/modules/batch-registration.js?v=4.68"></script>
   <link rel="icon" type="image/png" href="icon-192.png">
 </head>
 <body>
@@ -634,10 +698,16 @@
 
 <div id="previewOverlay">
   <div id="previewBar">
-    <button type="button" class="btn gold" id="btnPrintNow">🖨️ طباعة / تحميل التقرير PDF</button>
+    <button type="button" class="btn gold" id="btnPrintNow">🖨️ طباعة على ورق الرحمة / PDF</button>
+    <button type="button" class="btn" id="btnToggleLayoutPanel">📐 ترتيب الصفحات ▾</button>
+    <div class="rh-lh-margins" title="مساحة الهيدر والفوتر المطبوع مسبقاً على ورق المعمل (تُحفظ تلقائياً)">
+      <label>هامش علوي: <input type="number" id="rhLhTopMm" min="0" max="95" step="1" value="35"> mm</label>
+      <label>هامش سفلي: <input type="number" id="rhLhBotMm" min="0" max="80" step="1" value="22"> mm</label>
+    </div>
     <button type="button" class="btn" id="btnClosePrev">↩️ رجوع للبوابة</button>
     <span id="previewMsg"></span>
   </div>
+  <div id="rhLayoutPanel"></div>
   <div id="previewPages"></div>
 </div>
 
@@ -719,13 +789,6 @@
       };
     }
     return portalData;
-  }
-
-  function openVisitPreviewObj(v){
-    if(!v) return;
-    if(typeof v === 'string'){ openPreview(v, '', ''); return; }
-    const safeName = String(v.patientName || v.visitId || 'Patient').replace(/[\\/:*?"<>|]/g, '-');
-    openPreview(buildVisitReportHTML(v), `تقرير المريض: ${v.patientName || ''} (${v.date || ''})`, `نتائج الرحمة - ${safeName} - ${v.date || ''}`);
   }
 
   function renderPortal(){
@@ -889,70 +952,357 @@
       </div>`;
     }
 
-  function buildVisitReportHTML(v){
-    const byDept = {};
-    (v.rows || []).forEach(r => {
-      const d = r.dept || 'Laboratory Results';
-      if(!byDept[d]) byDept[d] = [];
-      byDept[d].push(r);
-    });
-    let sections = '';
-    Object.keys(byDept).forEach(dept => {
-      const microRows = byDept[dept].filter(r => r && r.microReport);
-      const stdRows = byDept[dept].filter(r => !(r && r.microReport));
-      if(microRows.length){
-        sections += microRows.map(r => renderUnifiedMicroReportBody(r.microReport, r.name)).join('');
+  /* ==================== LETTERHEAD REPORT BUILDER & INTERACTIVE PAGE ORGANIZER ==================== */
+  const RH_LH_MARGINS_LS = 'rh_portal_lh_margins_v1';
+  const RH_CBC_CODES = new Set(['HB','RBC','HCT','MCV','MCH','MCHC','RDW','PLT','MPV','WBC','NEUT','LYMPH','MONO','EOS','BASO','NRBC','ANC','ALC','AMC','AEC','ABC','BAND','SEG','ABAND','ASEG']);
+
+  function loadLetterheadMargins(){
+    try{
+      const saved = JSON.parse(localStorage.getItem(RH_LH_MARGINS_LS) || 'null');
+      if(saved && typeof saved === 'object'){
+        return {
+          top: Math.max(0, Math.min(95, Number(saved.top != null ? saved.top : 35) || 0)),
+          bottom: Math.max(0, Math.min(80, Number(saved.bottom != null ? saved.bottom : 22) || 0))
+        };
       }
-      if(stdRows.length){
-        sections += `<div class="a4-dept-bar">${esc(dept.toUpperCase())}</div>` +
+    }catch(_){}
+    return { top: 35, bottom: 22 };
+  }
+  function saveLetterheadMargins(m){
+    try{ localStorage.setItem(RH_LH_MARGINS_LS, JSON.stringify(m)); }catch(_){}
+  }
+
+  let lhMargins = loadLetterheadMargins();
+  let activePreviewVisit = null;
+  let layoutUnits = [];
+  let layoutSelected = new Set();
+  let layoutPreset = 'smart';
+  let layoutPanelOpen = true;
+
+  function buildPortalReportUnits(v){
+    const rows = Array.isArray(v && v.rows) ? v.rows.filter(Boolean) : [];
+    const cbcIndices = [];
+    rows.forEach((r, idx) => {
+      const code = String(r.code || '').toUpperCase();
+      if(!r.microReport && RH_CBC_CODES.has(code)) cbcIndices.push(idx);
+    });
+    const groupCbc = cbcIndices.length >= 4;
+    const cbcIdxSet = new Set(groupCbc ? cbcIndices : []);
+    const units = [];
+    let cbcInserted = false;
+    rows.forEach((r, idx) => {
+      if(cbcIdxSet.has(idx)){
+        if(!cbcInserted){
+          cbcInserted = true;
+          const cbcRows = cbcIndices.map(i => rows[i]);
+          units.push({
+            key: 'UNIT_CBC',
+            label: `Complete Blood Count (CBC — ${cbcRows.length} params)`,
+            dept: 'Hematology',
+            isCbc: true,
+            isMicro: false,
+            rows: cbcRows,
+            page: 1,
+            hidden: false
+          });
+        }
+        return;
+      }
+      units.push({
+        key: `U_${idx}_${String(r.code || r.name || idx).replace(/[^A-Za-z0-9_-]/g, '')}`,
+        label: r.name || r.code || `Test ${idx + 1}`,
+        dept: r.dept || 'Laboratory Results',
+        isCbc: false,
+        isMicro: !!r.microReport,
+        rows: [r],
+        page: 1,
+        hidden: false
+      });
+    });
+    return units;
+  }
+
+  function normalizeUnitPages(units){
+    const visible = (units || []).filter(u => !u.hidden);
+    const used = Array.from(new Set(visible.map(u => Math.max(1, Number(u.page) || 1)))).sort((a, b) => a - b);
+    const remap = new Map();
+    used.forEach((p, i) => remap.set(p, i + 1));
+    (units || []).forEach(u => {
+      if(!u.hidden) u.page = remap.get(Math.max(1, Number(u.page) || 1)) || 1;
+    });
+    return used.length || 1;
+  }
+
+  function applyLayoutPreset(units, mode){
+    layoutPreset = mode || 'smart';
+    if(!Array.isArray(units) || !units.length) return 1;
+    if(mode === 'merge-all'){
+      units.forEach(u => { u.page = 1; });
+      return normalizeUnitPages(units);
+    }
+    if(mode === 'one-per-page'){
+      let p = 1;
+      units.forEach(u => {
+        if(u.hidden) return;
+        u.page = p++;
+      });
+      return normalizeUnitPages(units);
+    }
+    if(mode === 'by-dept'){
+      const deptPage = new Map();
+      let nextP = 1;
+      units.forEach(u => {
+        if(u.hidden) return;
+        const dKey = u.isMicro ? ('MICRO_' + u.key) : (u.dept || 'Laboratory Results');
+        if(!deptPage.has(dKey)) deptPage.set(dKey, nextP++);
+        u.page = deptPage.get(dKey);
+      });
+      return normalizeUnitPages(units);
+    }
+    // Default 'smart': CBC & Micro each get their own clean page; other departments grouped neatly (max 12 tests per page)
+    let curPage = 1;
+    let curCount = 0;
+    let curDept = '';
+    const standalone = units.filter(u => !u.hidden && (u.isCbc || u.isMicro));
+    const regular = units.filter(u => !u.hidden && !u.isCbc && !u.isMicro);
+    standalone.forEach(u => { u.page = curPage++; });
+    if(regular.length){
+      const deptGroups = new Map();
+      regular.forEach(u => {
+        const d = u.dept || 'Laboratory Results';
+        if(!deptGroups.has(d)) deptGroups.set(d, []);
+        deptGroups.get(d).push(u);
+      });
+      deptGroups.forEach((grp, dept) => {
+        if(curCount > 0 && curCount + grp.length > 12){
+          curPage++;
+          curCount = 0;
+        }
+        curDept = dept;
+        grp.forEach(u => {
+          if(curCount >= 12){
+            curPage++;
+            curCount = 0;
+          }
+          u.page = curPage;
+          curCount += u.rows.length;
+        });
+      });
+    }
+    return normalizeUnitPages(units);
+  }
+
+  function renderStdRowHTML(r){
+    const fl = String(r.flag || '').toUpperCase().trim();
+    const isCritHi = fl === 'CH' || fl === 'CRIT' || fl === 'CRITICAL';
+    const isCritLo = fl === 'CL';
+    const flCls = (isCritHi || isCritLo) ? 'crit'
+      : (fl === 'H' || fl === 'HIGH' || fl === 'A' || fl === 'ABNORMAL') ? 'hi'
+      : (fl === 'L' || fl === 'LOW' || fl === 'BORDERLINE') ? 'lo'
+      : 'ok';
+    const flTxt = isCritHi ? 'CRIT HIGH'
+      : isCritLo ? 'CRIT LOW'
+      : (fl === 'H' || fl === 'HIGH') ? 'High'
+      : (fl === 'L' || fl === 'LOW') ? 'Low'
+      : (fl === 'A' || fl === 'ABNORMAL') ? 'Abnormal'
+      : fl === 'BORDERLINE' ? 'Borderline'
+      : (fl === 'N' || fl === 'OK' || fl === 'NORMAL' || !fl) ? 'Normal'
+      : esc(r.flag || '');
+    return `<tr><td class="t-name">${esc(r.name)}</td><td class="t-res ${flCls}">${esc(r.result)}</td><td>${esc(r.unit || '')}</td><td class="t-ref">${esc(r.ref || '')}</td><td>${flTxt ? `<span class="fl-badge ${flCls}">${flTxt}</span>` : ''}</td></tr>`;
+  }
+
+  function buildVisitReportHTML(v, customUnits, marginsOverride){
+    const units = Array.isArray(customUnits) ? customUnits : buildPortalReportUnits(v);
+    if(!Array.isArray(customUnits)) applyLayoutPreset(units, 'smart');
+    const visibleUnits = units.filter(u => !u.hidden);
+    const m = marginsOverride || lhMargins || { top: 35, bottom: 22 };
+    if(!visibleUnits.length){
+      return `<div class="a4-page" style="--lh-top:${m.top}mm;--lh-bottom:${m.bottom}mm"><div style="text-align:center;padding:40px;color:#64748b">لا توجد تحاليل ظاهرة للطباعة — أظهر تحليلاً واحداً على الأقل من منظم الصفحات.</div></div>`;
+    }
+
+    const pageMap = new Map();
+    visibleUnits.forEach(u => {
+      const pNum = Math.max(1, Number(u.page) || 1);
+      if(!pageMap.has(pNum)) pageMap.set(pNum, []);
+      pageMap.get(pNum).push(u);
+    });
+    const pageNums = Array.from(pageMap.keys()).sort((a, b) => a - b);
+    const totalPages = pageNums.length;
+
+    return pageNums.map((pNum, pIdx) => {
+      const pUnits = pageMap.get(pNum) || [];
+      let sections = '';
+      // Group consecutive non-micro rows that share the same department cleanly while respecting exact user order
+      let openDept = null;
+      let openRows = [];
+      const flushTable = () => {
+        if(!openRows.length) return;
+        sections += `<div class="a4-dept-bar">${esc((openDept || 'Laboratory Results').toUpperCase())}</div>` +
           `<table class="a4-tbl"><thead><tr><th style="width:36%">Test Name</th><th style="width:22%">Result</th><th style="width:12%">Unit</th><th style="width:22%">Reference Range</th><th style="width:8%">Flag</th></tr></thead><tbody>` +
-          stdRows.map(r => {
-            const fl = String(r.flag || '').toUpperCase().trim();
-            const isCritHi = fl === 'CH' || fl === 'CRIT' || fl === 'CRITICAL';
-            const isCritLo = fl === 'CL';
-            const flCls = (isCritHi || isCritLo) ? 'crit'
-              : (fl === 'H' || fl === 'HIGH' || fl === 'A' || fl === 'ABNORMAL') ? 'hi'
-              : (fl === 'L' || fl === 'LOW' || fl === 'BORDERLINE') ? 'lo'
-              : 'ok';
-            const flTxt = isCritHi ? 'CRIT HIGH'
-              : isCritLo ? 'CRIT LOW'
-              : (fl === 'H' || fl === 'HIGH') ? 'High'
-              : (fl === 'L' || fl === 'LOW') ? 'Low'
-              : (fl === 'A' || fl === 'ABNORMAL') ? 'Abnormal'
-              : fl === 'BORDERLINE' ? 'Borderline'
-              : (fl === 'N' || fl === 'OK' || fl === 'NORMAL' || !fl) ? 'Normal'
-              : esc(r.flag || '');
-            return `<tr><td class="t-name">${esc(r.name)}</td><td class="t-res ${flCls}">${esc(r.result)}</td><td>${esc(r.unit || '')}</td><td class="t-ref">${esc(r.ref || '')}</td><td>${flTxt ? `<span class="fl-badge ${flCls}">${flTxt}</span>` : ''}</td></tr>`;
-          }).join('') + `</tbody></table>`;
+          openRows.map(renderStdRowHTML).join('') + `</tbody></table>`;
+        openDept = null;
+        openRows = [];
+      };
+      pUnits.forEach(u => {
+        if(u.isMicro){
+          flushTable();
+          u.rows.forEach(r => { sections += renderUnifiedMicroReportBody(r.microReport, r.name); });
+          return;
+        }
+        const d = u.dept || 'Laboratory Results';
+        if(openDept && openDept !== d) flushTable();
+        openDept = d;
+        u.rows.forEach(r => openRows.push(r));
+      });
+      flushTable();
+
+      const topGuide = m.top >= 10 ? `<div class="lh-guide-top">مساحة الهيدر المطبوع مسبقاً (${m.top} mm) — لا تُطبع</div>` : '';
+      const botGuide = m.bottom >= 10 ? `<div class="lh-guide-bottom">مساحة الفوتر المطبوع مسبقاً (${m.bottom} mm) — لا تُطبع</div>` : '';
+      return `<div class="a4-page" data-page-num="${pIdx + 1}" style="--lh-top:${m.top}mm;--lh-bottom:${m.bottom}mm">
+        ${topGuide}
+        <span class="lh-page-tag">صفحة ${pIdx + 1} من ${totalPages}</span>
+        <div class="a4-meta-box">
+          <div><b>Patient Name:</b> ${esc(v.patientName)}</div>
+          <div><b>Date:</b> ${esc(v.date || '—')}</div>
+          <div><b>Age / Sex:</b> ${esc(v.age || '—')} / ${esc(v.sex || '—')}</div>
+          <div><b>Visit ID:</b> ${esc(v.visitId)}</div>
+        </div>
+        ${sections}
+        ${botGuide}
+      </div>`;
+    }).join('');
+  }
+
+  function renderLayoutOrganizerUI(){
+    const panel = document.getElementById('rhLayoutPanel');
+    const toggleBtn = document.getElementById('btnToggleLayoutPanel');
+    if(!panel) return;
+    if(!activePreviewVisit){
+      panel.classList.remove('open');
+      panel.innerHTML = '';
+      if(toggleBtn) toggleBtn.style.display = 'none';
+      return;
+    }
+    const totalPages = normalizeUnitPages(layoutUnits);
+    if(toggleBtn){
+      toggleBtn.style.display = '';
+      toggleBtn.textContent = `📐 ترتيب الصفحات (${totalPages} صفحة) ${layoutPanelOpen ? '▲' : '▾'}`;
+    }
+    panel.classList.toggle('open', layoutPanelOpen);
+
+    const maxPage = Math.max(1, totalPages);
+    const pageOpts = (curP) => {
+      let opts = '';
+      for(let p = 1; p <= maxPage; p++){
+        opts += `<option value="${p}" ${curP === p ? 'selected' : ''}>صفحة ${p}</option>`;
       }
-    });
-    return `<div class="a4-page">
-      <div class="a4-hdr">
-        <div class="a4-brand">AAHL LAB<small>AAHL Clinical Laboratory — Partner Report (معمل الرحمة)</small></div>
-        <div style="text-align:right;font-size:8.5pt;color:#475569"><b>Powered &amp; Supervised by Dr. Ahmed Saleh</b><br>Tel: 01150045554</div>
+      opts += `<option value="${maxPage + 1}">+ صفحة جديدة (${maxPage + 1})</option>`;
+      return opts;
+    };
+
+    const bulkBtns = (() => {
+      if(!layoutSelected.size) return '';
+      let btns = '';
+      for(let p = 1; p <= maxPage; p++){
+        btns += `<button type="button" class="rh-lo-btn" data-rh-lo-merge="${p}">دمج في صفحة ${p}</button>`;
+      }
+      btns += `<button type="button" class="rh-lo-btn active" data-rh-lo-merge="${maxPage + 1}">+ دمج في صفحة جديدة</button>`;
+      btns += `<button type="button" class="rh-lo-btn" data-rh-lo-clear-sel="1">إلغاء التحديد</button>`;
+      return `<div class="rh-lo-bulk">
+        <strong>☑ محدد (${layoutSelected.size}):</strong>
+        ${btns}
+      </div>`;
+    })();
+
+    panel.innerHTML = `
+      <div class="rh-lo-presets">
+        <div class="rh-lo-preset-btns">
+          <strong style="font-size:12.5px;color:#f5d061">توزيع سريع:</strong>
+          <button type="button" class="rh-lo-btn ${layoutPreset==='smart'?'active':''}" data-rh-lo-preset="smart">✨ تلقائي ذكي</button>
+          <button type="button" class="rh-lo-btn ${layoutPreset==='merge-all'?'active':''}" data-rh-lo-preset="merge-all">📄 دمج الكل في صفحة 1</button>
+          <button type="button" class="rh-lo-btn ${layoutPreset==='one-per-page'?'active':''}" data-rh-lo-preset="one-per-page">📑 كل تحليل في صفحة</button>
+          <button type="button" class="rh-lo-btn ${layoutPreset==='by-dept'?'active':''}" data-rh-lo-preset="by-dept">🗂️ كل قسم في صفحة</button>
+        </div>
+        <span style="font-size:11.5px;color:#94a3b8">الورق جاهز للطباعة بدون هيدر أو فوتر · حدد أكثر من تحليل لدمجهم أو غيّر الصفحة من القائمة مباشرة</span>
       </div>
-      <div class="a4-meta-box">
-        <div><b>Patient Name:</b> ${esc(v.patientName)}</div>
-        <div><b>Visit ID:</b> ${esc(v.visitId)}</div>
-        <div><b>Age / Sex:</b> ${esc(v.age || '—')} / ${esc(v.sex || '—')}</div>
-        <div><b>Date:</b> ${esc(v.date || '—')}</div>
-        <div><b>Referred By:</b> معمل الرحمة (Elrahma Lab)</div>
-        <div><b>Status:</b> Verified Result</div>
+      ${bulkBtns}
+      <div class="rh-lo-grid">
+        ${layoutUnits.map((u, idx) => {
+          const checked = layoutSelected.has(u.key);
+          return `<div class="rh-lo-item ${checked ? 'sel' : ''} ${u.hidden ? 'is-hidden' : ''}">
+            <label class="rh-lo-left">
+              <input type="checkbox" data-rh-lo-chk="${esc(u.key)}" ${checked ? 'checked' : ''}>
+              <div style="min-width:0">
+                <div class="rh-lo-name" title="${esc(u.label)}">${u.isMicro ? '🧫 ' : (u.isCbc ? '🩸 ' : '')}${esc(u.label)}</div>
+                <div class="rh-lo-sub">${esc(u.dept)}</div>
+              </div>
+            </label>
+            <div class="rh-lo-ctrls">
+              <button type="button" class="rh-lo-ord" data-rh-lo-hide="${idx}" title="${u.hidden ? 'إظهار في الطباعة' : 'إخفاء من الطباعة'}">${u.hidden ? '🙈' : '👁️'}</button>
+              <button type="button" class="rh-lo-ord" data-rh-lo-move="-1" data-rh-lo-idx="${idx}" title="تحريك لأعلى" ${idx === 0 ? 'disabled' : ''}>↑</button>
+              <button type="button" class="rh-lo-ord" data-rh-lo-move="1" data-rh-lo-idx="${idx}" title="تحريك لأسفل" ${idx === layoutUnits.length - 1 ? 'disabled' : ''}>↓</button>
+              <select class="rh-lo-pgsel" data-rh-lo-page="${idx}" aria-label="اختر رقم الصفحة" ${u.hidden ? 'disabled' : ''}>${pageOpts(u.page)}</select>
+            </div>
+          </div>`;
+        }).join('')}
       </div>
-      ${sections}
-      <div class="a4-ftr">
-        <span>AAHL LAB — Clinical Diagnostic Laboratory (Dr. Ahmed Saleh · 01150045554)</span>
-        <span>Partner Portal: معمل الرحمة</span>
-      </div>
-    </div>`;
+    `;
+  }
+
+  function refreshInteractivePreview(){
+    if(!activePreviewVisit) return;
+    renderLayoutOrganizerUI();
+    document.getElementById('previewPages').innerHTML = buildVisitReportHTML(activePreviewVisit, layoutUnits, lhMargins);
+  }
+
+  function openVisitPreviewObj(v){
+    if(!v) return;
+    if(typeof v === 'string'){ openPreview(v, '', ''); return; }
+    activePreviewVisit = v;
+    layoutUnits = buildPortalReportUnits(v);
+    layoutSelected = new Set();
+    applyLayoutPreset(layoutUnits, 'smart');
+    layoutPanelOpen = layoutUnits.length >= 2;
+    const topInp = document.getElementById('rhLhTopMm');
+    const botInp = document.getElementById('rhLhBotMm');
+    if(topInp) topInp.value = String(lhMargins.top);
+    if(botInp) botInp.value = String(lhMargins.bottom);
+    const safeName = String(v.patientName || v.visitId || 'Patient').replace(/[\\/:*?"<>|]/g, '-');
+    currentPrintTitle = `نتائج الرحمة - ${safeName} - ${v.date || ''}`;
+    document.getElementById('previewMsg').textContent = `تقرير المريض: ${v.patientName || ''} (${v.date || ''})`;
+    refreshInteractivePreview();
+    document.getElementById('previewOverlay').classList.add('open');
   }
 
   function openPreview(html, msg, title){
+    activePreviewVisit = null;
+    layoutUnits = [];
+    layoutSelected = new Set();
+    renderLayoutOrganizerUI();
     currentPrintTitle = title || '';
     document.getElementById('previewPages').innerHTML = html;
     document.getElementById('previewMsg').textContent = msg;
     document.getElementById('previewOverlay').classList.add('open');
   }
+
+  // Expose testable layout controller for unit tests & external hooks
+  window.__rhReportLayout = {
+    buildPortalReportUnits,
+    applyLayoutPreset,
+    normalizeUnitPages,
+    buildVisitReportHTML,
+    getMargins: () => Object.assign({}, lhMargins),
+    setMargins: (topMm, botMm) => {
+      lhMargins = {
+        top: Math.max(0, Math.min(95, Number(topMm) || 0)),
+        bottom: Math.max(0, Math.min(80, Number(botMm) || 0))
+      };
+      saveLetterheadMargins(lhMargins);
+      if(activePreviewVisit) refreshInteractivePreview();
+      return lhMargins;
+    },
+    openVisit: (v) => openVisitPreviewObj(v)
+  };
 
   async function attemptLogin(){
     const pin = (document.getElementById('pinInput').value || '').trim();
@@ -1043,9 +1393,95 @@
     const btn = e.target.closest('[data-open-visit]');
     if(btn){
       const v = (portalData.visits || []).find(x => x.visitId === btn.dataset.openVisit);
-      if(v){
-        const safeName = String(v.patientName || v.visitId).replace(/[\\/:*?"<>|]/g, '-');
-        openPreview(buildVisitReportHTML(v), `تقرير المريض: ${v.patientName} (${v.date})`, `نتائج الرحمة - ${safeName} - ${v.date}`);
+      if(v) openVisitPreviewObj(v);
+    }
+  });
+
+  document.getElementById('btnToggleLayoutPanel')?.addEventListener('click', () => {
+    layoutPanelOpen = !layoutPanelOpen;
+    renderLayoutOrganizerUI();
+  });
+  document.getElementById('rhLhTopMm')?.addEventListener('input', e => {
+    lhMargins.top = Math.max(0, Math.min(95, Number(e.target.value) || 0));
+    saveLetterheadMargins(lhMargins);
+    if(activePreviewVisit) document.getElementById('previewPages').innerHTML = buildVisitReportHTML(activePreviewVisit, layoutUnits, lhMargins);
+  });
+  document.getElementById('rhLhBotMm')?.addEventListener('input', e => {
+    lhMargins.bottom = Math.max(0, Math.min(80, Number(e.target.value) || 0));
+    saveLetterheadMargins(lhMargins);
+    if(activePreviewVisit) document.getElementById('previewPages').innerHTML = buildVisitReportHTML(activePreviewVisit, layoutUnits, lhMargins);
+  });
+  document.getElementById('rhLayoutPanel')?.addEventListener('click', e => {
+    if(!activePreviewVisit) return;
+    const presetBtn = e.target.closest('[data-rh-lo-preset]');
+    if(presetBtn){
+      layoutSelected.clear();
+      applyLayoutPreset(layoutUnits, presetBtn.dataset.rhLoPreset);
+      refreshInteractivePreview();
+      return;
+    }
+    const mergeBtn = e.target.closest('[data-rh-lo-merge]');
+    if(mergeBtn){
+      const targetP = Math.max(1, Number(mergeBtn.dataset.rhLoMerge) || 1);
+      layoutUnits.forEach(u => {
+        if(layoutSelected.has(u.key)){
+          u.hidden = false;
+          u.page = targetP;
+        }
+      });
+      layoutSelected.clear();
+      layoutPreset = 'custom';
+      refreshInteractivePreview();
+      return;
+    }
+    if(e.target.closest('[data-rh-lo-clear-sel]')){
+      layoutSelected.clear();
+      renderLayoutOrganizerUI();
+      return;
+    }
+    const hideBtn = e.target.closest('[data-rh-lo-hide]');
+    if(hideBtn){
+      const idx = Number(hideBtn.dataset.rhLoHide);
+      if(layoutUnits[idx]){
+        layoutUnits[idx].hidden = !layoutUnits[idx].hidden;
+        layoutPreset = 'custom';
+        refreshInteractivePreview();
+      }
+      return;
+    }
+    const moveBtn = e.target.closest('[data-rh-lo-move]');
+    if(moveBtn){
+      const idx = Number(moveBtn.dataset.rhLoIdx);
+      const dir = Number(moveBtn.dataset.rhLoMove);
+      const next = idx + dir;
+      if(next >= 0 && next < layoutUnits.length){
+        const tmp = layoutUnits[idx];
+        layoutUnits[idx] = layoutUnits[next];
+        layoutUnits[next] = tmp;
+        layoutPreset = 'custom';
+        refreshInteractivePreview();
+      }
+      return;
+    }
+  });
+  document.getElementById('rhLayoutPanel')?.addEventListener('change', e => {
+    if(!activePreviewVisit) return;
+    const chk = e.target.closest('[data-rh-lo-chk]');
+    if(chk){
+      const key = chk.dataset.rhLoChk;
+      if(chk.checked) layoutSelected.add(key);
+      else layoutSelected.delete(key);
+      renderLayoutOrganizerUI();
+      return;
+    }
+    const sel = e.target.closest('[data-rh-lo-page]');
+    if(sel){
+      const idx = Number(sel.dataset.rhLoPage);
+      const pNum = Math.max(1, Number(sel.value) || 1);
+      if(layoutUnits[idx]){
+        layoutUnits[idx].page = pNum;
+        layoutPreset = 'custom';
+        refreshInteractivePreview();
       }
     }
   });
