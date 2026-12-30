@@ -392,13 +392,13 @@ test('PBKDF2-SHA256 auth-gate hashing, portal PIN SHA-256 hashing, and firestore
   assert.ok(!rulesText.includes('match /meta/{docId}'), 'firestore.rules must not have overlapping meta/{docId} wildcard');
 });
 
-test('catalog.js has 302 unique tests, valid bundles, and valid analyzer code map', () => {
+test('catalog.js has 311 unique tests, valid bundles, and valid analyzer code map', () => {
   const ctx = vm.createContext({ window: {} });
   vm.runInContext(read('catalog.js'), ctx);
   const cat = ctx.window.AAHL_DEFAULT_CATALOG;
-  assert.equal(cat.length, 302);
+  assert.equal(cat.length, 311);
   const codeSet = new Set(cat.map(t => t.code));
-  assert.equal(codeSet.size, 302, 'Duplicate test codes found in catalog.js');
+  assert.equal(codeSet.size, 311, 'Duplicate test codes found in catalog.js');
 
   const core = read('js/lis-core.js');
   const bm = core.match(/const BUNDLES = \[([\s\S]*?)\];/);
@@ -605,7 +605,7 @@ test('Full index.html boot executes all 10 domain modules with zero runtime erro
   const mods = win.AAHL.listModules();
   assert.equal(mods.length, 10, `Expected 10 domain modules, got ${mods.length}`);
   assert.equal(win.AAHL.diag.getLogs('error').length, 0, 'Expected zero module boot errors in AAHL.diag');
-  assert.equal(Number(elMap.get('scStatTests').textContent), 302, 'Command Center must populate 302 catalog tests');
+  assert.equal(Number(elMap.get('scStatTests').textContent), 311, 'Command Center must populate 311 catalog tests');
   assert.ok(Number(elMap.get('scStatFormulas').textContent) >= 25, 'Command Center must populate >= 25 active formulas');
   assert.ok(String(elMap.get('diagModulesLbl').textContent).includes('10'), 'Diagnostics panel must display 10 active modules');
   assert.equal(typeof win.scInitControlCenter, 'function');
@@ -1063,7 +1063,7 @@ test('Wave 2 & 3: Security, persistence, sync, portal, and Service Worker audit 
   assert.ok(coreJs.includes('🔒 Auth Required'), 'pullFromFirebase/syncWithFirebase must surface 401/403 Auth Required instead of pretending to be Offline');
 });
 
-test('All 35 catalog formula codes are registered in Command Center DEFAULT_FORMULAS and scRunCustomFormulas computes accurately', () => {
+test('All 42 catalog formula codes are registered in Command Center DEFAULT_FORMULAS and scRunCustomFormulas computes accurately', () => {
   const { html, win, ctx, elMap } = createDomHarnessForHtml('index.html');
   const extScripts = [...html.matchAll(/<script\s+[^>]*src="([^"]+)"[^>]*>/g)]
     .map(m => m[1].split('?')[0])
@@ -1075,11 +1075,11 @@ test('All 35 catalog formula codes are registered in Command Center DEFAULT_FORM
   // 1. Every formula in catalog.js must appear in DEFAULT_FORMULAS (Command Center)
   const ccSrc = read('js/modules/command-center.js');
   const catFormulas = win.AAHL_DEFAULT_CATALOG.filter(t => t.formula).map(t => t.formula);
-  assert.equal(catFormulas.length, 35, `Expected 35 catalog formula codes, got ${catFormulas.length}`);
+  assert.equal(catFormulas.length, 42, `Expected 42 catalog formula codes, got ${catFormulas.length}`);
   for(const code of catFormulas){
     assert.ok(ccSrc.includes(`target:'${code}'`), `DEFAULT_FORMULAS missing catalog formula ${code}`);
   }
-  assert.equal(Number(elMap.get('scStatFormulas').textContent), 35, 'Command Center formula count must show all 35 formulas');
+  assert.equal(Number(elMap.get('scStatFormulas').textContent), 42, 'Command Center formula count must show all 42 formulas');
 
   // 2. Verify all 6 newly added formulas via scRunCustomFormulas
   win.state.customFormulas = {};
@@ -1828,6 +1828,105 @@ test('PC-to-Mobile Concurrent Sync (v4.66): editing different tests on the same 
   assert.equal(v.results.CAION, '4.9', 'Mobile result CAION must be merged in');
   assert.equal(v.deptNotes['Clinical Chemistry'], 'PC verified total calcium', 'PC clinical note must be preserved');
   assert.ok(v.approvedTests && v.approvedTests.CA && v.approvedTests.CAION, 'Per-test approvals from both PC and Mobile must be preserved');
+});
+
+test('CBC Upgrade (v4.67): auto-computes Absolute Differential Counts from Relative %, generates clinical CBC comments & dynamic SVG histograms', () => {
+  const { html, win, ctx } = createDomHarnessForHtml('index.html');
+  const extScripts = [...html.matchAll(/<script\s+[^>]*src="([^"]+)"[^>]*>/g)]
+    .map(m => m[1].split('?')[0])
+    .filter(s => !s.startsWith('http'));
+  for(const s of extScripts) vm.runInContext(read(s), ctx, { filename: s });
+
+  const vi = win.AAHL.visitIntegrity;
+  const cl = win.AAHL.clinical;
+
+  // 1. Auto-calculation of ANC, ALC, AMC, AEC, ABC, ABAND, ASEG from WBC × Relative %
+  const patF = { id: 'AAHL-2001', name: 'ندى محمود', age: 28, ageUnit: 'Years', sex: 'Female', phone: '' };
+  win.state.patients.push(patF);
+  const vMicro = {
+    id: 'V-2612-201',
+    patientId: patF.id,
+    createdAt: '2026-12-30T10:00:00.000Z',
+    tests: ['HB','RBC','HCT','MCV','MCH','MCHC','RDW','PLT','MPV','WBC','NEUT','LYMPH','MONO','EOS','BASO','NRBC','ANC','ALC','AMC','AEC','ABC','BAND','SEG','ABAND','ASEG'],
+    results: { HB: '9.4', RBC: '4.1', HCT: '29.5', RDW: '17.2', PLT: '485', MPV: '9.1', WBC: '12.5', NEUT: '78', LYMPH: '15', MONO: '4', EOS: '2', BASO: '1', NRBC: '0', BAND: '8', SEG: '70' },
+    status: 'review'
+  };
+  win.state.visits.push(vMicro);
+  vi.runAutoFormulas(vMicro, patF);
+
+  assert.equal(vMicro.results.ANC, '9.75', 'ANC = (12.5 * 78) / 100');
+  assert.equal(vMicro.results.ALC, '1.88', 'ALC = (12.5 * 15) / 100');
+  assert.equal(vMicro.results.AMC, '0.50', 'AMC = (12.5 * 4) / 100');
+  assert.equal(vMicro.results.AEC, '0.25', 'AEC = (12.5 * 2) / 100');
+  assert.equal(vMicro.results.ABC, '0.13', 'ABC = (12.5 * 1) / 100');
+  assert.equal(vMicro.results.ABAND, '1.00', 'ABAND = (12.5 * 8) / 100');
+  assert.equal(vMicro.results.ASEG, '8.75', 'ASEG = (12.5 * 70) / 100');
+
+  // 2. Consultant-grade CBC auto-comment detects microcytic hypochromic anemia + Mentzer + anisocytosis + neutrophilia + left shift + thrombocytosis
+  const microComment = vi.generateAutoDeptNote(vMicro, 'Hematology');
+  assert.ok(/microcytic hypochromic anemia/i.test(microComment), 'Must identify microcytic hypochromic anemia');
+  assert.ok(/Mentzer Index/i.test(microComment), 'Must include Mentzer Index analysis');
+  assert.ok(/anisocytosis/i.test(microComment), 'Must flag elevated RDW anisocytosis');
+  assert.ok(/neutrophilia/i.test(microComment), 'Must identify absolute neutrophilia');
+  assert.ok(/left shift/i.test(microComment), 'Must identify bandemia / left shift');
+  assert.ok(/thrombocytosis/i.test(microComment), 'Must identify reactive thrombocytosis');
+
+  // 3. Pancytopenia + Critical severe neutropenia + Severe thrombocytopenia comment
+  const vPan = {
+    results: { HB: '6.8', RBC: '2.4', HCT: '21.0', MCV: '87.5', MCH: '28.3', MCHC: '32.4', RDW: '13.5', PLT: '32', WBC: '1.6', NEUT: '20', LYMPH: '70', MONO: '8', EOS: '2', BASO: '0' }
+  };
+  const panComment = cl.generateSmartCbcComment(vPan, { age: 45, ageUnit: 'Years', sex: 'Male' });
+  assert.ok(/Pancytopenia Alert/i.test(panComment), 'Must flag Pancytopenia');
+  assert.ok(/severe neutropenia/i.test(panComment), 'Must flag critical ANC < 0.5');
+  assert.ok(/pseudothrombocytopenia/i.test(panComment), 'Must advise smear check for severe thrombocytopenia');
+
+  // 4. Expressive dynamic SVG Histograms reflect MCV/RDW/WBC/PLT and render on CBC A4 page
+  const histHtml = cl.buildCbcHistogramsSvgHTML(vMicro, patF);
+  assert.ok(histHtml.includes('WBC Histogram') && histHtml.includes('RBC Histogram') && histHtml.includes('PLT Histogram'), 'Must render all 3 histograms');
+  assert.ok(histHtml.includes('Microcytic · Wide RDW'), 'RBC histogram tag must reflect low MCV + wide RDW');
+  assert.ok(histHtml.includes('Leukocytosis'), 'WBC histogram tag must reflect high WBC');
+  assert.ok(histHtml.includes('High PLT'), 'PLT histogram tag must reflect high PLT');
+
+  const a4 = plain(vi.buildVisitA4PagesHTML(vMicro));
+  assert.ok(a4.pagesHTML.includes('cbc-hist-strip'), 'CBC A4 report must embed dynamic CBC Histograms');
+  assert.ok(a4.pagesHTML.includes('Absolute Neutrophils Count (ANC)'), 'CBC A4 report must display dedicated Absolute Neutrophils row');
+  assert.ok(a4.pagesHTML.includes('microcytic hypochromic anemia'), 'CBC A4 report must automatically include professional CBC clinical comment');
+});
+
+test('Cumulative A4 Comparison Report & Direct Partner Shortcuts (v4.67): compares up to 4 visits side-by-side and exposes direct El-Rahma & Blockchain access', () => {
+  const { html, win, ctx } = createDomHarnessForHtml('index.html');
+  assert.ok(html.includes('data-open-l2l="elrahma"'), 'Main UI must include direct El-Rahma icon shortcut');
+  assert.ok(html.includes('data-open-l2l="blockchain"'), 'Main UI must include direct Blockchain icon shortcut');
+
+  const extScripts = [...html.matchAll(/<script\s+[^>]*src="([^"]+)"[^>]*>/g)]
+    .map(m => m[1].split('?')[0])
+    .filter(s => !s.startsWith('http'));
+  for(const s of extScripts) vm.runInContext(read(s), ctx, { filename: s });
+
+  assert.equal(typeof win.openL2LPartner, 'function', 'window.openL2LPartner must be exposed for direct partner shortcuts');
+
+  const pat = { id: 'AAHL-2099', name: 'طارق فؤاد حسن', age: 52, ageUnit: 'Years', sex: 'Male', phone: '01099887766' };
+  win.state.patients.push(pat);
+  const mkV = (id, iso, fbs, hba1c) => ({
+    id, patientId: pat.id, createdAt: iso, status: 'approved',
+    tests: ['FBS', 'HBA1C'],
+    results: { FBS: String(fbs), HBA1C: String(hba1c) }
+  });
+  win.state.visits.push(
+    mkV('V-2601-001', '2026-01-10T09:00:00.000Z', 180, 8.6),
+    mkV('V-2604-002', '2026-04-10T09:00:00.000Z', 155, 7.8),
+    mkV('V-2607-003', '2026-07-10T09:00:00.000Z', 132, 7.1),
+    mkV('V-2610-004', '2026-10-10T09:00:00.000Z', 114, 6.4),
+    mkV('V-2612-005', '2026-12-20T09:00:00.000Z', 102, 6.0)
+  );
+
+  const cum = plain(win.AAHL.visitIntegrity.buildCumulativeHistoryReportHTML(pat.id));
+  assert.equal(cum.visitCount, 4, 'Default cumulative report must pick latest 4 visits');
+  assert.equal(cum.rowCount, 2, 'Must include both FBS and HBA1C rows');
+  assert.ok(cum.pagesHTML.includes('CUMULATIVE LONGITUDINAL COMPARISON REPORT'), 'Must render Cumulative A4 header');
+  assert.ok(cum.pagesHTML.includes('V-2612-005 ★'), 'Newest visit must be marked as Latest ★');
+  assert.ok(!cum.pagesHTML.includes('V-2601-001'), 'Oldest 5th visit must be excluded from default 4-visit window');
+  assert.ok(cum.pagesHTML.includes('▼'), 'Improving glucose/HbA1c must show downward trend arrows');
 });
 
 

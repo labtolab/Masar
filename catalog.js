@@ -421,6 +421,233 @@ window.AAHL_DEFAULT_CATALOG = [
     "normalText": "0.0%"
   },
   {
+    "code": "ANC",
+    "name": "Absolute Neutrophils Count (ANC)",
+    "dept": "Hematology",
+    "subGroup": "ABSOLUTE DIFFERENTIAL COUNTS (×10³/µL)",
+    "panel": "CBC",
+    "type": "numeric",
+    "unit": "10³/µL",
+    "price": 0,
+    "ref": {
+      "M": [
+        1.8,
+        7.5
+      ],
+      "F": [
+        1.8,
+        7.5
+      ],
+      "C": [
+        1.5,
+        8
+      ]
+    },
+    "crit": [
+      0.5,
+      30
+    ],
+    "formula": "ANC"
+  },
+  {
+    "code": "ALC",
+    "name": "Absolute Lymphocytes Count (ALC)",
+    "dept": "Hematology",
+    "subGroup": "ABSOLUTE DIFFERENTIAL COUNTS (×10³/µL)",
+    "panel": "CBC",
+    "type": "numeric",
+    "unit": "10³/µL",
+    "price": 0,
+    "ref": {
+      "M": [
+        1,
+        4
+      ],
+      "F": [
+        1,
+        4
+      ],
+      "C": [
+        1.5,
+        7
+      ]
+    },
+    "formula": "ALC"
+  },
+  {
+    "code": "AMC",
+    "name": "Absolute Monocytes Count (AMC)",
+    "dept": "Hematology",
+    "subGroup": "ABSOLUTE DIFFERENTIAL COUNTS (×10³/µL)",
+    "panel": "CBC",
+    "type": "numeric",
+    "unit": "10³/µL",
+    "price": 0,
+    "ref": {
+      "M": [
+        0.2,
+        1
+      ],
+      "F": [
+        0.2,
+        1
+      ],
+      "C": [
+        0.2,
+        1
+      ]
+    },
+    "formula": "AMC"
+  },
+  {
+    "code": "AEC",
+    "name": "Absolute Eosinophils Count (AEC)",
+    "dept": "Hematology",
+    "subGroup": "ABSOLUTE DIFFERENTIAL COUNTS (×10³/µL)",
+    "panel": "CBC",
+    "type": "numeric",
+    "unit": "10³/µL",
+    "price": 0,
+    "ref": {
+      "M": [
+        0,
+        0.5
+      ],
+      "F": [
+        0,
+        0.5
+      ],
+      "C": [
+        0,
+        0.5
+      ]
+    },
+    "formula": "AEC"
+  },
+  {
+    "code": "ABC",
+    "name": "Absolute Basophils Count (ABC)",
+    "dept": "Hematology",
+    "subGroup": "ABSOLUTE DIFFERENTIAL COUNTS (×10³/µL)",
+    "panel": "CBC",
+    "type": "numeric",
+    "unit": "10³/µL",
+    "price": 0,
+    "ref": {
+      "M": [
+        0,
+        0.2
+      ],
+      "F": [
+        0,
+        0.2
+      ],
+      "C": [
+        0,
+        0.2
+      ]
+    },
+    "formula": "ABC"
+  },
+  {
+    "code": "BAND",
+    "name": "Staff / Band Neutrophils (%)",
+    "dept": "Hematology",
+    "subGroup": "WHITE BLOOD CELL COUNT & DIFFERENTIAL",
+    "panel": "CBC",
+    "type": "numeric",
+    "unit": "%",
+    "price": 0,
+    "ref": {
+      "M": [
+        0,
+        5
+      ],
+      "F": [
+        0,
+        5
+      ],
+      "C": [
+        0,
+        5
+      ]
+    }
+  },
+  {
+    "code": "SEG",
+    "name": "Segmented Neutrophils (%)",
+    "dept": "Hematology",
+    "subGroup": "WHITE BLOOD CELL COUNT & DIFFERENTIAL",
+    "panel": "CBC",
+    "type": "numeric",
+    "unit": "%",
+    "price": 0,
+    "ref": {
+      "M": [
+        40,
+        70
+      ],
+      "F": [
+        40,
+        70
+      ],
+      "C": [
+        30,
+        60
+      ]
+    }
+  },
+  {
+    "code": "ABAND",
+    "name": "Absolute Staff / Band Neutrophils",
+    "dept": "Hematology",
+    "subGroup": "ABSOLUTE DIFFERENTIAL COUNTS (×10³/µL)",
+    "panel": "CBC",
+    "type": "numeric",
+    "unit": "10³/µL",
+    "price": 0,
+    "ref": {
+      "M": [
+        0,
+        0.7
+      ],
+      "F": [
+        0,
+        0.7
+      ],
+      "C": [
+        0,
+        0.7
+      ]
+    },
+    "formula": "ABAND"
+  },
+  {
+    "code": "ASEG",
+    "name": "Absolute Segmented Neutrophils",
+    "dept": "Hematology",
+    "subGroup": "ABSOLUTE DIFFERENTIAL COUNTS (×10³/µL)",
+    "panel": "CBC",
+    "type": "numeric",
+    "unit": "10³/µL",
+    "price": 0,
+    "ref": {
+      "M": [
+        1.8,
+        7
+      ],
+      "F": [
+        1.8,
+        7
+      ],
+      "C": [
+        1.5,
+        7.5
+      ]
+    },
+    "formula": "ASEG"
+  },
+  {
     "code": "ESR1",
     "name": "ESR (1st Hour)",
     "dept": "Hematology",

@@ -19,7 +19,7 @@
   const BC_EN_MONTHS_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   const BC_EN_MONTHS_FULL  = ['January','February','March','April','May','June','July','August','September','October','November','December'];
   const BC_AR_MONTHS       = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-  const CBC_CORE_CODES     = new Set(['HB','RBC','HCT','MCV','MCH','MCHC','RDW','PLT','MPV','WBC','NEUT','LYMPH','MONO','EOS','BASO','NRBC']);
+  const CBC_CORE_CODES     = new Set(['HB','RBC','HCT','MCV','MCH','MCHC','RDW','PLT','MPV','WBC','NEUT','LYMPH','MONO','EOS','BASO','NRBC','ANC','ALC','AMC','AEC','ABC','BAND','SEG','ABAND','ASEG']);
 
   function esc(s){
     return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({
@@ -815,6 +815,408 @@
     return { filled, updatedCases };
   }
 
+  /**
+   * Consultant-grade Hematology / CBC Automated Clinical Comment Engine.
+   * Evaluates RBC morphology (including Mentzer Index & RDW/Anisocytosis), WBC relative & absolute
+   * differential counts (ANC, ALC, AMC, AEC, ABC, Band/Left shift, NRBC), Platelets/MPV, and
+   * combined cytopenias (Bicytopenia / Pancytopenia).
+   */
+  function generateSmartCbcComment(visit, patient, catalogMap, resolveSpecFn){
+    if(!visit || !visit.results) return '';
+    const r = visit.results;
+    const p = patient || {};
+    const num = (code) => {
+      const parsed = parseClinicalNumericResult(r[code]);
+      return (parsed && !parsed.op) ? parsed.num : null;
+    };
+    const isChild = (p.ageUnit === 'Days' || p.ageUnit === 'Months' || (p.age !== '' && p.age !== null && p.age !== undefined && Number(p.age) < 14));
+    const isFemale = String(p.sex || '').toLowerCase() === 'female';
+    const refRange = (code, defM, defF, defC) => {
+      if(typeof resolveSpecFn === 'function' && catalogMap && catalogMap[code]){
+        try{
+          const sp = resolveSpecFn(catalogMap[code], p, visit);
+          if(sp && Array.isArray(sp.refArr) && sp.refArr.length === 2){
+            return [Number(sp.refArr[0]), Number(sp.refArr[1])];
+          }
+        }catch(_){}
+      }
+      if(isChild) return defC;
+      return isFemale ? defF : defM;
+    };
+
+    const hb   = num('HB');
+    const rbc  = num('RBC');
+    const hct  = num('HCT');
+    let mcv    = num('MCV');
+    let mch    = num('MCH');
+    let mchc   = num('MCHC');
+    if(mcv === null && hct !== null && rbc > 0) mcv = (hct * 10) / rbc;
+    if(mch === null && hb !== null && rbc > 0) mch = (hb * 10) / rbc;
+    if(mchc === null && hb !== null && hct > 0) mchc = (hb * 100) / hct;
+    const rdw  = num('RDW');
+    const wbc  = num('WBC');
+    const neut = num('NEUT');
+    const lymph = num('LYMPH');
+    const mono = num('MONO');
+    const eos  = num('EOS');
+    const baso = num('BASO');
+    const band = num('BAND');
+    const nrbc = num('NRBC');
+    const plt  = num('PLT');
+    const mpv  = num('MPV');
+
+    // Resolve absolute differential counts (explicit or auto-calculated from WBC × Relative%)
+    const anc = num('ANC') !== null ? num('ANC') : (wbc !== null && neut !== null ? (wbc * neut) / 100 : null);
+    const alc = num('ALC') !== null ? num('ALC') : (wbc !== null && lymph !== null ? (wbc * lymph) / 100 : null);
+    const amc = num('AMC') !== null ? num('AMC') : (wbc !== null && mono !== null ? (wbc * mono) / 100 : null);
+    const aec = num('AEC') !== null ? num('AEC') : (wbc !== null && eos !== null ? (wbc * eos) / 100 : null);
+    const abc = num('ABC') !== null ? num('ABC') : (wbc !== null && baso !== null ? (wbc * baso) / 100 : null);
+
+    if(hb === null && rbc === null && wbc === null && plt === null) return '';
+
+    const [hbMin, hbMax]     = refRange('HB',   [13.5, 17.5], [12.0, 15.5], [11.0, 14.5]);
+    const [hctMin, hctMax]   = refRange('HCT',  [41, 53],     [36, 46],     [33, 43]);
+    const [mcvMin, mcvMax]   = refRange('MCV',  [80, 100],    [80, 100],    [75, 95]);
+    const [mchMin]           = refRange('MCH',  [27, 32],     [27, 32],     [25, 31]);
+    const [mchcMin]          = refRange('MCHC', [31.5, 35.5], [31.5, 35.5], [31.5, 35.5]);
+    const [, rdwMax]         = refRange('RDW',  [11.5, 14.5], [11.5, 14.5], [11.5, 14.5]);
+    const [wbcMin, wbcMax]   = refRange('WBC',  [4.0, 11.0],  [4.0, 11.0],  [5.0, 14.5]);
+    const [ancMin, ancMax]   = refRange('ANC',  [1.8, 7.5],   [1.8, 7.5],   [1.5, 8.0]);
+    const [alcMin, alcMax]   = refRange('ALC',  [1.0, 4.0],   [1.0, 4.0],   [1.5, 7.0]);
+    const [, amcMax]         = refRange('AMC',  [0.2, 1.0],   [0.2, 1.0],   [0.2, 1.0]);
+    const [, aecMax]         = refRange('AEC',  [0.0, 0.5],   [0.0, 0.5],   [0.0, 0.5]);
+    const [, abcMax]         = refRange('ABC',  [0.0, 0.2],   [0.0, 0.2],   [0.0, 0.2]);
+    const [pltMin, pltMax]   = refRange('PLT',  [150, 400],   [150, 400],   [150, 450]);
+    const [, mpvMax]         = refRange('MPV',  [7.4, 11.5],  [7.4, 11.5],  [7.4, 11.5]);
+
+    const lines = [];
+    const recs = [];
+    const hasAnemia = (hb !== null && hb < hbMin);
+    const hasLeukopenia = (wbc !== null && wbc < wbcMin);
+    const hasThrombocytopenia = (plt !== null && plt < pltMin);
+    const cytopeniaCount = (hasAnemia ? 1 : 0) + (hasLeukopenia ? 1 : 0) + (hasThrombocytopenia ? 1 : 0);
+
+    if(cytopeniaCount === 3){
+      lines.push('• CRITICAL Pancytopenia Alert: Concurrent anemia, leukopenia, and thrombocytopenia detected — urgent peripheral blood smear review and hematology consultation are strongly advised.');
+    }else if(cytopeniaCount === 2){
+      const pair = [hasAnemia && 'anemia', hasLeukopenia && 'leukopenia', hasThrombocytopenia && 'thrombocytopenia'].filter(Boolean).join(' and ');
+      lines.push(`• Bicytopenia Note: Concurrent ${pair} detected; peripheral blood film examination and hematological evaluation are recommended.`);
+    }
+
+    // 1. RBCs Assessment
+    if(hb !== null || rbc !== null || mcv !== null){
+      const isMicro = (mcv !== null && mcv < mcvMin);
+      const isMacro = (mcv !== null && mcv > mcvMax);
+      const isHypo  = ((mch !== null && mch < mchMin) || (mchc !== null && mchc < mchcMin));
+      const hasAniso = (rdw !== null && rdw > rdwMax);
+      const anisoTxt = hasAniso ? (rdw >= 16.5 ? ' with marked anisocytosis (elevated RDW-CV)' : ' with mild anisocytosis (elevated RDW-CV)') : '';
+
+      if(hasAnemia){
+        const sev = hb < 7.0 ? 'Severe (critical)' : hb < 8.0 ? 'Severe' : hb < 10.0 ? 'Moderate' : 'Mild';
+        if(isMicro){
+          const morph = isHypo ? 'microcytic hypochromic' : 'microcytic';
+          let mentzerNote = '';
+          if(rbc !== null && rbc > 0){
+            const mentzer = mcv / rbc;
+            if(mentzer < 13 && (!hasAniso || rdw <= 15.0)){
+              mentzerNote = ` (Mentzer Index = ${mentzer.toFixed(1)} < 13, suggestive of thalassemia trait)`;
+              recs.push('Hb electrophoresis and iron profile are recommended to differentiate thalassemia trait from iron deficiency.');
+            }else{
+              mentzerNote = ` (Mentzer Index = ${mentzer.toFixed(1)}, consistent with iron deficiency pattern)`;
+              recs.push('Serum ferritin, serum iron, and TIBC correlation are recommended.');
+            }
+          }else{
+            recs.push('Iron studies (serum ferritin, iron, TIBC) are advised.');
+          }
+          lines.push(`• RBCs: ${sev} ${morph} anemia (Hb ${hb.toFixed(1)} g/dL, MCV ${mcv.toFixed(1)} fL)${anisoTxt}${mentzerNote}.`);
+        }else if(isMacro){
+          lines.push(`• RBCs: ${sev} macrocytic anemia (Hb ${hb.toFixed(1)} g/dL, MCV ${mcv.toFixed(1)} fL)${anisoTxt}.`);
+          recs.push('Vitamin B12, serum folate, reticulocyte count, and peripheral blood smear are recommended.');
+        }else{
+          lines.push(`• RBCs: ${sev} normocytic normochromic anemia (Hb ${hb.toFixed(1)} g/dL)${anisoTxt}.`);
+          recs.push('Correlate with reticulocyte count, inflammatory markers (CRP/ESR), renal function, and peripheral blood film.');
+        }
+      }else if((hb !== null && hb > hbMax) || (hct !== null && hct > hctMax)){
+        const detail = [hb !== null ? `Hb ${hb.toFixed(1)} g/dL` : '', hct !== null ? `HCT ${hct.toFixed(1)}%` : ''].filter(Boolean).join(', ');
+        lines.push(`• RBCs: Erythrocytosis / elevated red cell mass (${detail}); clinical correlation to exclude hemoconcentration, secondary hypoxia, or polycythemia is advised.`);
+      }else if(isMicro || isMacro || hasAniso){
+        const flags = [];
+        if(isMicro) flags.push(`microcytosis (MCV ${mcv.toFixed(1)} fL${isHypo ? ', hypochromia' : ''})`);
+        if(isMacro) flags.push(`macrocytosis (MCV ${mcv.toFixed(1)} fL)`);
+        if(hasAniso) flags.push(`anisocytosis (RDW ${rdw.toFixed(1)}%)`);
+        lines.push(`• RBCs: Adequate hemoglobin concentration with ${flags.join(' and ')}; consider early nutritional deficiency or carrier state correlation.`);
+      }else{
+        lines.push('• RBCs: Normocytic normochromic red blood cells with adequate hemoglobin concentration.');
+      }
+    }
+
+    // 2. WBCs & Differential Assessment (Relative + Absolute)
+    if(wbc !== null || anc !== null || alc !== null){
+      const wbcFindings = [];
+      if(wbc !== null && wbc > wbcMax){
+        wbcFindings.push(wbc >= 25 ? `marked leukocytosis (WBC ${wbc.toFixed(1)} ×10³/µL)` : `leukocytosis (WBC ${wbc.toFixed(1)} ×10³/µL)`);
+      }else if(wbc !== null && wbc < wbcMin){
+        wbcFindings.push(wbc < 2.0 ? `severe leukopenia (WBC ${wbc.toFixed(1)} ×10³/µL)` : `leukopenia (WBC ${wbc.toFixed(1)} ×10³/µL)`);
+      }
+      if(anc !== null){
+        if(anc < 0.5){
+          wbcFindings.push(`CRITICAL severe neutropenia (ANC ${anc.toFixed(2)} ×10³/µL)`);
+          recs.push('Urgent physician notification — severe neutropenia (ANC < 0.5 ×10³/µL) carries high infection risk.');
+        }else if(anc < ancMin){
+          wbcFindings.push(`absolute neutropenia (ANC ${anc.toFixed(2)} ×10³/µL)`);
+        }else if(anc > ancMax){
+          wbcFindings.push(`absolute neutrophilia (ANC ${anc.toFixed(2)} ×10³/µL, consistent with acute bacterial infection or inflammatory stress)`);
+        }
+      }else if(neut !== null && neut > (isChild ? 65 : 75)){
+        wbcFindings.push(`relative neutrophilia (${neut.toFixed(1)}%)`);
+      }
+      if(band !== null && band > 5){
+        wbcFindings.push(`left shift / bandemia (Band neutrophils ${band.toFixed(1)}%)`);
+      }
+      if(alc !== null){
+        if(alc > alcMax){
+          wbcFindings.push(`absolute lymphocytosis (ALC ${alc.toFixed(2)} ×10³/µL; correlate with viral etiology${!isChild ? ' or peripheral film if persistent' : ''})`);
+        }else if(alc < alcMin){
+          wbcFindings.push(`absolute lymphopenia (ALC ${alc.toFixed(2)} ×10³/µL)`);
+        }
+      }else if(lymph !== null && lymph > (isChild ? 55 : 45)){
+        wbcFindings.push(`relative lymphocytosis (${lymph.toFixed(1)}%)`);
+      }
+      if(aec !== null && aec > aecMax){
+        wbcFindings.push(`absolute eosinophilia (AEC ${aec.toFixed(2)} ×10³/µL; consider allergic/atopic or parasitic etiology)`);
+      }else if(aec === null && eos !== null && eos > 6){
+        wbcFindings.push(`relative eosinophilia (${eos.toFixed(1)}%)`);
+      }
+      if(amc !== null && amc > amcMax){
+        wbcFindings.push(`absolute monocytosis (AMC ${amc.toFixed(2)} ×10³/µL)`);
+      }
+      if(abc !== null && abc > abcMax){
+        wbcFindings.push(`basophilia (ABC ${abc.toFixed(2)} ×10³/µL)`);
+      }
+      if(nrbc !== null && nrbc > 0){
+        wbcFindings.push(`nucleated RBCs present (${nrbc}%) — manual blood film verification advised`);
+      }
+
+      if(wbcFindings.length){
+        const joined = wbcFindings.join('; ');
+        lines.push(`• WBCs: ${joined.charAt(0).toUpperCase() + joined.slice(1)}.`);
+      }else{
+        lines.push('• WBCs: Total and differential leukocytic counts (relative and absolute) are within normal physiological limits.');
+      }
+    }
+
+    // 3. Platelets Assessment
+    if(plt !== null){
+      if(plt < 50){
+        lines.push(`• Platelets: CRITICAL severe thrombocytopenia (PLT ${plt.toFixed(0)} ×10³/µL) — high bleeding risk.`);
+        recs.push('Manual peripheral blood smear confirmation is mandatory to rule out EDTA-induced pseudothrombocytopenia / platelet clumping.');
+      }else if(plt < pltMin){
+        const sevP = plt < 100 ? 'Moderate' : 'Mild';
+        lines.push(`• Platelets: ${sevP} thrombocytopenia (PLT ${plt.toFixed(0)} ×10³/µL)${mpv !== null && mpv > mpvMax ? ' with elevated MPV (large platelets)' : ''}.`);
+        recs.push('Peripheral blood film check is recommended to exclude platelet clumping.');
+      }else if(plt > pltMax){
+        const sevT = plt >= 600 ? 'Marked' : 'Mild';
+        lines.push(`• Platelets: ${sevT} thrombocytosis (PLT ${plt.toFixed(0)} ×10³/µL); correlate with reactive causes (iron deficiency, inflammation) vs primary myeloproliferative disorders.`);
+      }else{
+        lines.push(`• Platelets: Adequate in number and distribution${mpv !== null && mpv > mpvMax ? ' (slightly elevated MPV)' : ''}.`);
+      }
+    }
+
+    if(recs.length){
+      const uniqueRecs = Array.from(new Set(recs));
+      lines.push(`• Clinical Recommendation: ${uniqueRecs.join(' ')}`);
+    }
+    return lines.join('\n');
+  }
+
+  /**
+   * Generates clinically faithful 3-panel inline vector SVG CBC Histograms (WBC, RBC, PLT)
+   * dynamically shaped by the patient's actual CBC values (WBC/Diff%, MCV/RDW/RBC, PLT/MPV).
+   */
+  function buildCbcHistogramsSvgHTML(visit, patient){
+    if(!visit || !visit.results) return '';
+    const r = visit.results;
+    const p = patient || {};
+    const num = (code) => {
+      const parsed = parseClinicalNumericResult(r[code]);
+      return (parsed && !parsed.op) ? parsed.num : null;
+    };
+    const isChild = (p.ageUnit === 'Days' || p.ageUnit === 'Months' || (p.age !== '' && p.age !== null && p.age !== undefined && Number(p.age) < 14));
+    const hb    = num('HB');
+    const rbc   = num('RBC');
+    const hct   = num('HCT');
+    let mcv     = num('MCV');
+    if(mcv === null && hct !== null && rbc > 0) mcv = (hct * 10) / rbc;
+    const rdw   = num('RDW');
+    const wbc   = num('WBC');
+    const neut  = num('NEUT');
+    const lymph = num('LYMPH');
+    const mono  = num('MONO');
+    const eos   = num('EOS');
+    const baso  = num('BASO');
+    const plt   = num('PLT');
+    const mpv   = num('MPV');
+
+    if(wbc === null && mcv === null && rbc === null && hb === null && plt === null) return '';
+
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    const gauss = (x, mu, sig) => Math.exp(-0.5 * Math.pow((x - mu) / sig, 2));
+
+    const W = 210, H = 82, padL = 12, padR = 8, padT = 10, padB = 18;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+    const baseY = padT + plotH;
+
+    function buildCurvePath(xs, ys, xMin, xMax, yMax){
+      const pts = [];
+      for(let i = 0; i < xs.length; i++){
+        const px = padL + ((xs[i] - xMin) / (xMax - xMin)) * plotW;
+        const py = baseY - clamp(ys[i] / yMax, 0, 1) * plotH;
+        pts.push(`${px.toFixed(1)},${py.toFixed(1)}`);
+      }
+      const linePath = 'M ' + pts.join(' L ');
+      const areaPath = `${linePath} L ${(padL + plotW).toFixed(1)},${baseY.toFixed(1)} L ${padL.toFixed(1)},${baseY.toFixed(1)} Z`;
+      return { linePath, areaPath };
+    }
+
+    // ---- 1. WBC HISTOGRAM (30 - 400 fL) ----
+    const wbcXs = [];
+    for(let x = 30; x <= 400; x += 4) wbcXs.push(x);
+    const lPct = lymph !== null ? clamp(lymph, 2, 92) : 32;
+    const gPct = neut !== null ? clamp(neut, 2, 94) : 58;
+    const mRaw = (mono || 0) + (eos || 0) + (baso || 0);
+    const mPct = (mono !== null || eos !== null || baso !== null) ? clamp(mRaw, 2, 45) : clamp(100 - lPct - gPct, 4, 20);
+    const wbcScale = wbc !== null ? clamp(0.35 + (wbc / 10.5) * 0.65, 0.28, 1.15) : 0.78;
+    const wbcAbn = (wbc !== null && (wbc < (isChild ? 5 : 4) || wbc > (isChild ? 14.5 : 11)))
+      || (neut !== null && (neut < (isChild ? 30 : 40) || neut > (isChild ? 65 : 75)))
+      || (lymph !== null && (lymph < (isChild ? 25 : 20) || lymph > (isChild ? 55 : 45)));
+    const wbcStroke = wbcAbn ? '#dc2626' : '#0f766e';
+    const wbcFill   = wbcAbn ? 'rgba(220,38,38,.16)' : 'rgba(13,148,136,.16)';
+
+    const wbcYs = wbcXs.map(x => {
+      const lymH  = (lPct / 35) * 0.78 * gauss(x, 62, 13);
+      const midH  = (mPct / 14) * 0.36 * gauss(x, 124, 18);
+      const granH = (gPct / 60) * 0.92 * gauss(x, 228, 38);
+      return (lymH + midH + granH) * wbcScale;
+    });
+    const wbcRefYs = wbcXs.map(x => (0.72 * gauss(x, 62, 13) + 0.28 * gauss(x, 124, 18) + 0.88 * gauss(x, 228, 38)) * 0.82);
+    const wbcMaxY = Math.max(1.05, ...wbcYs);
+    const wbcCurve = buildCurvePath(wbcXs, wbcYs, 30, 400, wbcMaxY);
+    const wbcRef   = buildCurvePath(wbcXs, wbcRefYs, 30, 400, wbcMaxY);
+    const wbcX = (fl) => (padL + ((fl - 30) / 370) * plotW).toFixed(1);
+    const wbcTag = wbc === null ? 'WBC' : (wbc > (isChild ? 14.5 : 11) ? 'Leukocytosis' : (wbc < (isChild ? 5 : 4) ? 'Leukopenia' : 'Normal Dist.'));
+    const wbcSub = `${wbc !== null ? `WBC ${wbc.toFixed(1)}` : 'WBC —'} · N ${neut !== null ? neut.toFixed(0)+'%' : '—'} · L ${lymph !== null ? lymph.toFixed(0)+'%' : '—'}`;
+
+    // ---- 2. RBC HISTOGRAM (30 - 250 fL) ----
+    const rbcXs = [];
+    for(let x = 30; x <= 250; x += 2.5) rbcXs.push(x);
+    const effMcv = mcv !== null ? clamp(mcv, 52, 132) : 88;
+    const effRdw = rdw !== null ? clamp(rdw, 10, 26) : 13.0;
+    const rbcSig = clamp((effMcv * (effRdw / 100)) * 1.05, 7.5, 25);
+    const rbcScale = rbc !== null ? clamp(0.45 + (rbc / 5.0) * 0.55, 0.35, 1.05) : (hb !== null ? clamp(0.42 + (hb / 14.5) * 0.58, 0.35, 1.05) : 0.85);
+    const mcvLo = isChild ? 75 : 80, mcvHi = isChild ? 95 : 100;
+    const rbcAbn = (mcv !== null && (mcv < mcvLo || mcv > mcvHi)) || (rdw !== null && rdw > 14.5);
+    const rbcStroke = rbcAbn ? '#b91c1c' : '#2563eb';
+    const rbcFill   = rbcAbn ? 'rgba(185,28,28,.16)' : 'rgba(37,99,235,.15)';
+
+    const rbcYs = rbcXs.map(x => {
+      const skew = x > effMcv ? 1.15 : 0.92;
+      return gauss(x, effMcv, rbcSig * skew) * rbcScale;
+    });
+    const rbcRefYs = rbcXs.map(x => gauss(x, 89, 11.5) * 0.82);
+    const rbcCurve = buildCurvePath(rbcXs, rbcYs, 30, 250, 1.08);
+    const rbcRef   = buildCurvePath(rbcXs, rbcRefYs, 30, 250, 1.08);
+    const rbcX = (fl) => (padL + ((fl - 30) / 220) * plotW).toFixed(1);
+    const rbcTag = (mcv !== null && mcv < mcvLo)
+      ? (rdw !== null && rdw > 14.5 ? 'Microcytic · Wide RDW' : 'Left Shift (Micro)')
+      : (mcv !== null && mcv > mcvHi)
+        ? 'Right Shift (Macro)'
+        : (rdw !== null && rdw > 14.5 ? 'Anisocytosis' : 'Normocytic');
+    const rbcSub = `MCV ${mcv !== null ? mcv.toFixed(1)+' fL' : '—'} · RDW ${rdw !== null ? rdw.toFixed(1)+'%' : '—'}`;
+
+    // ---- 3. PLT HISTOGRAM (2 - 30 fL) ----
+    const pltXs = [];
+    for(let x = 2; x <= 30; x += 0.4) pltXs.push(x);
+    const effMpv = mpv !== null ? clamp(mpv, 5.5, 14.5) : 9.2;
+    const pltLo = 150, pltHi = isChild ? 450 : 400;
+    const pltScale = plt !== null ? clamp(0.24 + (plt / 280) * 0.72, 0.2, 1.05) : 0.78;
+    const pltAbn = (plt !== null && (plt < pltLo || plt > pltHi));
+    const pltStroke = pltAbn ? '#d97706' : '#7c3aed';
+    const pltFill   = pltAbn ? 'rgba(217,119,6,.18)' : 'rgba(124,58,237,.16)';
+
+    const muLog = Math.log(effMpv) + 0.14;
+    const sigLog = 0.44;
+    const rawPlt = pltXs.map(x => {
+      const z = (Math.log(Math.max(1.2, x)) - muLog) / sigLog;
+      return Math.exp(-0.5 * z * z) / Math.max(1.2, x);
+    });
+    const rawPltMax = Math.max(0.001, ...rawPlt);
+    const pltYs = rawPlt.map(v => (v / rawPltMax) * pltScale);
+    const pltCurve = buildCurvePath(pltXs, pltYs, 2, 30, 1.06);
+    const pltX = (fl) => (padL + ((fl - 2) / 28) * plotW).toFixed(1);
+    const pltTag = plt === null ? 'PLT' : (plt < pltLo ? 'Low PLT' : (plt > pltHi ? 'High PLT' : 'Normal Curve'));
+    const pltSub = `PLT ${plt !== null ? plt.toFixed(0) : '—'} · MPV ${mpv !== null ? mpv.toFixed(1)+' fL' : '—'}`;
+
+    const mkPanel = (title, tag, abn, sub, svgInner) => `
+      <div class="cbc-hist-card${abn ? ' is-abn' : ''}">
+        <div class="cbc-hist-hdr">
+          <span class="cbc-hist-title">${esc(title)}</span>
+          <span class="cbc-hist-tag ${abn ? 'abn' : 'ok'}">${esc(tag)}</span>
+        </div>
+        <svg viewBox="0 0 ${W} ${H}" class="cbc-hist-svg" role="img" aria-label="${esc(title)} Histogram">
+          ${svgInner}
+        </svg>
+        <div class="cbc-hist-sub">${esc(sub)}</div>
+      </div>`;
+
+    const axisLine = `<line x1="${padL}" y1="${baseY}" x2="${W - padR}" y2="${baseY}" stroke="#cbd5e1" stroke-width="1"/>
+      <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${baseY}" stroke="#cbd5e1" stroke-width="1"/>`;
+
+    const wbcSvg = `
+      ${axisLine}
+      <line x1="${wbcX(95)}" y1="${padT}" x2="${wbcX(95)}" y2="${baseY}" stroke="#94a3b8" stroke-dasharray="2,2" stroke-width="0.8"/>
+      <line x1="${wbcX(160)}" y1="${padT}" x2="${wbcX(160)}" y2="${baseY}" stroke="#94a3b8" stroke-dasharray="2,2" stroke-width="0.8"/>
+      <path d="${wbcRef.linePath}" fill="none" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="3,2"/>
+      <path d="${wbcCurve.areaPath}" fill="${wbcFill}"/>
+      <path d="${wbcCurve.linePath}" fill="none" stroke="${wbcStroke}" stroke-width="1.8" stroke-linejoin="round"/>
+      <text x="${wbcX(62)}" y="${padT + 7}" font-size="7" fill="#64748b" text-anchor="middle" font-weight="700">Lym</text>
+      <text x="${wbcX(126)}" y="${padT + 7}" font-size="7" fill="#64748b" text-anchor="middle" font-weight="700">Mid</text>
+      <text x="${wbcX(235)}" y="${padT + 7}" font-size="7" fill="#64748b" text-anchor="middle" font-weight="700">Gran</text>
+      <text x="${wbcX(50)}" y="${H - 4}" font-size="7" fill="#64748b" text-anchor="middle">50</text>
+      <text x="${wbcX(150)}" y="${H - 4}" font-size="7" fill="#64748b" text-anchor="middle">150</text>
+      <text x="${wbcX(300)}" y="${H - 4}" font-size="7" fill="#64748b" text-anchor="middle">300</text>
+      <text x="${W - padR}" y="${H - 4}" font-size="7" fill="#64748b" text-anchor="end">fL</text>`;
+
+    const rbcSvg = `
+      <rect x="${rbcX(mcvLo)}" y="${padT}" width="${(Number(rbcX(mcvHi)) - Number(rbcX(mcvLo))).toFixed(1)}" height="${plotH}" fill="rgba(16,185,129,.09)"/>
+      ${axisLine}
+      <line x1="${rbcX(effMcv)}" y1="${padT}" x2="${rbcX(effMcv)}" y2="${baseY}" stroke="${rbcStroke}" stroke-dasharray="2,2" stroke-width="0.9" opacity="0.7"/>
+      <path d="${rbcRef.linePath}" fill="none" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="3,2"/>
+      <path d="${rbcCurve.areaPath}" fill="${rbcFill}"/>
+      <path d="${rbcCurve.linePath}" fill="none" stroke="${rbcStroke}" stroke-width="1.8" stroke-linejoin="round"/>
+      <text x="${rbcX(50)}" y="${H - 4}" font-size="7" fill="#64748b" text-anchor="middle">50</text>
+      <text x="${rbcX(100)}" y="${H - 4}" font-size="7" fill="#64748b" text-anchor="middle">100</text>
+      <text x="${rbcX(150)}" y="${H - 4}" font-size="7" fill="#64748b" text-anchor="middle">150</text>
+      <text x="${rbcX(200)}" y="${H - 4}" font-size="7" fill="#64748b" text-anchor="middle">200</text>
+      <text x="${W - padR}" y="${H - 4}" font-size="7" fill="#64748b" text-anchor="end">fL</text>`;
+
+    const pltSvg = `
+      ${axisLine}
+      <line x1="${pltX(20)}" y1="${padT}" x2="${pltX(20)}" y2="${baseY}" stroke="#94a3b8" stroke-dasharray="2,2" stroke-width="0.8"/>
+      <path d="${pltCurve.areaPath}" fill="${pltFill}"/>
+      <path d="${pltCurve.linePath}" fill="none" stroke="${pltStroke}" stroke-width="1.8" stroke-linejoin="round"/>
+      <text x="${pltX(5)}" y="${H - 4}" font-size="7" fill="#64748b" text-anchor="middle">5</text>
+      <text x="${pltX(10)}" y="${H - 4}" font-size="7" fill="#64748b" text-anchor="middle">10</text>
+      <text x="${pltX(20)}" y="${H - 4}" font-size="7" fill="#64748b" text-anchor="middle">20</text>
+      <text x="${W - padR}" y="${H - 4}" font-size="7" fill="#64748b" text-anchor="end">30 fL</text>`;
+
+    return `<div class="cbc-hist-strip">
+      ${mkPanel('WBC Histogram', wbcTag, wbcAbn, wbcSub, wbcSvg)}
+      ${mkPanel('RBC Histogram', rbcTag, rbcAbn, rbcSub, rbcSvg)}
+      ${mkPanel('PLT Histogram', pltTag, pltAbn, pltSub, pltSvg)}
+    </div>`;
+  }
+
   AAHL.clinical = Object.freeze({
     BC_TESTS,
     BC_VIRSET,
@@ -839,6 +1241,8 @@
     bcApplyTestsFromSegment,
     parseBlockchainSpatialPages,
     parseBlockchainRequestText,
-    arabicMoneyWords
+    arabicMoneyWords,
+    generateSmartCbcComment,
+    buildCbcHistogramsSvgHTML
   });
 })(typeof globalThis !== 'undefined' ? globalThis : window);

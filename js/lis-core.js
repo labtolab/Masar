@@ -19,7 +19,7 @@
   const DEFAULT_CATALOG = Array.isArray(window.AAHL_DEFAULT_CATALOG) ? window.AAHL_DEFAULT_CATALOG : [];
 
   const BUNDLES = [
-    {id:'CBC', name:'CBC 5-Part Diff', sub:'16 parameters + Abs.', price:150, codes:['HB','RBC','HCT','MCV','MCH','MCHC','RDW','PLT','MPV','WBC','NEUT','LYMPH','MONO','EOS','BASO','NRBC']},
+    {id:'CBC', name:'CBC 5-Part Diff', sub:'21 parameters (Rel. + Abs. Diff)', price:150, codes:['HB','RBC','HCT','MCV','MCH','MCHC','RDW','PLT','MPV','WBC','NEUT','LYMPH','MONO','EOS','BASO','NRBC','ANC','ALC','AMC','AEC','ABC']},
     {id:'LFT', name:'Liver Function (LFT)', sub:'ALT, AST, ALP, Bil, Alb, Glob, Ratios', price:360, codes:['ALT','AST','DERITIS','ALP','TBIL','DBIL','IBIL','TP','ALB','GLOB','AGR']},
     {id:'KFT', name:'Kidney Function (KFT)', sub:'Urea, Creat, Uric', price:190, codes:['UREA','CREAT','URIC']},
     {id:'LIPID', name:'Lipid Profile', sub:'Chol, TG, HDL, LDL, VLDL, Non-HDL & Ratios', price:240, codes:['CHOL','TG','HDL','LDL','VLDL','NONHDL','CHOLHDL','LDLHDL','TGHDL']},
@@ -41,7 +41,7 @@
     {id:'ACR_P', name:'Albumin / Creatinine Ratio (ACR)', sub:'Urine Albumin + Urine Creat + ACR (mg Alb/g Creat)', price:220, codes:['MALB','UCREAT','ACR']},
     {id:'UPCR_P', name:'Protein / Creatinine Ratio (UPCR)', sub:'Urine Protein + Urine Creat + UPCR (mg Prot/g Creat)', price:160, codes:['UPROT','UCREAT','UPCR']}
   ,
-    {"id": "PREMARITAL", "name": "Pre-Marital & Viral Screen", "sub": "CBC, ABO, HBsAg, HCV, HIV, VDRL, RBS", "codes": ["HB", "RBC", "HCT", "MCV", "MCH", "MCHC", "RDW", "PLT", "MPV", "WBC", "NEUT", "LYMPH", "MONO", "EOS", "BASO", "NRBC", "ABO", "HBSAG", "HCV", "HIV", "VDRL", "RBS"], "price": 650},
+    {"id": "PREMARITAL", "name": "Pre-Marital & Viral Screen", "sub": "CBC, ABO, HBsAg, HCV, HIV, VDRL, RBS", "codes": ["HB", "RBC", "HCT", "MCV", "MCH", "MCHC", "RDW", "PLT", "MPV", "WBC", "NEUT", "LYMPH", "MONO", "EOS", "BASO", "NRBC", "ANC", "ALC", "AMC", "AEC", "ABC", "ABO", "HBSAG", "HCV", "HIV", "VDRL", "RBS"], "price": 650},
     {"id": "HEP_B_P", "name": "Hepatitis B Complete Profile", "sub": "HBsAg, HBeAg, Anti-HBe, Anti-HBc IgM/Total, Anti-HBs", "codes": ["HBSAG", "HBEAG", "HBEAB", "HBC_M", "HBC_T", "HBSAB"], "price": 1150},
     {"id": "ANTIPHOS", "name": "Antiphospholipid Profile", "sub": "Lupus Anticoagulant, ACLA IgG/IgM, B2GP IgG/IgM", "codes": ["LUPUS", "ACLA_G", "ACLA_M", "B2GP_G", "B2GP_M"], "price": 1350},
     {"id": "CELIAC_P", "name": "Celiac Disease Profile", "sub": "Anti-tTG IgA, Anti-tTG IgG, Total IgA", "codes": ["TTG_A", "TTG_G", "IGA_TOT"], "price": 780},
@@ -272,7 +272,9 @@
     return { op: m[1] || '', num };
   }
 
-  const CBC_COLLAPSE_CODES = new Set(['HB','RBC','HCT','MCV','MCH','MCHC','RDW','PLT','MPV','WBC','NEUT','LYMPH','MONO','EOS','BASO','NRBC','MENTZ']);
+  const CBC_LEGACY_16 = ['HB','RBC','HCT','MCV','MCH','MCHC','RDW','PLT','MPV','WBC','NEUT','LYMPH','MONO','EOS','BASO','NRBC'];
+  const CBC_ABS_5 = ['ANC','ALC','AMC','AEC','ABC'];
+  const CBC_COLLAPSE_CODES = new Set([...CBC_LEGACY_16, ...CBC_ABS_5, 'BAND','SEG','ABAND','ASEG','MENTZ']);
   function collapseCbcTestDisplay(testCodes, map, opts){
     const codes = Array.isArray(testCodes) ? testCodes : [];
     const useName = !!(opts && opts.useName);
@@ -282,7 +284,7 @@
     const cbcSet = new Set(cbcBundle ? cbcBundle.codes : Array.from(CBC_COLLAPSE_CODES));
     CBC_COLLAPSE_CODES.forEach(c => cbcSet.add(c));
     const cbcHits = codes.filter(c => cbcSet.has(c));
-    const hasFullCbc = (cbcBundle && cbcBundle.codes.every(c => codes.includes(c))) || cbcHits.length >= 5;
+    const hasFullCbc = (cbcBundle && cbcBundle.codes.every(c => codes.includes(c))) || CBC_LEGACY_16.every(c => codes.includes(c)) || cbcHits.length >= 5;
     const labels = [];
     let cbcInserted = false;
     codes.forEach(c => {
@@ -391,9 +393,11 @@
     // Match multi-test bundles largest-first so panels like CBC/LFT/LIPID use bundle pricing
     const sortedBundles = BUNDLES.filter(b => !isBundleDisabledForPartner(b.id, partnerId)).sort((a,b)=>b.codes.length - a.codes.length);
     sortedBundles.forEach(b=>{
-      if(b.codes.length > 0 && b.codes.every(c=>codeSet.has(c) && !covered.has(c))){
+      const reqCodes = b.id === 'CBC' ? CBC_LEGACY_16 : b.codes;
+      if(reqCodes.length > 0 && reqCodes.every(c=>codeSet.has(c) && !covered.has(c))){
         total += getEffectiveBundlePrice(b, partnerId);
         b.codes.forEach(c=>covered.add(c));
+        reqCodes.forEach(c=>covered.add(c));
       }
     });
     codeSet.forEach(c=>{
@@ -3155,7 +3159,7 @@
     const q = (document.getElementById('catPickSearch').value||'').trim().toLowerCase();
     const dept = document.getElementById('catPickDept').value;
     // Consolidate CBC: ONLY CBC (full panel), HB, PLT, and WBC/TLC are selectable in Reception.
-    const CBC_HIDDEN_SUBS = new Set(['RBC','HCT','MCV','MCH','MCHC','RDW','MPV','NEUT','LYMPH','MONO','EOS','BASO','NRBC','MENTZ']);
+    const CBC_HIDDEN_SUBS = new Set(['RBC','HCT','MCV','MCH','MCHC','RDW','MPV','NEUT','LYMPH','MONO','EOS','BASO','NRBC','ANC','ALC','AMC','AEC','ABC','ABAND','ASEG','MENTZ']);
     const activeBundles = BUNDLES.filter(b => !isBundleDisabledForPartner(b.id));
     const matchingBundles = activeBundles.filter(b => {
       if(!q){
@@ -3175,7 +3179,7 @@
         <div class="cat-pick-left">
           <input type="checkbox" ${picked?'checked':''} tabindex="-1">
           <div>
-            <div style="font-weight:800;font-size:13.5px;color:var(--navy)">${isCbc ? '🩸 Complete Blood Count (CBC — 16 Parameters)' : '⚡ ' + esc(b.name)} <span style="font-size:10.5px;background:rgba(14,159,142,.15);color:var(--teal-dark);padding:1px 6px;border-radius:999px;font-weight:800">Profile · ${b.codes.length} تحاليل</span></div>
+            <div style="font-weight:800;font-size:13.5px;color:var(--navy)">${isCbc ? '🩸 Complete Blood Count (CBC — Rel. + Abs. Diff)' : '⚡ ' + esc(b.name)} <span style="font-size:10.5px;background:rgba(14,159,142,.15);color:var(--teal-dark);padding:1px 6px;border-radius:999px;font-weight:800">Profile · ${b.codes.length} تحاليل</span></div>
             <div style="font-size:11.5px;color:var(--muted)">${esc(b.sub || '')}</div>
           </div>
         </div>
@@ -3386,10 +3390,23 @@
     const r = visit.results;
     const num = c => { const p = parseClinicalNumericResult(r[c]); return (p && !p.op) ? p.num : null; };
     const pat = optPatient || (visit.patientId ? getPatient(visit.patientId) : null);
-    // Hematology CBC indices
+    // Hematology CBC indices & Absolute Differential Counts (from WBC × Relative %)
     if(visit.tests.includes('MCV') && num('HCT')!==null && num('RBC')>0) r.MCV = ((num('HCT')*10)/num('RBC')).toFixed(1);
     if(visit.tests.includes('MCH') && num('HB')!==null && num('RBC')>0) r.MCH = ((num('HB')*10)/num('RBC')).toFixed(1);
     if(visit.tests.includes('MCHC') && num('HB')!==null && num('HCT')>0) r.MCHC = ((num('HB')*100)/num('HCT')).toFixed(1);
+    if(num('WBC') !== null && num('WBC') >= 0){
+      const wbcV = num('WBC');
+      const absPairs = [
+        ['ANC','NEUT'], ['ALC','LYMPH'], ['AMC','MONO'], ['AEC','EOS'], ['ABC','BASO'],
+        ['ABAND','BAND'], ['ASEG','SEG']
+      ];
+      absPairs.forEach(([absCode, relCode]) => {
+        const relV = num(relCode);
+        if(visit.tests.includes(absCode) && relV !== null && relV >= 0){
+          r[absCode] = ((wbcV * relV) / 100).toFixed(2);
+        }
+      });
+    }
     // Lipids
     // Coagulation: PT (sec) + Control + ISI -> Calibrated PT/INR/Conc% Lookup (Bio Genius 582-row curve + ISI fallback)
     if(visit.tests.includes('PT') && num('PT')!==null && num('PT')>0){
@@ -3580,6 +3597,15 @@
         let hIdx = visit.tests.indexOf('HOMAIR');
         if(!visit.tests.includes('FBS')){ visit.tests.splice(hIdx, 0, 'FBS'); hIdx++; changed = true; }
         if(!visit.tests.includes('INS')){ visit.tests.splice(hIdx, 0, 'INS'); changed = true; }
+      }
+      // Ensure unapproved CBC differential visits include all 5 Absolute Differential Count boxes (ANC, ALC, AMC, AEC, ABC)
+      if(visit.status !== 'approved' && visit.tests.includes('WBC') && visit.tests.includes('NEUT') && visit.tests.includes('LYMPH')){
+        const missingAbs = CBC_ABS_5.filter(c => !visit.tests.includes(c));
+        if(missingAbs.length){
+          const anchor = Math.max(visit.tests.indexOf('NRBC'), visit.tests.indexOf('BASO'), visit.tests.indexOf('NEUT'));
+          visit.tests.splice(anchor + 1, 0, ...missingAbs);
+          changed = true;
+        }
       }
       if(changed){ runAutoFormulas(visit); saveState(); }
     }
@@ -3790,6 +3816,11 @@
         }
         return false;
       }).length;
+      const isHemaCbcDept = (dept === 'Hematology' && tests.some(t => ['WBC','HB','MCV','PLT','RBC'].includes(t.code)));
+      const benchHistHtml = isHemaCbcDept && window.AAHL && window.AAHL.clinical && typeof window.AAHL.clinical.buildCbcHistogramsSvgHTML === 'function'
+        ? `<div class="bench-cbc-hist-wrap" id="benchCbcHistSlot">${window.AAHL.clinical.buildCbcHistogramsSvgHTML(visit, patient)}</div>`
+        : '';
+      const autoNoteLbl = isHemaCbcDept ? tUI('⚡ Auto CBC Comment', '⚡ كومنت CBC احترافي') : tUI('⚡ Auto-Generate Clinical Note', '⚡ توليد ملاحظة طبية تلقائياً');
       return `
         <div class="dept-block">
           <div class="dept-hdr">
@@ -3800,12 +3831,13 @@
             </div>
           </div>
           ${body}
+          ${benchHistHtml}
           <div class="bench-note-box">
             <div class="bench-note-hdr">
               <label>Clinical Notes (prints in green box on A4 report)</label>
-              <button type="button" class="btn-soft btn-sm" data-auto-note="${esc(dept)}">⚡ Auto-Generate Clinical Note</button>
+              <button type="button" class="btn-soft btn-sm" data-auto-note="${esc(dept)}">${autoNoteLbl}</button>
             </div>
-            <textarea rows="2" data-dept-note="${esc(dept)}" placeholder="Optional clinical assessment / comment for ${esc(dept)}...">${esc(curNote)}</textarea>
+            <textarea rows="3" data-dept-note="${esc(dept)}" placeholder="Optional clinical assessment / comment for ${esc(dept)}...">${esc(curNote)}</textarea>
             ${buildNoteSnippetsBarHTML(dept)}
           </div>
         </div>
@@ -4042,6 +4074,7 @@
           <td>${st.last ? fmtShortDate(st.last.createdAt) : '—'}</td>
           <td style="display:flex;gap:6px;flex-wrap:wrap">
             <button type="button" class="btn-soft btn-sm" data-action="open-history" data-pid="${p.id}">View History</button>
+            ${st.count >= 2 ? `<button type="button" class="btn-teal btn-sm" data-open-cumulative="${esc(p.id)}" title="طباعة تقرير المقارنة التاريخية (4 زيارات في ورقة A4)">📑 ${tUI('Compare A4','مقارنة A4')}</button>` : ''}
             <button type="button" class="btn-outline btn-sm" data-action="new-visit-for" data-pid="${p.id}">+ New Visit</button>
           </td>
         </tr>
@@ -4142,13 +4175,18 @@
     if(!highs.length && !lows.length && !norms.length) return '';
     const lines = [];
     if(dept==='Hematology'){
-      if(highs.length || lows.length){
+      const smartCbc = (window.AAHL && window.AAHL.clinical && typeof window.AAHL.clinical.generateSmartCbcComment === 'function')
+        ? window.AAHL.clinical.generateSmartCbcComment(visit, patient, map, resolveTestSpec)
+        : '';
+      if(smartCbc){
+        lines.push(smartCbc);
+      }else if(highs.length || lows.length){
         const parts = [];
         if(lows.length) parts.push(`decreased ${lows.join(', ')}`);
         if(highs.length) parts.push(`elevated ${highs.join(', ')}`);
-        lines.push(`• Complete Blood Count Assessment: Notable findings include ${parts.join(' and ')}; clinical correlation is advised.`);
+        lines.push(`• Hematology Assessment: Notable findings include ${parts.join(' and ')}; clinical correlation is advised.`);
       }else{
-        lines.push(`• Complete Blood Count Assessment: Haemoglobin, red cell indices, platelet count, and total/differential leucocytic counts are all within normal reference intervals.`);
+        lines.push(`• Hematology Assessment: Tested hematology parameters are within normal reference intervals.`);
       }
     }else if(dept==='Immunology & Hormones' && tests.some(t=>t.cycleDependent)){
       lines.push(`• Hormonal Profile Assessment: Results (${norms.concat(highs,lows).join(', ')}) should be correlated with the exact menstrual cycle day and clinical evaluation.`);
@@ -4553,7 +4591,9 @@
           let flagHTML = `<span class="a4-flag-norm">Normal</span>`;
           let resCellCls = '';
 
-          if(t.absRef && hasVal && !isNaN(wbcVal) && !isNaN(parseFloat(rawVal))){
+          const absCodeByRel = { NEUT:'ANC', LYMPH:'ALC', MONO:'AMC', EOS:'AEC', BASO:'ABC' };
+          const hasExplicitAbsRow = !!(absCodeByRel[t.code] && stdRegTests.some(x => x.code === absCodeByRel[t.code]));
+          if(t.absRef && !hasExplicitAbsRow && hasVal && !isNaN(wbcVal) && !isNaN(parseFloat(rawVal))){
             const pct = parseFloat(rawVal);
             const abs = ((pct / 100) * wbcVal);
             resDisplay = `${pct.toFixed(1)}% &nbsp;|&nbsp; ${abs.toFixed(2)}`;
@@ -4721,6 +4761,11 @@
       }).filter(Boolean).join('\n');
       const repDate = new Date(visit.approvedAt || visit.createdAt).toLocaleDateString('en-GB');
 
+      const pageHasCbc = stdRegTests.some(t => ['WBC','HB','MCV','PLT','RBC'].includes(t.code));
+      const cbcHistogramsHTML = (pageHasCbc && state.settings.showCbcHistograms !== false && window.AAHL && window.AAHL.clinical && typeof window.AAHL.clinical.buildCbcHistogramsSvgHTML === 'function')
+        ? window.AAHL.clinical.buildCbcHistogramsSvgHTML(visit, patient)
+        : '';
+
       return `
         <div class="a4-page">
           <div class="a4-banner">
@@ -4766,6 +4811,8 @@
 
           ${structHTML}
 
+          ${cbcHistogramsHTML}
+
           ${combinedNotes ? `
             <div class="a4-notes-box">
               <div class="a4-notes-title">${esc(meta.notesTitle)}</div>
@@ -4810,6 +4857,8 @@
     if(!keepOpen){ rlPanelOpen = true; rlSelectedKeys.clear(); }
 
     const { pagesHTML, totalPages, units, maxPage } = buildVisitA4PagesHTML(visit);
+    const ptVisitsCount = (state.visits || []).filter(x => x && x.patientId === visit.patientId).length;
+    const visitHasCbc = Array.isArray(visit.tests) && visit.tests.some(c => ['WBC','HB','MCV','PLT','RBC'].includes(c));
 
     // Build Design 3 + ↑/↓ Reorder Designer HTML
     let pageBtns = '';
@@ -4834,6 +4883,8 @@
           <button type="button" class="btn-soft btn-sm" id="rlMergeAllBtn">دمج في ورقة 1</button>
           <button type="button" class="btn-outline btn-sm" id="rlAutoDeptBtn">حسب القسم</button>
           <button type="button" class="btn-outline btn-sm" id="rlToggleDeltaBtn" title="Toggle previous result comparison on report">Δ Prev: ${state.settings.showDeltaOnReport!==false?'ON':'OFF'}</button>
+          ${visitHasCbc ? `<button type="button" class="btn-outline btn-sm" id="rlToggleHistBtn" title="إظهار أو إخفاء الـ CBC Histograms في التقرير">📊 Histograms: ${state.settings.showCbcHistograms!==false?'ON':'OFF'}</button>` : ''}
+          ${ptVisitsCount >= 2 ? `<button type="button" class="btn-primary btn-sm" data-open-cumulative="${esc(visit.patientId)}" data-cum-back-visit="${esc(visit.id)}" title="طباعة تقرير مقارنة تاريخية لآخر 4 زيارات في ورقة A4 واحدة">📑 مقارنة تاريخية (${Math.min(4, ptVisitsCount)} زيارات)</button>` : ''}
           <button type="button" class="btn-amber-soft btn-sm" id="rlToggleBtn">${rlPanelOpen ? 'إخفاء المنظم ▲' : 'تخصيص الورق ▾'}</button>
         </div>
       </div>
@@ -5019,16 +5070,254 @@
     openModal('labelModal');
   }
 
+  function buildCumulativeHistoryReportHTML(patientId, visitIds){
+    const patient = getPatient(patientId);
+    const map = getCatalogMap();
+    const allPtVisits = (state.visits || [])
+      .filter(v => v && v.patientId === patientId)
+      .sort((a, b) => (Date.parse(b.createdAt || '') || 0) - (Date.parse(a.createdAt || '') || 0));
+
+    let chosen = [];
+    if(Array.isArray(visitIds) && visitIds.length){
+      const wantSet = new Set(visitIds);
+      chosen = allPtVisits.filter(v => wantSet.has(v.id)).slice(0, 4);
+    }else{
+      chosen = allPtVisits.slice(0, 4);
+    }
+    // Display chronologically left -> right (oldest -> latest) so clinical trend reads naturally
+    chosen.sort((a, b) => (Date.parse(a.createdAt || '') || 0) - (Date.parse(b.createdAt || '') || 0));
+    if(!chosen.length) return { pagesHTML: '', visitCount: 0, rowCount: 0, chosen: [] };
+
+    const deptOrder = ['Hematology','Clinical Chemistry','Immunology & Hormones','Clinical Pathology','Molecular Biology & PCR','Microbiology'];
+    const seenCodes = new Set();
+    const allCodes = [];
+    chosen.forEach(v => {
+      (v.tests || []).forEach(c => {
+        if(!c || seenCodes.has(c) || !map[c]) return;
+        if(v.hiddenTests && v.hiddenTests[c]) return;
+        // Include test if at least one selected visit has a result value (or if total tests are few)
+        const hasAnyRes = chosen.some(cv => {
+          const val = cv.results && cv.results[c];
+          if(val && typeof val === 'object') return Object.values(val).some(x => String(x || '').trim() !== '');
+          return val !== undefined && val !== null && String(val).trim() !== '';
+        });
+        if(hasAnyRes){
+          seenCodes.add(c);
+          allCodes.push(c);
+        }
+      });
+    });
+
+    const rowsByDept = new Map();
+    allCodes.forEach(code => {
+      const t = map[code];
+      const dept = (t && t.dept) || 'Other';
+      if(!rowsByDept.has(dept)) rowsByDept.set(dept, []);
+      rowsByDept.get(dept).push(t);
+    });
+    const orderedDepts = Array.from(rowsByDept.keys()).sort((a, b) => {
+      const ia = deptOrder.indexOf(a), ib = deptOrder.indexOf(b);
+      return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+    });
+
+    const flatEntries = [];
+    orderedDepts.forEach(dept => {
+      flatEntries.push({ type: 'dept', dept });
+      rowsByDept.get(dept).forEach(t => flatEntries.push({ type: 'test', test: t }));
+    });
+
+    // Paginate cleanly (up to 24 entries per A4 page)
+    const MAX_PER_PAGE = 24;
+    const chunks = [];
+    for(let i = 0; i < flatEntries.length; i += MAX_PER_PAGE){
+      const slice = flatEntries.slice(i, i + MAX_PER_PAGE);
+      if(slice.length && slice[0].type === 'test'){
+        const parentDept = slice[0].test.dept || 'Other';
+        slice.unshift({ type: 'dept', dept: parentDept + ' (Cont.)' });
+      }
+      chunks.push(slice);
+    }
+    if(!chunks.length) chunks.push([]);
+
+    const latestVisit = chosen[chosen.length - 1];
+    const dateSpan = chosen.length > 1
+      ? `${new Date(chosen[0].createdAt || Date.now()).toLocaleDateString('en-GB')} → ${new Date(latestVisit.createdAt || Date.now()).toLocaleDateString('en-GB')}`
+      : new Date(latestVisit.createdAt || Date.now()).toLocaleDateString('en-GB');
+
+    const totalPages = chunks.length;
+    const pagesHTML = chunks.map((entries, pIdx) => {
+      const bodyRows = entries.map(ent => {
+        if(ent.type === 'dept'){
+          return `<tr class="a4-subgrp"><td colspan="${2 + chosen.length}">${esc(ent.dept.toUpperCase())}</td></tr>`;
+        }
+        const t = ent.test;
+        const spec = resolveTestSpec(t, patient, latestVisit);
+        let prevValForTrend = null;
+        const cells = chosen.map((v, vi) => {
+          const rawVal = v.results ? v.results[t.code] : undefined;
+          const isLatestCol = vi === chosen.length - 1;
+          if(rawVal === undefined || rawVal === null || rawVal === ''){
+            return `<td class="cum-val-cell empty${isLatestCol ? ' is-latest' : ''}">—</td>`;
+          }
+          if(typeof rawVal === 'object'){
+            return `<td class="cum-val-cell${isLatestCol ? ' is-latest' : ''}">Done</td>`;
+          }
+          const fl = evalFlag(rawVal, t, patient, v);
+          const cls = fl === 'CRIT' ? 'crit' : (fl === 'HIGH' || fl === 'ABNORMAL' ? 'hi' : (fl === 'LOW' ? 'lo' : 'ok'));
+          let trendHtml = '';
+          if(prevValForTrend !== null && t.type === 'numeric'){
+            const di = calcDeltaInfo(rawVal, prevValForTrend);
+            if(di){
+              const tCls = di.dir === 'up' ? 'up' : (di.dir === 'down' ? 'dn' : 'eq');
+              trendHtml = `<span class="cum-trend ${tCls}" title="${esc(di.label)}">${di.arrow}</span>`;
+            }
+          }
+          prevValForTrend = rawVal;
+          const flagTag = fl === 'CRIT' ? '<span class="cum-fl crit">!</span>' : (fl === 'HIGH' ? '<span class="cum-fl hi">H</span>' : (fl === 'LOW' ? '<span class="cum-fl lo">L</span>' : ''));
+          return `<td class="cum-val-cell ${cls}${isLatestCol ? ' is-latest' : ''}"><span>${esc(rawVal)}</span>${flagTag}${trendHtml}</td>`;
+        }).join('');
+
+        return `<tr>
+          <td>
+            <div class="a4-t-name">${esc(spec.name)}</div>
+            ${spec.unit ? `<div class="a4-t-method">${esc(spec.unit)}</div>` : ''}
+          </td>
+          ${cells}
+          <td class="a4-ref-cell" style="font-size:10.5px">${esc(spec.refText || '—').replace(/\n/g, '<br>')}</td>
+        </tr>`;
+      }).join('');
+
+      const colHeaders = chosen.map((v, vi) => {
+        const isLatest = vi === chosen.length - 1;
+        const dtStr = new Date(v.createdAt || Date.now()).toLocaleDateString('en-GB');
+        return `<th class="cum-col-th${isLatest ? ' is-latest' : ''}">
+          <div>${esc(dtStr)}</div>
+          <div class="cum-col-vid">${esc(v.id)}${isLatest ? ' ★' : ''}</div>
+        </th>`;
+      }).join('');
+
+      return `
+        <div class="a4-page cum-a4-page">
+          <div class="a4-banner">
+            <div class="a4-brand-row">
+              ${(state.settings.logoDataUrl || window.AAHL_OFFICIAL_LOGO_URL) ? `<img src="${state.settings.logoDataUrl || window.AAHL_OFFICIAL_LOGO_URL}" class="a4-logo-img" alt="AAHL LAB Logo">` : ''}
+              <div class="a4-b-left">
+                <h2>${esc((state.settings.labName||'AAHL LAB').toUpperCase())} &mdash; CLINICAL DIAGNOSTIC LABORATORY</h2>
+                <div class="a4-b-dept">CUMULATIVE LONGITUDINAL COMPARISON REPORT</div>
+                <div class="a4-b-sub">Multi-Visit Clinical Trend Analysis (${chosen.length} Visit${chosen.length>1?'s':''}) &bull; ISO 15189</div>
+              </div>
+            </div>
+            <div class="a4-badge-final">TREND<br>COMPARISON</div>
+          </div>
+
+          <div class="a4-demo-card">
+            <div class="a4-demo-item"><div class="lbl">PATIENT NAME</div><div class="val" dir="auto">${esc(patient.name)}</div></div>
+            <div class="a4-demo-item"><div class="lbl">PATIENT ID</div><div class="val">${esc(patient.id)}</div></div>
+            <div class="a4-demo-item"><div class="lbl">AGE / GENDER</div><div class="val">${esc(patient.age)} ${esc(patient.ageUnit)} ${esc(patient.sex)}</div></div>
+            <div class="a4-demo-item"><div class="lbl">VISITS COMPARED</div><div class="val">${chosen.length} Visit(s)</div></div>
+            <div class="a4-demo-item"><div class="lbl">DATE RANGE</div><div class="val">${esc(dateSpan)}</div></div>
+            <div class="a4-demo-item"><div class="lbl">GENERATED</div><div class="val">${new Date().toLocaleDateString('en-GB')}</div></div>
+          </div>
+
+          <div class="a4-sec-bar">SIDE-BY-SIDE HISTORICAL RESULTS COMPARISON (OLDEST → LATEST ★)</div>
+          <table class="a4-tbl cum-tbl">
+            <thead>
+              <tr>
+                <th style="width:28%">TEST / UNIT</th>
+                ${colHeaders}
+                <th style="width:18%">REFERENCE RANGE</th>
+              </tr>
+            </thead>
+            <tbody>${bodyRows || `<tr><td colspan="${2 + chosen.length}" style="text-align:center;padding:18px;color:#64748b">No completed numeric/qualitative results available across selected visits.</td></tr>`}</tbody>
+          </table>
+
+          <div class="cum-legend-bar">
+            <span><strong>Legend:</strong></span>
+            <span><span class="cum-fl hi">H</span> High</span>
+            <span><span class="cum-fl lo">L</span> Low</span>
+            <span><span class="cum-fl crit">!</span> Critical</span>
+            <span><span class="cum-trend up">▲</span> Increased vs previous</span>
+            <span><span class="cum-trend dn">▼</span> Decreased vs previous</span>
+            <span><strong>★</strong> Most recent visit</span>
+          </div>
+
+          <div class="a4-spacer"></div>
+
+          <div class="a4-sigs">
+            <div class="a4-sig-col">
+              <div class="a4-sig-line"></div>
+              <div class="a4-sig-name">Chemist / Medical Analyst</div>
+              <div class="a4-sig-role">Clinical Review Unit</div>
+            </div>
+            <div class="a4-sig-col">
+              ${state.settings.stampDataUrl ? `<img src="${state.settings.stampDataUrl}" class="a4-stamp-img" alt="Stamp &amp; Signature">` : ''}
+              <div class="a4-sig-line"></div>
+              <div class="a4-sig-name">${esc(state.settings.doctor)}</div>
+              <div class="a4-sig-role">Laboratory Director &amp; Quality Review &bull; ${esc(state.settings.phone)}</div>
+            </div>
+          </div>
+
+          <div class="a4-bottom-bar">
+            <span>Cumulative Longitudinal Lab Report &bull; Results should be interpreted in clinical context by the attending physician.</span>
+            <strong>Page ${pIdx+1} of ${totalPages}</strong>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    return { pagesHTML, visitCount: chosen.length, rowCount: allCodes.length, chosen };
+  }
+
+  function openCumulativeHistoryReport(patientId, visitIds, backVisitId){
+    const p = getPatient(patientId);
+    const res = buildCumulativeHistoryReportHTML(patientId, visitIds);
+    if(!res.visitCount){
+      toast(tUI('No visits available for comparison.', 'لا توجد زيارات متاحة للمقارنة.'), 'warn');
+      return;
+    }
+    const latestV = res.chosen[res.chosen.length - 1];
+    if(latestV) ui.activeReportVisitId = latestV.id;
+    closeModal('historyModal');
+    const titleEl = document.getElementById('reportModalTitle');
+    if(titleEl) titleEl.textContent = `Cumulative Comparison A4 — ${p.name} (${res.visitCount} Visits)`;
+    const topBar = `<div class="rl-bar no-print" style="background:linear-gradient(135deg,#0b1f3a,#15345d);color:#fff;border-radius:10px;padding:10px 14px;margin-bottom:12px">
+      <div>
+        <strong style="font-size:13.5px">📑 ${tUI('Cumulative Historical Comparison Report','تقرير المقارنة التاريخية المجمّع (A4)')}</strong>
+        <span style="font-size:12px;opacity:.85;margin-inline-start:8px">${esc(p.name)} &bull; ${res.visitCount} ${tUI('visits','زيارات')} &bull; ${res.rowCount} ${tUI('parameters','تحليل')}</span>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        ${backVisitId ? `<button type="button" class="btn-outline btn-sm" style="background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.35)" data-cum-back-to-visit="${esc(backVisitId)}">↩ ${tUI('Back to Single Visit','العودة لتقرير الزيارة')}</button>` : ''}
+        <button type="button" class="btn-outline btn-sm" style="background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.35)" data-action="open-history" data-pid="${esc(patientId)}">📋 ${tUI('Choose Visits','تغيير الزيارات المختارة')}</button>
+      </div>
+    </div>`;
+    document.getElementById('reportModalBody').innerHTML = `${topBar}<div class="a4-stack">${res.pagesHTML}</div>`;
+    setCleanPreviewMode(false);
+    openModal('reportModal');
+  }
+
   function openHistoryModal(patientId){
     const p = getPatient(patientId);
-    const pVisits = state.visits.filter(v=>v.patientId===patientId);
+    const pVisits = state.visits
+      .filter(v=>v.patientId===patientId)
+      .sort((a, b) => (Date.parse(b.createdAt || '') || 0) - (Date.parse(a.createdAt || '') || 0));
     const map = getCatalogMap();
     document.getElementById('historyModalTitle').textContent = `History: ${p.name} (${p.id})`;
     const trendSection = buildPatientTrendSectionHTML(patientId, pVisits, map);
-    document.getElementById('historyModalBody').innerHTML = trendSection + (pVisits.length ? pVisits.map(v=>`
+    const cumBarHTML = pVisits.length ? `
+      <div class="cum-hist-toolbar">
+        <div>
+          <strong style="color:var(--navy);font-size:13px">📑 ${tUI('Cumulative Multi-Visit Comparison Report (A4)','تقرير المقارنة التاريخية المجمّع (حتى 4 زيارات في ورقة A4)')}</strong>
+          <div style="font-size:11.5px;color:var(--muted)">${tUI('Select up to 4 visits below (latest 4 pre-selected) to print side-by-side with trend arrows','اختر حتى 4 زيارات بالأسفل (آخر 4 محددين تلقائياً) لطباعتهم جنب بعض بأسهم المقارنة')}</div>
+        </div>
+        <button type="button" class="btn-teal btn-sm" id="btnPrintSelectedCumulative" data-cum-pid="${esc(p.id)}">📑 ${tUI(`Print Comparison A4 (${Math.min(4, pVisits.length)})`, `طباعة المقارنة A4 (${Math.min(4, pVisits.length)})`)}</button>
+      </div>` : '';
+    document.getElementById('historyModalBody').innerHTML = cumBarHTML + trendSection + (pVisits.length ? pVisits.map((v, idx)=>`
       <div style="border:1.5px solid var(--border);border-radius:11px;padding:12px;margin-bottom:10px">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;flex-wrap:wrap;gap:6px">
-          <div><strong>${esc(v.id)}</strong> &bull; <span style="color:var(--muted);font-size:12.5px">${fmtDate(v.createdAt)}</span></div>
+          <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer">
+            <input type="checkbox" class="cum-visit-chk" value="${esc(v.id)}" ${idx < 4 ? 'checked' : ''} style="width:16px;height:16px;accent-color:var(--teal)">
+            <span><strong>${esc(v.id)}</strong> &bull; <span style="color:var(--muted);font-size:12.5px">${fmtDate(v.createdAt)}</span></span>
+          </label>
           <div style="display:flex;gap:6px">
             <span class="chip ${v.status==='approved'?'chip-green':'chip-amber'}">${v.status.toUpperCase()}</span>
             <button type="button" class="btn-primary btn-sm" data-action="open-report" data-id="${v.id}">Open Report</button>
@@ -6756,6 +7045,39 @@
     switchView(v);
   });
   document.addEventListener('click', e=>{
+    const directL2L = e.target.closest('[data-open-l2l]');
+    if(directL2L){
+      e.preventDefault();
+      const targetPartner = directL2L.getAttribute('data-open-l2l') || 'elrahma';
+      if(typeof window.openL2LPartner === 'function') window.openL2LPartner(targetPartner);
+      else switchView('lab2lab');
+      closeMobileSidebar();
+      try{ window.scrollTo({top:0, behavior:'smooth'}); }catch(_){}
+      return;
+    }
+    const openCumBtn = e.target.closest('[data-open-cumulative]');
+    if(openCumBtn){
+      e.preventDefault();
+      const pid = openCumBtn.getAttribute('data-open-cumulative');
+      const backVid = openCumBtn.getAttribute('data-cum-back-visit') || '';
+      if(pid) openCumulativeHistoryReport(pid, null, backVid);
+      return;
+    }
+    const printSelCumBtn = e.target.closest('#btnPrintSelectedCumulative');
+    if(printSelCumBtn){
+      e.preventDefault();
+      const pid = printSelCumBtn.getAttribute('data-cum-pid');
+      const checked = Array.from(document.querySelectorAll('#historyModalBody .cum-visit-chk:checked')).map(el => el.value).filter(Boolean);
+      if(!checked.length){
+        toast(tUI('Please select at least 1 visit to compare.', 'يرجى تحديد زيارة واحدة على الأقل للمقارنة.'), 'warn');
+        return;
+      }
+      if(checked.length > 4){
+        toast(tUI('Comparing the 4 most recent selected visits (max 4 per sheet).', 'سيتم مقارنة أحدث 4 زيارات محددة (الحد الأقصى 4 زيارات في الورقة).'), '');
+      }
+      openCumulativeHistoryReport(pid, checked.slice(0, 4), '');
+      return;
+    }
     const bentoBench = e.target.closest('[data-bento-open-bench]');
     if(bentoBench){
       const vid = bentoBench.getAttribute('data-bento-open-bench');
@@ -7793,6 +8115,10 @@
         });
       }
     });
+    const histSlot = document.getElementById('benchCbcHistSlot');
+    if(histSlot && window.AAHL && window.AAHL.clinical && typeof window.AAHL.clinical.buildCbcHistogramsSvgHTML === 'function'){
+      histSlot.innerHTML = window.AAHL.clinical.buildCbcHistogramsSvgHTML(visit, patient);
+    }
     scheduleBenchLivePreview();
   });
   document.getElementById('benchWorkspace').addEventListener('click', e=>{
@@ -8030,13 +8356,26 @@
     else if(e.target.closest('#lblModeSingle')){ labelMode='single'; if(activeLabelVisitId) openLabelModal(activeLabelVisitId); }
   });
 
-  // Toggle Delta Check directly from Report Bar
+  // Toggle Delta Check, CBC Histograms, and Cumulative back navigation from Report Bar
   document.getElementById('reportModalBody').addEventListener('click', e=>{
     if(e.target.closest('#rlToggleDeltaBtn')){
       state.settings.showDeltaOnReport = state.settings.showDeltaOnReport === false ? true : false;
       saveState();
       if(ui.activeReportVisitId) openReportModal(ui.activeReportVisitId, true);
       toast(`Previous Result (Delta) on report: ${state.settings.showDeltaOnReport?'ON':'OFF'}`, 'ok');
+      return;
+    }
+    if(e.target.closest('#rlToggleHistBtn')){
+      state.settings.showCbcHistograms = state.settings.showCbcHistograms === false ? true : false;
+      saveState();
+      if(ui.activeReportVisitId) openReportModal(ui.activeReportVisitId, true);
+      toast(`CBC Histograms on report: ${state.settings.showCbcHistograms?'ON':'OFF'}`, 'ok');
+      return;
+    }
+    const backBtn = e.target.closest('[data-cum-back-to-visit]');
+    if(backBtn){
+      const vid = backBtn.getAttribute('data-cum-back-to-visit');
+      if(vid) openReportModal(vid, false);
     }
   });
 
@@ -8730,6 +9069,14 @@
       const k = b.getAttribute('data-qview');
       if(qMap[k]) b.textContent = qMap[k];
     });
+    const qRhLbl = document.getElementById('qLblRahma');
+    const qBcLbl = document.getElementById('qLblBlockchain');
+    const tbRhLbl = document.getElementById('tbLblRahma');
+    const tbBcLbl = document.getElementById('tbLblBlockchain');
+    if(qRhLbl) qRhLbl.textContent = isAr ? '🏥 شغل الرحمة' : '🏥 El-Rahma';
+    if(qBcLbl) qBcLbl.textContent = isAr ? '🧬 بلوكتشين' : '🧬 Blockchain';
+    if(tbRhLbl) tbRhLbl.textContent = isAr ? 'الرحمة' : 'El-Rahma';
+    if(tbBcLbl) tbBcLbl.textContent = isAr ? 'بلوكتشين' : 'Blockchain';
     // Mobile Bottom Floating Dock (#8)
     const mbnMap = {
       visits: isAr ? 'الزيارات' : 'Visits',
@@ -11440,6 +11787,14 @@
       if(b3) b3.textContent = totalArchivedCases;
       if(b4) b4.textContent = (bcStore.claims || []).length;
       if(b5) b5.textContent = rhCases;
+      const qRh = document.getElementById('qBadgeRahma');
+      const qBc = document.getElementById('qBadgeBlockchain');
+      const tbRh = document.getElementById('tbBadgeRahma');
+      const tbBc = document.getElementById('tbBadgeBlockchain');
+      if(qRh) qRh.textContent = rhCases > 0 ? String(rhCases) : '';
+      if(qBc) qBc.textContent = totalArchivedCases > 0 ? String(totalArchivedCases) : '';
+      if(tbRh) tbRh.textContent = rhCases > 0 ? String(rhCases) : '';
+      if(tbBc) tbBc.textContent = totalArchivedCases > 0 ? String(totalArchivedCases) : '';
     }
 
     function openL2LPartner(partner){
@@ -11494,6 +11849,7 @@
         if(typeof rhRenderVisits === 'function') rhRenderVisits();
       }
     }
+    window.openL2LPartner = openL2LPartner;
 
     function setBcSubTab(tab){
       bcSubTab = tab || 'entry';
@@ -15894,7 +16250,11 @@
       isVisitEligibleForBatchAutoVerify,
       normalizeSearchText,
       isVisitKilledByTombstone,
-      buildCommandPaletteItems
+      buildCommandPaletteItems,
+      buildCumulativeHistoryReportHTML,
+      generateAutoDeptNote,
+      buildVisitA4PagesHTML,
+      runAutoFormulas
     };
     if(typeof window.AAHL.bootModules === 'function'){
       window.AAHL.bootModules({

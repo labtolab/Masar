@@ -3,16 +3,16 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>AAHL Lab — Clinical Laboratory Information System (LIS v4.66)</title>
+<title>AAHL Lab — Clinical Laboratory Information System (LIS v4.67)</title>
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles/tokens.css?v=4.66">
-<link rel="stylesheet" href="styles.css?v=4.66">
-<script src="catalog.js?v=4.66"></script>
+<link rel="stylesheet" href="styles/tokens.css?v=4.67">
+<link rel="stylesheet" href="styles.css?v=4.67">
+<script src="catalog.js?v=4.67"></script>
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#0f172a">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -21,7 +21,7 @@
   <link rel="apple-touch-icon" href="icon-192.png">
 </head>
 <body class="aahl-locked">
-<!-- ==================== AAHL LAB CLINICAL DUOTONE ICON SPRITE (LIS v4.66) ==================== -->
+<!-- ==================== AAHL LAB CLINICAL DUOTONE ICON SPRITE (LIS v4.67) ==================== -->
 <svg id="aahlIconSprite" xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
   <defs>
     <!-- Operations -->
@@ -239,7 +239,7 @@
         <div class="sb-brand-info sb-text">
           <div class="sb-brand-row">
             <h1 id="hdrLabName">AAHL Lab</h1>
-            <span class="badge-lis">LIS v4.66</span>
+            <span class="badge-lis">LIS v4.67</span>
           </div>
           <div class="sb-brand-sub">Command Pro · Live Sync</div>
         </div>
@@ -482,6 +482,16 @@
             </div>
           </div>
         </div>
+        <button type="button" class="tb-partner-btn tb-rh" id="tbQuickRahma" data-open-l2l="elrahma" title="الدخول المباشر لشغل معمل الرحمة">
+          <span>🏥</span>
+          <span class="tb-p-lbl" id="tbLblRahma">الرحمة</span>
+          <span class="tb-p-badge" id="tbBadgeRahma"></span>
+        </button>
+        <button type="button" class="tb-partner-btn tb-bc" id="tbQuickBlockchain" data-open-l2l="blockchain" title="الدخول المباشر لشغل بلوكتشين (Blockchain)">
+          <span>🧬</span>
+          <span class="tb-p-lbl" id="tbLblBlockchain">بلوكتشين</span>
+          <span class="tb-p-badge" id="tbBadgeBlockchain"></span>
+        </button>
         <button type="button" class="cloud-btn" id="cloudBtn" title="Sync with isolated Firebase path">
           <span class="pulse-dot"></span>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
@@ -499,7 +509,8 @@
           <button type="button" class="masar-q-btn q-batch" id="btnQuickBatchReg">👥 Batch Register</button>
           <button type="button" class="masar-q-btn q-ai" data-qview="fasttext">📷 AI Photo Scan</button>
           <button type="button" class="masar-q-btn q-micro" data-qview="micro">🧫 Microbiology</button>
-          <button type="button" class="masar-q-btn q-l2l" data-qview="lab2lab">🤝 Partners / الرحمة</button>
+          <button type="button" class="masar-q-btn q-rahma" data-open-l2l="elrahma" title="الدخول المباشر لشغل الرحمة"><span id="qLblRahma">🏥 شغل الرحمة</span><span class="q-l2l-badge" id="qBadgeRahma"></span></button>
+          <button type="button" class="masar-q-btn q-blockchain" data-open-l2l="blockchain" title="الدخول المباشر لشغل بلوكتشين"><span id="qLblBlockchain">🧬 بلوكتشين</span><span class="q-l2l-badge" id="qBadgeBlockchain"></span></button>
         </div>
         <div class="kpi-smart-wrap" id="kpiGrid"></div>
         <div class="card">
@@ -2075,7 +2086,7 @@
             </div>
           </div>
 
-          <!-- System Health, Offline Outbox & Firebase Diagnostics Monitor (LIS v4.66) -->
+          <!-- System Health, Offline Outbox & Firebase Diagnostics Monitor (LIS v4.67) -->
           <div class="card" id="systemDiagnosticsCard" style="margin-top:14px;border:1.5px solid rgba(16,185,129,0.35)">
             <div class="card-hdr">
               <div class="card-title">🩺 لوحة صحة النظام، طابور المزامنة الأوفلاين وفحص Firebase</div>
@@ -2086,7 +2097,7 @@
               </div>
             </div>
             <div class="diag-grid">
-              <div class="diag-tile"><div class="diag-lbl">الإصدار والمشروع</div><div class="diag-val" id="diagAppVersionLbl">LIS v4.66</div></div>
+              <div class="diag-tile"><div class="diag-lbl">الإصدار والمشروع</div><div class="diag-val" id="diagAppVersionLbl">LIS v4.67</div></div>
               <div class="diag-tile"><div class="diag-lbl">الوحدات المعمارية (Modules)</div><div class="diag-val" id="diagModulesLbl">—</div></div>
               <div class="diag-tile"><div class="diag-lbl">طابور المزامنة الأوفلاين (Outbox)</div><div class="diag-val" id="diagOutboxLbl">—</div></div>
               <div class="diag-tile"><div class="diag-lbl">سجل التنبيهات والأخطاء</div><div class="diag-val" id="diagErrorsLbl">—</div></div>
@@ -2924,26 +2935,26 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
   <div class="vas-grid" id="visitActionSheetGrid"></div>
 </div>
 
-<script src="js/shared/config.js?v=4.66"></script>
-<script src="js/shared/event-bus.js?v=4.66"></script>
-<script src="js/shared/clinical-engine.js?v=4.66"></script>
-<script src="js/shared/pdf-share.js?v=4.66"></script>
-<script src="js/shared/diagnostics.js?v=4.66"></script>
-<script src="js/modules/sync-outbox.js?v=4.66"></script>
-<script src="js/cloud-auth.js?v=4.66"></script>
-<script src="js/qr-code.js?v=4.66"></script>
-<script src="js/modules/storage-pwa.js?v=4.66"></script>
-<script src="js/modules/command-center.js?v=4.66"></script>
-<script src="js/modules/elrahma-inbox.js?v=4.66"></script>
-<script src="js/modules/cdss-guard.js?v=4.66"></script>
-<script src="js/modules/hdd-backup.js?v=4.66"></script>
-<script src="js/modules/v4-vault-qtv.js?v=4.66"></script>
-<script src="js/modules/diagnostics-panel.js?v=4.66"></script>
-<script src="js/modules/camera-grabber.js?v=4.66"></script>
-<script src="js/modules/batch-registration.js?v=4.66"></script>
-<script src="js/modules/micro-bench-editor.js?v=4.66"></script>
-<script src="js/lis-core.js?v=4.66"></script>
+<script src="js/shared/config.js?v=4.67"></script>
+<script src="js/shared/event-bus.js?v=4.67"></script>
+<script src="js/shared/clinical-engine.js?v=4.67"></script>
+<script src="js/shared/pdf-share.js?v=4.67"></script>
+<script src="js/shared/diagnostics.js?v=4.67"></script>
+<script src="js/modules/sync-outbox.js?v=4.67"></script>
+<script src="js/cloud-auth.js?v=4.67"></script>
+<script src="js/qr-code.js?v=4.67"></script>
+<script src="js/modules/storage-pwa.js?v=4.67"></script>
+<script src="js/modules/command-center.js?v=4.67"></script>
+<script src="js/modules/elrahma-inbox.js?v=4.67"></script>
+<script src="js/modules/cdss-guard.js?v=4.67"></script>
+<script src="js/modules/hdd-backup.js?v=4.67"></script>
+<script src="js/modules/v4-vault-qtv.js?v=4.67"></script>
+<script src="js/modules/diagnostics-panel.js?v=4.67"></script>
+<script src="js/modules/camera-grabber.js?v=4.67"></script>
+<script src="js/modules/batch-registration.js?v=4.67"></script>
+<script src="js/modules/micro-bench-editor.js?v=4.67"></script>
+<script src="js/lis-core.js?v=4.67"></script>
 <div id="microPrintHost"></div>
-<script src="js/auth-gate.js?v=4.66"></script>
+<script src="js/auth-gate.js?v=4.67"></script>
 </body>
 </html>

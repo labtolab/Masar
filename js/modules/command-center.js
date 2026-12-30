@@ -44,7 +44,14 @@
     { target:'FIB4',    name:'FIB-4 Index (Liver Fibrosis)',        expr:'(AGE * AST) / (PLT * Math.sqrt(ALT))',  cond:'PLT > 0 && ALT > 0 && IS_ADULT > 0', decimals:2, min:0, enabled:true },
     { target:'APRI',    name:'APRI Score (AST / PLT Ratio Index)',  expr:'((AST / AST_ULN) / PLT) * 100',         cond:'PLT > 0 && AST_ULN > 0', decimals:2, min:0, enabled:true },
     { target:'QUICKI',  name:'QUICKI (Insulin Sensitivity Index)',  expr:'1 / (Math.log10(INS) + Math.log10(FBS))', cond:'INS > 0 && FBS > 0', decimals:3, min:0,   enabled:true },
-    { target:'CRCL',    name:'Creatinine Clearance (Cockcroft-Gault)', expr:'((140 - AGE) * WEIGHT) / (72 * CREAT) * (IS_FEMALE ? 0.85 : 1)', cond:'CREAT > 0 && WEIGHT > 0 && IS_ADULT > 0', decimals:0, min:0, enabled:true }
+    { target:'CRCL',    name:'Creatinine Clearance (Cockcroft-Gault)', expr:'((140 - AGE) * WEIGHT) / (72 * CREAT) * (IS_FEMALE ? 0.85 : 1)', cond:'CREAT > 0 && WEIGHT > 0 && IS_ADULT > 0', decimals:0, min:0, enabled:true },
+    { target:'ANC',     name:'Absolute Neutrophils Count (ANC)',    expr:'(WBC * NEUT) / 100',                     cond:'WBC >= 0 && NEUT >= 0', decimals:2, min:0, enabled:true },
+    { target:'ALC',     name:'Absolute Lymphocytes Count (ALC)',    expr:'(WBC * LYMPH) / 100',                    cond:'WBC >= 0 && LYMPH >= 0', decimals:2, min:0, enabled:true },
+    { target:'AMC',     name:'Absolute Monocytes Count (AMC)',      expr:'(WBC * MONO) / 100',                     cond:'WBC >= 0 && MONO >= 0', decimals:2, min:0, enabled:true },
+    { target:'AEC',     name:'Absolute Eosinophils Count (AEC)',    expr:'(WBC * EOS) / 100',                      cond:'WBC >= 0 && EOS >= 0', decimals:2, min:0, enabled:true },
+    { target:'ABC',     name:'Absolute Basophils Count (ABC)',      expr:'(WBC * BASO) / 100',                     cond:'WBC >= 0 && BASO >= 0', decimals:2, min:0, enabled:true },
+    { target:'ABAND',   name:'Absolute Staff / Band Neutrophils',   expr:'(WBC * BAND) / 100',                     cond:'WBC >= 0 && BAND >= 0', decimals:2, min:0, enabled:true },
+    { target:'ASEG',    name:'Absolute Segmented Neutrophils',      expr:'(WBC * SEG) / 100',                      cond:'WBC >= 0 && SEG >= 0', decimals:2, min:0, enabled:true }
   ];
 
   const SIDEBAR_MODULES = [
