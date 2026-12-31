@@ -4567,7 +4567,179 @@
       if(stdRegTests.length){
         let lastGrp = null;
         const pageHasHomair = stdRegTests.some(x => x.code === 'HOMAIR');
+
+        // Pair CBC Relative (%) & Absolute (×10³/µL) differential parameters side-by-side for clinical clarity & compact A4 fit
+        const CBC_DIFF_PAIRS = [
+          { rel: 'NEUT',  abs: 'ANC',   label: 'Neutrophils',              absCode: 'ANC' },
+          { rel: 'BAND',  abs: 'ABAND', label: 'Staff / Band Neutrophils', absCode: 'ABAND' },
+          { rel: 'SEG',   abs: 'ASEG',  label: 'Segmented Neutrophils',    absCode: 'ASEG' },
+          { rel: 'LYMPH', abs: 'ALC',   label: 'Lymphocytes',              absCode: 'ALC' },
+          { rel: 'MONO',  abs: 'AMC',   label: 'Monocytes',                absCode: 'AMC' },
+          { rel: 'EOS',   abs: 'AEC',   label: 'Eosinophils',              absCode: 'AEC' },
+          { rel: 'BASO',  abs: 'ABC',   label: 'Basophils',                absCode: 'ABC' }
+        ];
+        const stdByCode = {};
+        stdRegTests.forEach(x => { stdByCode[x.code] = x; });
+        const presentDiffPairs = CBC_DIFF_PAIRS.filter(p => stdByCode[p.rel] || stdByCode[p.abs]);
+        const hasPairedDiff = presentDiffPairs.some(p => stdByCode[p.rel] && stdByCode[p.abs])
+          || presentDiffPairs.filter(p => stdByCode[p.rel]).length >= 2;
+        const cbcDiffManagedCodes = new Set();
+        let cbcDiffTableHTML = '';
+        let cbcDiffRendered = false;
+
+        if(hasPairedDiff){
+          presentDiffPairs.forEach(p => {
+            if(stdByCode[p.rel]) cbcDiffManagedCodes.add(p.rel);
+            if(stdByCode[p.abs]) cbcDiffManagedCodes.add(p.abs);
+          });
+          if(stdByCode.NRBC) cbcDiffManagedCodes.add('NRBC');
+
+          const formatDiffFlagCell = (fl, hasVal) => {
+            if(!hasVal) return { html: '<span style="color:#94a3b8;font-size:10px">Pending</span>', cls: '' };
+            if(fl === 'CRIT') return { html: '<span class="a4-flag-crit">CRITICAL !</span>', cls: 'hi' };
+            if(fl === 'HIGH') return { html: '<span class="a4-flag-high">High +</span>', cls: 'hi' };
+            if(fl === 'LOW') return { html: '<span class="a4-flag-low">Low -</span>', cls: 'lo' };
+            if(fl === 'ABNORMAL') return { html: '<span class="a4-flag-high">Abnormal !</span>', cls: 'hi' };
+            if(fl === 'BORDERLINE') return { html: '<span class="a4-flag-low" style="background:#fef3c7;color:#b45309;border-color:#f59e0b">Borderline</span>', cls: 'lo' };
+            return { html: '<span class="a4-flag-norm">Normal</span>', cls: '' };
+          };
+          const buildDiffDelta = (code, rawVal, hasVal) => {
+            if(state.settings.showDeltaOnReport === false || !hasVal) return '';
+            const prev = findPreviousResult(patient.id, visit.id, code);
+            if(!prev) return '';
+            const di = calcDeltaInfo(rawVal, prev.val);
+            return `<div class="a4-delta-sub ${di&&di.significant?'sig':''}">Prev: ${esc(prev.val)} (${prev.date})${di?' '+di.arrow:''}</div>`;
+          };
+
+          const diffRowsHtml = presentDiffPairs.map(p => {
+            const relT = stdByCode[p.rel] || null;
+            const absT = stdByCode[p.abs] || map[p.abs] || null;
+
+            const rawLabel = relT ? resolveTestSpec(relT, patient, visit).name : p.label;
+            const cleanLabel = String(rawLabel || p.label)
+              .replace(/\s*\(Relative\s*\/\s*Absolute\)\s*$/i, '')
+              .replace(/\s*\(%\)\s*$/i, '')
+              .trim() || p.label;
+
+            // Relative (%) side
+            let relResHtml = '<span class="diff-na">—</span>';
+            let relRefHtml = '<span class="diff-na">—</span>';
+            let relFlObj = { html: '<span class="diff-na">—</span>', cls: '' };
+            let relRaw = '';
+            let relHas = false;
+            if(relT){
+              const relSpec = resolveTestSpec(relT, patient, visit);
+              relRaw = visit.results[relT.code];
+              relHas = relRaw !== undefined && relRaw !== '';
+              const relFl = evalFlag(relRaw, relT, patient, visit);
+              relFlObj = formatDiffFlagCell(relFl, relHas);
+              relResHtml = relHas
+                ? `${esc(relRaw)}<span class="diff-unit-sm"> %</span>${buildDiffDelta(relT.code, relRaw, relHas)}`
+                : '<span style="color:#94a3b8">Pending</span>';
+              relRefHtml = esc(relSpec.refText).replace(/\n/g, '<br>');
+            }
+
+            // Absolute (×10³/µL) side — uses stored ANC..ABC/ABAND/ASEG value or auto-calculates from WBC × Relative%
+            let absVal = absT ? visit.results[absT.code] : undefined;
+            const absStored = absVal !== undefined && absVal !== '';
+            if(!absStored && relHas && !isNaN(wbcVal) && !isNaN(parseFloat(relRaw))){
+              absVal = ((parseFloat(relRaw) / 100) * wbcVal).toFixed(2);
+            }
+            const absHas = absVal !== undefined && absVal !== '';
+            const absSpec = absT ? resolveTestSpec(absT, patient, visit) : null;
+            let absResHtml = '<span class="diff-na">—</span>';
+            let absRefHtml = '<span class="diff-na">—</span>';
+            let absFlObj = { html: '<span class="diff-na">—</span>', cls: '' };
+            if(absT || (relT && relT.absRef)){
+              absRefHtml = absSpec
+                ? esc(absSpec.refText).replace(/\n/g, '<br>')
+                : (relT && relT.absRef ? `${relT.absRef[0]} - ${relT.absRef[1]}` : '—');
+              if(absHas){
+                const absFl = absT ? evalFlag(absVal, absT, patient, visit) : (
+                  (relT && relT.absRef)
+                    ? (parseFloat(absVal) < relT.absRef[0] ? 'LOW' : parseFloat(absVal) > relT.absRef[1] ? 'HIGH' : 'OK')
+                    : 'OK'
+                );
+                absFlObj = formatDiffFlagCell(absFl, true);
+                absResHtml = `${esc(absVal)}${absT ? buildDiffDelta(absT.code, absVal, absStored) : ''}`;
+              }else if(stdByCode[p.abs]){
+                absResHtml = '<span style="color:#94a3b8">Pending</span>';
+                absFlObj = formatDiffFlagCell('', false);
+              }
+            }
+
+            return `<tr>
+              <td class="diff-param-cell"><span class="a4-t-name">${esc(cleanLabel)}</span><span class="diff-abs-code">${esc(p.absCode)}</span></td>
+              <td class="a4-res-cell diff-rel-start ${relFlObj.cls}">${relResHtml}</td>
+              <td class="a4-ref-cell">${relRefHtml}</td>
+              <td>${relFlObj.html}</td>
+              <td class="a4-res-cell diff-abs-sep ${absFlObj.cls}">${absResHtml}</td>
+              <td class="a4-ref-cell">${absRefHtml}</td>
+              <td>${absFlObj.html}</td>
+            </tr>`;
+          }).join('');
+
+          let nrbcRowHtml = '';
+          if(stdByCode.NRBC){
+            const nT = stdByCode.NRBC;
+            const nSpec = resolveTestSpec(nT, patient, visit);
+            const nRaw = visit.results[nT.code];
+            const nHas = nRaw !== undefined && nRaw !== '';
+            const nFl = evalFlag(nRaw, nT, patient, visit);
+            const nFlObj = formatDiffFlagCell(nFl, nHas);
+            nrbcRowHtml = `<tr>
+              <td class="diff-param-cell"><span class="a4-t-name">${esc(nSpec.name)}</span></td>
+              <td class="a4-res-cell diff-rel-start ${nFlObj.cls}">${nHas ? `${esc(nRaw)}<span class="diff-unit-sm"> %</span>${buildDiffDelta(nT.code, nRaw, nHas)}` : '<span style="color:#94a3b8">Pending</span>'}</td>
+              <td class="a4-ref-cell">${esc(nSpec.refText).replace(/\n/g, '<br>')}</td>
+              <td>${nFlObj.html}</td>
+              <td class="diff-abs-sep diff-na">—</td>
+              <td class="diff-na">—</td>
+              <td class="diff-na">—</td>
+            </tr>`;
+          }
+
+          cbcDiffTableHTML = `
+            <table class="a4-cbc-diff-tbl">
+              <colgroup>
+                <col style="width:26%">
+                <col style="width:12%">
+                <col style="width:13%">
+                <col style="width:12%">
+                <col style="width:12%">
+                <col style="width:13%">
+                <col style="width:12%">
+              </colgroup>
+              <thead>
+                <tr class="diff-grp-hdr">
+                  <th rowspan="2" class="diff-col-param">DIFFERENTIAL COUNT</th>
+                  <th colspan="3" class="diff-col-rel-grp">RELATIVE (%)</th>
+                  <th colspan="3" class="diff-col-abs-grp">ABSOLUTE (×10³/µL)</th>
+                </tr>
+                <tr class="diff-sub-hdr">
+                  <th class="diff-rel-start">Result</th>
+                  <th>Ref. Range</th>
+                  <th>Flag</th>
+                  <th class="diff-abs-sep">Result</th>
+                  <th>Ref. Range</th>
+                  <th>Flag</th>
+                </tr>
+              </thead>
+              <tbody>${diffRowsHtml}${nrbcRowHtml}</tbody>
+            </table>`;
+        }
+
         stdRegTests.forEach(t=>{
+          if(hasPairedDiff && cbcDiffManagedCodes.has(t.code)){
+            if(!cbcDiffRendered){
+              if(lastGrp !== 'WHITE BLOOD CELL COUNT & DIFFERENTIAL'){
+                tableRows += `<tr class="a4-subgrp"><td colspan="5">WHITE BLOOD CELL COUNT &amp; DIFFERENTIAL</td></tr>`;
+                lastGrp = 'WHITE BLOOD CELL COUNT & DIFFERENTIAL';
+              }
+              tableRows += `<tr class="a4-cbc-diff-host"><td colspan="5" class="a4-cbc-diff-cell">${cbcDiffTableHTML}</td></tr>`;
+              cbcDiffRendered = true;
+            }
+            return;
+          }
           const spec = resolveTestSpec(t, patient, visit);
           const grp = (pageHasHomair && (t.code==='FBS' || t.code==='INS' || t.code==='HOMAIR'))
             ? 'INSULIN RESISTANCE PROFILE (HOMA-IR)'

@@ -1889,7 +1889,7 @@ test('CBC Upgrade (v4.67): auto-computes Absolute Differential Counts from Relat
 
   const a4 = plain(vi.buildVisitA4PagesHTML(vMicro));
   assert.ok(a4.pagesHTML.includes('cbc-hist-strip'), 'CBC A4 report must embed dynamic CBC Histograms');
-  assert.ok(a4.pagesHTML.includes('Absolute Neutrophils Count (ANC)'), 'CBC A4 report must display dedicated Absolute Neutrophils row');
+  assert.ok(a4.pagesHTML.includes('a4-cbc-diff-tbl') && a4.pagesHTML.includes('>ANC<') && a4.pagesHTML.includes('9.75'), 'CBC A4 report must display Absolute Neutrophils (ANC) side-by-side with Relative Neutrophils');
   assert.ok(a4.pagesHTML.includes('microcytic hypochromic anemia'), 'CBC A4 report must automatically include professional CBC clinical comment');
 });
 
@@ -2072,6 +2072,78 @@ test('Blockchain Portal (v4.69): EN/AR language toggle converts all icon/button/
   assert.equal(bEnv.elMap.get('tabResLbl').textContent, '🧪 Lab Results');
   assert.ok(bEnv.elMap.get('portalKpis').innerHTML.includes('Balance Due'));
 });
+
+test('CBC Side-by-Side Differential (v4.70): places Absolute counts next to Relative % with independent flags, supports legacy CBC and standalone ANC', () => {
+  const { html, win, ctx } = createDomHarnessForHtml('index.html');
+  const extScripts = [...html.matchAll(/<script\s+[^>]*src="([^"]+)"[^>]*>/g)]
+    .map(m => m[1].split('?')[0])
+    .filter(s => !s.startsWith('http'));
+  for(const s of extScripts) vm.runInContext(read(s), ctx, { filename: s });
+
+  const vi = win.AAHL.visitIntegrity;
+  const pat = { id: 'AAHL-3001', name: 'شيماء صالح السيد', age: 37, ageUnit: 'Years', sex: 'Female', phone: '' };
+  win.state.patients.push(pat);
+
+  // 1. Full 21-param CBC matching real case: Neutrophils 70.3% (Normal) alongside ANC 8.31 (High +), Eosinophils 0.3% (Low -) alongside AEC 0.04 (Normal)
+  const vFull = {
+    id: 'V-2612-701',
+    patientId: pat.id,
+    createdAt: '2026-12-31T09:00:00.000Z',
+    status: 'review',
+    tests: ['HB','RBC','HCT','MCV','MCH','MCHC','RDW','PLT','MPV','WBC','NEUT','LYMPH','MONO','EOS','BASO','NRBC','ANC','ALC','AMC','AEC','ABC'],
+    results: { HB:'12.8', RBC:'5.08', HCT:'39.3', MCV:'77.4', MCH:'25.2', MCHC:'32.6', RDW:'16.8', PLT:'345', MPV:'11.3', WBC:'11.82', NEUT:'70.3', LYMPH:'22.3', MONO:'6.7', EOS:'0.3', BASO:'0.4', NRBC:'0.1' }
+  };
+  win.state.visits.push(vFull);
+  vi.runAutoFormulas(vFull, pat);
+
+  const a4Full = plain(vi.buildVisitA4PagesHTML(vFull));
+  const pHtml = a4Full.pagesHTML;
+  assert.ok(pHtml.includes('a4-cbc-diff-tbl'), 'Must render dedicated side-by-side differential table');
+  assert.ok(pHtml.includes('RELATIVE (%)') && pHtml.includes('ABSOLUTE (×10³/µL)'), 'Must display grouped RELATIVE (%) and ABSOLUTE (×10³/µL) headers side-by-side');
+  assert.ok(!pHtml.includes('ABSOLUTE DIFFERENTIAL COUNTS'), 'Must NOT stack a separate vertical Absolute Differential Counts section below');
+  assert.ok(!pHtml.includes('Neutrophils (Relative / Absolute)'), 'Must strip redundant (Relative / Absolute) suffix in side-by-side mode');
+
+  // Verify Neutrophils row contains BOTH 70.3% (Normal) and ANC 8.31 (High +) on the exact same <tr>
+  const neutRowMatch = pHtml.match(/<tr>\s*<td class="diff-param-cell"><span class="a4-t-name">Neutrophils<\/span><span class="diff-abs-code">ANC<\/span><\/td>[\s\S]*?<\/tr>/);
+  assert.ok(neutRowMatch, 'Must render unified Neutrophils + ANC row');
+  assert.ok(neutRowMatch[0].includes('70.3') && neutRowMatch[0].includes('Normal'), 'Neutrophils relative side must show 70.3% Normal');
+  assert.ok(neutRowMatch[0].includes('8.31') && neutRowMatch[0].includes('High +'), 'Neutrophils absolute side must independently flag 8.31 High +');
+
+  // Verify Eosinophils row shows 0.3% Low - next to AEC 0.04 Normal
+  const eosRowMatch = pHtml.match(/<tr>\s*<td class="diff-param-cell"><span class="a4-t-name">Eosinophils<\/span><span class="diff-abs-code">AEC<\/span><\/td>[\s\S]*?<\/tr>/);
+  assert.ok(eosRowMatch, 'Must render unified Eosinophils + AEC row');
+  assert.ok(eosRowMatch[0].includes('0.3') && eosRowMatch[0].includes('Low -'), 'Eosinophils relative side must show 0.3% Low -');
+  assert.ok(eosRowMatch[0].includes('0.04') && eosRowMatch[0].includes('Normal'), 'Eosinophils absolute side must show 0.04 Normal');
+
+  // 2. Legacy 16-param CBC (without ANC..ABC in visit.tests) still renders side-by-side with auto-computed absolute counts
+  const vLegacy = {
+    id: 'V-2612-702',
+    patientId: pat.id,
+    createdAt: '2026-12-31T09:30:00.000Z',
+    status: 'approved',
+    tests: ['HB','RBC','HCT','MCV','MCH','MCHC','RDW','PLT','MPV','WBC','NEUT','LYMPH','MONO','EOS','BASO'],
+    results: { HB:'13.0', RBC:'4.6', HCT:'39.0', MCV:'84.8', MCH:'28.3', MCHC:'33.3', RDW:'13.0', PLT:'240', MPV:'9.5', WBC:'10.0', NEUT:'60', LYMPH:'30', MONO:'6', EOS:'3', BASO:'1' }
+  };
+  win.state.visits.push(vLegacy);
+  const a4Legacy = plain(vi.buildVisitA4PagesHTML(vLegacy));
+  assert.ok(a4Legacy.pagesHTML.includes('a4-cbc-diff-tbl'), 'Legacy CBC must also render side-by-side differential table');
+  assert.ok(a4Legacy.pagesHTML.includes('6.00') && a4Legacy.pagesHTML.includes('3.00'), 'Legacy CBC must auto-compute absolute counts (6.00 & 3.00) in Absolute column');
+
+  // 3. Standalone ANC (without full CBC differential) renders as a regular row
+  const vSoloAnc = {
+    id: 'V-2612-703',
+    patientId: pat.id,
+    createdAt: '2026-12-31T10:00:00.000Z',
+    status: 'approved',
+    tests: ['ANC'],
+    results: { ANC: '0.45' }
+  };
+  win.state.visits.push(vSoloAnc);
+  const a4Solo = plain(vi.buildVisitA4PagesHTML(vSoloAnc));
+  assert.ok(!a4Solo.pagesHTML.includes('a4-cbc-diff-tbl'), 'Standalone ANC must NOT activate full side-by-side differential table');
+  assert.ok(a4Solo.pagesHTML.includes('Absolute Neutrophils Count (ANC)') && a4Solo.pagesHTML.includes('CRITICAL !'), 'Standalone ANC must render normally with CRITICAL flag');
+});
+
 
 
 

@@ -6117,4 +6117,110 @@ body.dark-mode .cum-hist-toolbar{background:#0f172a;border-color:#134e4a}
   border-radius:7px;padding:5px 10px;margin-top:8px;
 }
 
+/* ==================== CBC SIDE-BY-SIDE RELATIVE & ABSOLUTE DIFFERENTIAL TABLE ==================== */
+.a4-tbl tbody tr.a4-cbc-diff-host{background:transparent !important}
+.a4-tbl tbody td.a4-cbc-diff-cell{
+  padding:0 !important;
+  border-bottom:none !important;
+  background:transparent !important;
+}
+.a4-cbc-diff-tbl{
+  width:100%;
+  border-collapse:collapse;
+  table-layout:fixed;
+  border:none;
+  margin:0;
+  font-size:11.5px;
+}
+.a4-cbc-diff-tbl thead tr.diff-grp-hdr th{
+  padding:5px 7px !important;
+  font-size:9.8px !important;
+  font-weight:800;
+  letter-spacing:.35px;
+  text-transform:uppercase;
+  border-top:1px solid #94a3b8;
+  border-bottom:1px solid #cbd5e1;
+  text-align:center;
+}
+.a4-cbc-diff-tbl thead tr.diff-grp-hdr th.diff-col-param{
+  background:#e2e8f0 !important;
+  color:#0f2942 !important;
+  text-align:left !important;
+  border-bottom:1.5px solid #94a3b8;
+}
+.a4-cbc-diff-tbl thead tr.diff-grp-hdr th.diff-col-rel-grp{
+  background:#e8eef6 !important;
+  color:#0f2942 !important;
+  border-left:1px solid #cbd5e1;
+}
+.a4-cbc-diff-tbl thead tr.diff-grp-hdr th.diff-col-abs-grp{
+  background:#e6f7f5 !important;
+  color:#0f766e !important;
+  border-left:1.5px solid #0d9488;
+}
+.a4-cbc-diff-tbl thead tr.diff-sub-hdr th{
+  background:#f8fafc !important;
+  color:#334155 !important;
+  font-size:9px !important;
+  font-weight:800;
+  letter-spacing:.25px;
+  text-transform:uppercase;
+  padding:3.5px 5px !important;
+  border-bottom:1.5px solid #94a3b8;
+  text-align:center;
+}
+.a4-cbc-diff-tbl thead tr.diff-sub-hdr th.diff-rel-start{border-left:1px solid #cbd5e1}
+.a4-cbc-diff-tbl thead tr.diff-sub-hdr th.diff-abs-sep{
+  background:#f0fdfa !important;
+  color:#0f766e !important;
+  border-left:1.5px solid #0d9488;
+}
+.a4-cbc-diff-tbl tbody td{
+  padding:5px 6px !important;
+  border-bottom:1px solid #e2e8f0;
+  vertical-align:middle;
+  text-align:center;
+}
+.a4-cbc-diff-tbl tbody tr:nth-child(even){background:#fcfdff}
+.a4-cbc-diff-tbl tbody td.diff-param-cell{
+  text-align:left !important;
+  padding-left:10px !important;
+}
+.a4-cbc-diff-tbl tbody td.diff-rel-start{border-left:1px solid #e2e8f0}
+.a4-cbc-diff-tbl tbody td.diff-abs-sep{border-left:1.5px solid #99f6e4}
+.a4-cbc-diff-tbl tbody td.a4-res-cell{font-size:12px !important;white-space:nowrap}
+.a4-cbc-diff-tbl tbody td.a4-ref-cell{font-size:10.8px !important;white-space:nowrap}
+.diff-abs-code{
+  display:inline-block;
+  margin-left:5px;
+  padding:0.5px 5px;
+  border-radius:4px;
+  background:#e6f7f5;
+  color:#0f766e;
+  border:1px solid #99f6e4;
+  font-size:8.8px;
+  font-weight:800;
+  letter-spacing:.2px;
+  vertical-align:1px;
+}
+.diff-unit-sm{font-size:9.5px;font-weight:700;color:#64748b}
+.a4-res-cell.hi .diff-unit-sm,.a4-res-cell.lo .diff-unit-sm{color:#dc2626}
+.diff-na{color:#94a3b8;font-weight:600;font-size:11px}
+
+.a4-page.pdf-fit-1 .a4-cbc-diff-tbl tbody td,
+.a4-page.pdf-fit-2 .a4-cbc-diff-tbl tbody td{padding:3.5px 5px !important}
+.a4-page.pdf-fit-3 .a4-cbc-diff-tbl tbody td{padding:2.5px 4px !important}
+
+@media print{
+  .a4-tbl tbody td.a4-cbc-diff-cell{padding:0 !important;border:none !important}
+  .a4-cbc-diff-tbl thead tr.diff-grp-hdr th{padding:3.5px 5px !important;font-size:8.8px !important}
+  .a4-cbc-diff-tbl thead tr.diff-sub-hdr th{padding:2.5px 4px !important;font-size:8.2px !important}
+  .a4-cbc-diff-tbl tbody td{padding:3.2px 5px !important;line-height:1.22 !important}
+  .a4-cbc-diff-tbl tbody td.diff-param-cell{padding-left:7px !important}
+  .a4-cbc-diff-tbl tbody td.a4-res-cell{font-size:10.6px !important}
+  .a4-cbc-diff-tbl tbody td.a4-ref-cell{font-size:9.5px !important}
+  .diff-abs-code{font-size:8px !important;padding:0 4px !important;background:#e6f7f5 !important;color:#0f766e !important}
+}
+
+
 
