@@ -2142,7 +2142,28 @@ test('CBC Side-by-Side Differential (v4.70): places Absolute counts next to Rela
   const a4Solo = plain(vi.buildVisitA4PagesHTML(vSoloAnc));
   assert.ok(!a4Solo.pagesHTML.includes('a4-cbc-diff-tbl'), 'Standalone ANC must NOT activate full side-by-side differential table');
   assert.ok(a4Solo.pagesHTML.includes('Absolute Neutrophils Count (ANC)') && a4Solo.pagesHTML.includes('CRITICAL !'), 'Standalone ANC must render normally with CRITICAL flag');
+
+  // 4. Regression (v4.71): 20-param CBC missing NRBC (or 25-param CBC with Band/Seg + stale split reportLayout) MUST stay on 1 single CBC page and NEVER spill BASO/ANC..ABC onto a 2nd page
+  const vNoNrbc = {
+    id: 'V-2612-704',
+    patientId: pat.id,
+    createdAt: '2026-12-31T10:15:00.000Z',
+    status: 'review',
+    tests: ['HB','RBC','HCT','MCV','MCH','MCHC','RDW','PLT','MPV','WBC','NEUT','LYMPH','MONO','EOS','BASO','ANC','ALC','AMC','AEC','ABC','BAND','SEG','ABAND','ASEG'],
+    results: { HB:'12.8', RBC:'5.08', HCT:'39.3', MCV:'77.4', MCH:'25.2', MCHC:'32.6', RDW:'16.8', PLT:'345', MPV:'11.3', WBC:'11.82', NEUT:'70.3', LYMPH:'22.3', MONO:'6.7', EOS:'0.3', BASO:'0.4', BAND:'4', SEG:'66.3' },
+    reportLayout: {
+      order: ['HB','RBC','HCT','MCV','MCH','MCHC','RDW','PLT','MPV','WBC','NEUT','LYMPH','MONO','EOS','BASO','ANC','ALC','AMC','AEC','ABC'],
+      pages: { HB:4, RBC:4, HCT:4, MCV:4, MCH:4, MCHC:4, RDW:4, PLT:4, MPV:4, WBC:4, NEUT:4, LYMPH:4, MONO:4, EOS:4, BASO:5, ANC:5, ALC:5, AMC:5, AEC:5, ABC:5 }
+    }
+  };
+  win.state.visits.push(vNoNrbc);
+  vi.runAutoFormulas(vNoNrbc, pat);
+  const a4NoNrbc = plain(vi.buildVisitA4PagesHTML(vNoNrbc));
+  assert.equal(a4NoNrbc.totalPages, 1, 'CBC without NRBC (+ Band/Seg + stale split layout) MUST collapse into 1 single A4 page');
+  assert.equal((a4NoNrbc.pagesHTML.match(/class="a4-page"/g) || []).length, 1, 'Must render strictly 1 .a4-page for the entire CBC');
+  assert.ok(a4NoNrbc.pagesHTML.includes('>ABC<') && a4NoNrbc.pagesHTML.includes('0.4') && a4NoNrbc.pagesHTML.includes('>ABAND<'), 'Basophils/ABC and Band/ABAND must all appear inside the same single CBC page');
 });
+
 
 
 

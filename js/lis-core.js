@@ -4348,14 +4348,35 @@
     const used = new Set();
 
     const cbcBundle = BUNDLES.find(b=>b.id==='CBC');
-    const hasFullCbc = cbcBundle && cbcBundle.codes.every(c=>visit.tests.includes(c));
+    const CBC_CANONICAL_ORDER = [
+      'HB','RBC','HCT','MCV','MCH','MCHC','RDW',
+      'PLT','MPV',
+      'WBC','NEUT','BAND','SEG','LYMPH','MONO','EOS','BASO','NRBC',
+      'ANC','ABAND','ASEG','ALC','AMC','AEC','ABC','MENTZ'
+    ];
+    const cbcCodeSet = new Set(CBC_CANONICAL_ORDER);
+    if(cbcBundle && Array.isArray(cbcBundle.codes)) cbcBundle.codes.forEach(c => cbcCodeSet.add(c));
+    CBC_COLLAPSE_CODES.forEach(c => cbcCodeSet.add(c));
+
+    const presentCbc = (visit.tests || []).filter(c => cbcCodeSet.has(c));
+    const hasFullCbc = (cbcBundle && cbcBundle.codes.every(c => visit.tests.includes(c)))
+      || CBC_LEGACY_16.every(c => visit.tests.includes(c))
+      || presentCbc.length >= 5;
 
     // Build base unit list
     let rawUnits = [];
     const hiddenMap = visit.hiddenTests || {};
     if(hasFullCbc){
-      cbcBundle.codes.forEach(c=>used.add(c));
-      const visCbc = cbcBundle.codes.filter(c=>visit.tests.includes(c) && !hiddenMap[c]);
+      const orderedCbc = [];
+      const seenCbc = new Set();
+      CBC_CANONICAL_ORDER.forEach(c => {
+        if(visit.tests.includes(c) && !seenCbc.has(c)){ orderedCbc.push(c); seenCbc.add(c); }
+      });
+      presentCbc.forEach(c => {
+        if(!seenCbc.has(c)){ orderedCbc.push(c); seenCbc.add(c); }
+      });
+      orderedCbc.forEach(c => used.add(c));
+      const visCbc = orderedCbc.filter(c => !hiddenMap[c]);
       if(visCbc.length) rawUnits.push({ key:'UNIT_CBC', label:'CBC 5-Part Differential (Panel)', dept:'Hematology', codes:visCbc });
     }
     visit.tests.forEach(c=>{
@@ -4388,7 +4409,11 @@
     const smartFallback = computeSmartPrintLayout(units, visit, map, state.settings.maxTestsPerPage || 14);
     const pagesMap = visit.reportLayout.pages || {};
     units.forEach(u=>{
-      u.page = pagesMap[u.key] || smartFallback.pages[u.key] || 1;
+      if(u.key === 'UNIT_CBC'){
+        u.page = pagesMap.UNIT_CBC || pagesMap.HB || pagesMap.WBC || smartFallback.pages.UNIT_CBC || 1;
+      }else{
+        u.page = pagesMap[u.key] || smartFallback.pages[u.key] || 1;
+      }
     });
     return units;
   }
@@ -5183,10 +5208,14 @@
     const map = getCatalogMap();
     const dateStr = fmtShortDate(visit.createdAt);
 
-    // Compact test codes (collapse full CBC into "CBC")
+    // Compact test codes (collapse CBC panel into "CBC")
     const cbcB = BUNDLES.find(b=>b.id==='CBC');
-    const hasCbc = cbcB && cbcB.codes.every(c=>visit.tests.includes(c));
-    const cbcSet = new Set(hasCbc ? cbcB.codes : []);
+    const cbcAll = new Set(cbcB ? cbcB.codes : []);
+    CBC_COLLAPSE_CODES.forEach(c => cbcAll.add(c));
+    const hasCbc = (cbcB && cbcB.codes.every(c=>visit.tests.includes(c)))
+      || CBC_LEGACY_16.every(c=>visit.tests.includes(c))
+      || visit.tests.filter(c => cbcAll.has(c)).length >= 5;
+    const cbcSet = new Set(hasCbc ? Array.from(cbcAll) : []);
 
     let stickers = [];
     if(labelMode === 'single'){
@@ -8003,10 +8032,14 @@
     const map = getCatalogMap();
     const cbcB = BUNDLES.find(b => b.id === 'CBC');
     const cbcSet = new Set(cbcB ? cbcB.codes : []);
-    const hasFullCbc = cbcB && cbcB.codes.every(c => ui.selectedCodes.has(c));
+    CBC_COLLAPSE_CODES.forEach(c => cbcSet.add(c));
+    const cbcSelCount = Array.from(ui.selectedCodes).filter(c => cbcSet.has(c)).length;
+    const hasFullCbc = (cbcB && cbcB.codes.every(c => ui.selectedCodes.has(c)))
+      || CBC_LEGACY_16.every(c => ui.selectedCodes.has(c))
+      || cbcSelCount >= 5;
     const chips = [];
     if(hasFullCbc){
-      chips.push(`<span style="display:inline-flex;align-items:center;gap:6px;background:rgba(14,159,142,.14);color:var(--teal-dark,#0f766e);border:1px solid rgba(14,159,142,.35);border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700">🩸 CBC (16) <button type="button" data-rm-bundle="CBC" style="border:none;background:none;color:inherit;cursor:pointer;font-weight:900;padding:0;line-height:1">×</button></span>`);
+      chips.push(`<span style="display:inline-flex;align-items:center;gap:6px;background:rgba(14,159,142,.14);color:var(--teal-dark,#0f766e);border:1px solid rgba(14,159,142,.35);border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700">🩸 CBC (${cbcSelCount}) <button type="button" data-rm-bundle="CBC" style="border:none;background:none;color:inherit;cursor:pointer;font-weight:900;padding:0;line-height:1">×</button></span>`);
     }
     Array.from(ui.selectedCodes).forEach(code => {
       if(hasFullCbc && cbcSet.has(code)) return;
