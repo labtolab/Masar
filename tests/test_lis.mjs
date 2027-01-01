@@ -2164,6 +2164,167 @@ test('CBC Side-by-Side Differential (v4.70): places Absolute counts next to Rela
   assert.ok(a4NoNrbc.pagesHTML.includes('>ABC<') && a4NoNrbc.pagesHTML.includes('0.4') && a4NoNrbc.pagesHTML.includes('>ABAND<'), 'Basophils/ABC and Band/ABAND must all appear inside the same single CBC page');
 });
 
+test('High-Volume Scale Engine (v4.72): Per-Record IndexedDB v2 diff writes, localStorage auto-guard, local archive + on-demand search, and 90-day active window pull', async () => {
+  // Lightweight in-memory IndexedDB mock supporting objectStores, keyPath, put/get/getAll/delete
+  const idbStores = new Map();
+  const mockIdb = {
+    open(_name, _ver) {
+      const req = { result: null, onupgradeneeded: null, onsuccess: null, onerror: null };
+      const db = {
+        objectStoreNames: { contains: (s) => idbStores.has(s) },
+        createObjectStore(s, opts) {
+          const storeObj = { keyPath: opts && opts.keyPath ? opts.keyPath : null, map: new Map() };
+          idbStores.set(s, storeObj);
+          return { createIndex() {} };
+        },
+        transaction(names) {
+          const tx = {
+            oncomplete: null, onerror: null, onabort: null,
+            objectStore(sName) {
+              const st = idbStores.get(sName);
+              return {
+                put(val, explicitKey) {
+                  const k = st.keyPath ? String(val[st.keyPath]) : String(explicitKey);
+                  st.map.set(k, JSON.parse(JSON.stringify(val)));
+                  const r = { result: k, onsuccess: null, onerror: null };
+                  queueMicrotask(() => r.onsuccess && r.onsuccess());
+                  return r;
+                },
+                delete(k) {
+                  st.map.delete(String(k));
+                  const r = { result: undefined, onsuccess: null, onerror: null };
+                  queueMicrotask(() => r.onsuccess && r.onsuccess());
+                  return r;
+                },
+                get(k) {
+                  const val = st.map.has(String(k)) ? JSON.parse(JSON.stringify(st.map.get(String(k)))) : undefined;
+                  const r = { result: val, onsuccess: null, onerror: null };
+                  queueMicrotask(() => r.onsuccess && r.onsuccess());
+                  return r;
+                },
+                getAll() {
+                  const arr = Array.from(st.map.values()).map(v => JSON.parse(JSON.stringify(v)));
+                  const r = { result: arr, onsuccess: null, onerror: null };
+                  queueMicrotask(() => r.onsuccess && r.onsuccess());
+                  return r;
+                }
+              };
+            }
+          };
+          queueMicrotask(() => tx.oncomplete && tx.oncomplete());
+          return tx;
+        }
+      };
+      req.result = db;
+      queueMicrotask(() => {
+        if (req.onupgradeneeded) req.onupgradeneeded({ target: req });
+        if (req.onsuccess) req.onsuccess({ target: req });
+      });
+      return req;
+    }
+  };
+
+  const fetchLog = [];
+  const { html, win, ctx } = createDomHarnessForHtml('index.html');
+  win.indexedDB = ctx.indexedDB = mockIdb;
+  const mockFetch = async (url, init) => {
+    fetchLog.push({ url: String(url), method: (init && init.method) || 'GET', body: init && init.body ? String(init.body) : '' });
+    if (String(url).includes(':runQuery')) {
+      return { ok: true, status: 200, json: async () => [] };
+    }
+    if (String(url).includes('/meta/config')) {
+      return { ok: true, status: 200, json: async () => ({ fields: {} }) };
+    }
+    return { ok: true, status: 200, json: async () => ({ documents: [] }) };
+  };
+  win.fetch = ctx.fetch = mockFetch;
+  const extScripts = [...html.matchAll(/<script\s+[^>]*src="([^"]+)"[^>]*>/g)]
+    .map(m => m[1].split('?')[0])
+    .filter(s => !s.startsWith('http'));
+  for(const s of extScripts) vm.runInContext(read(s), ctx, { filename: s });
+  // Ensure our mockFetch stays wrapped cleanly after cloud-auth installs its interceptor
+  const se = win.AAHL.scaleEngine;
+  const ss = win.AAHL.scaleStorage;
+  assert.ok(se && ss, 'AAHL.scaleEngine and AAHL.scaleStorage must be registered');
+
+  // 1. Per-Record IndexedDB v2 dirty-diff writes: editing 1 visit writes ONLY 1 visit
+  win.state.patients = [];
+  win.state.visits = [];
+  const nowMs = Date.now();
+  const patArch = { id: 'P-ARCH-1', name: 'أحمد محمود الأرشيف', phone: '01099887766', age: 45, ageUnit: 'Y', sex: 'M', createdAt: new Date(nowMs - 200 * 86400000).toISOString() };
+  const patLive = { id: 'P-LIVE-1', name: 'منى سالم الحديثة', phone: '01011223344', age: 30, ageUnit: 'Y', sex: 'F', createdAt: new Date(nowMs - 3 * 86400000).toISOString() };
+  win.state.patients.push(patArch, patLive);
+
+  const vOldPaid = {
+    id: 'V-OLD-PAID', patientId: patArch.id, createdAt: new Date(nowMs - 150 * 86400000).toISOString(),
+    updatedAt: new Date(nowMs - 150 * 86400000).toISOString(), status: 'approved', net: 200, paid: 200, tests: ['FBS'], results: { FBS: '95' }
+  };
+  const vOldDue = {
+    id: 'V-OLD-DUE', patientId: patArch.id, createdAt: new Date(nowMs - 150 * 86400000).toISOString(),
+    updatedAt: new Date(nowMs - 150 * 86400000).toISOString(), status: 'approved', net: 200, paid: 50, tests: ['FBS'], results: { FBS: '110' }
+  };
+  const vRecent = {
+    id: 'V-RECENT-1', patientId: patLive.id, createdAt: new Date(nowMs - 3 * 86400000).toISOString(),
+    updatedAt: new Date(nowMs - 3 * 86400000).toISOString(), status: 'approved', net: 150, paid: 150, tests: ['FBS'], results: { FBS: '88' }
+  };
+  win.state.visits.push(vRecent, vOldPaid, vOldDue);
+
+  ss.resetFingerprints();
+  const w1 = plain(await ss.putStateIncremental(win.state));
+  assert.equal(w1.wroteVisits, 3, 'Initial per-record write must store all 3 visits');
+  assert.equal(w1.wrotePatients, 2, 'Initial per-record write must store both patients');
+
+  // Edit 1 digit inside 1 visit result -> only 1 visit should be written!
+  vRecent.results.FBS = '89';
+  const w2 = plain(await ss.putStateIncremental(win.state));
+  assert.equal(w2.wroteVisits, 1, 'Editing 1 digit in 1 visit must write strictly 1 visit to IndexedDB');
+  assert.equal(w2.wrotePatients, 0, 'Unchanged patients must NOT be rewritten');
+  assert.equal(w2.deletedVisits, 0, 'No visits deleted');
+
+  // 2. Unified Offline/Local Archiving: archives ONLY approved & paid visits older than 90d, preserves unpaid & recent
+  win.state.settings.fbProject = ''; // Force 100% offline / local commercial mode
+  const archivedCount = await se.archiveOldMonthsToCloud(true, { olderThanDays: 90 });
+  assert.equal(archivedCount, 1, 'Exactly 1 old approved+paid visit must be archived locally');
+  assert.ok(!win.state.visits.some(v => v.id === 'V-OLD-PAID'), 'Archived visit must be removed from hot active visits');
+  assert.ok(win.state.visits.some(v => v.id === 'V-OLD-DUE'), 'Unpaid old visit must NEVER be archived');
+  assert.ok(win.state.visits.some(v => v.id === 'V-RECENT-1'), 'Recent visit must remain in active visits');
+
+  const archMonths = plain(await ss.listArchiveMonths());
+  assert.equal(archMonths.length, 1, 'Local IndexedDB archive must contain 1 archived month');
+  assert.equal(archMonths[0].count, 1, 'Archived month must hold 1 visit');
+
+  // 3. On-Demand Archive Search restores archived visit cleanly offline
+  const searchRes = plain(await se.searchArchiveAndCloudHistory('الارشيف'));
+  assert.equal(searchRes.foundVisits, 1, 'On-demand archive search must find the archived Arabic patient with alef normalization');
+  assert.ok(searchRes.sources.includes('IndexedDB'), 'Source must report IndexedDB');
+  const restoredV = win.state.visits.find(v => v.id === 'V-OLD-PAID');
+  assert.ok(restoredV && restoredV._fromArchive === true, 'Restored visit must be merged back with _fromArchive tag');
+
+  // 4. Smart localStorage Auto-Guard switches cleanly to idbPrimary mode above LS_HOT_VISIT_CAP (400)
+  for (let i = 0; i < 405; i++) {
+    win.state.visits.push({
+      id: `V-BULK-${i}`, patientId: patLive.id, createdAt: new Date(nowMs - i * 3600000).toISOString(),
+      status: 'pending', net: 100, paid: 0, tests: ['FBS'], results: {}
+    });
+  }
+  se.saveState(true);
+  const lsManifest = JSON.parse(win.localStorage.getItem('aahl_lis_v2_0_state'));
+  assert.equal(lsManifest.idbPrimary, true, 'Above 400 visits, localStorage must degrade cleanly to compact idbPrimary manifest');
+  assert.equal(lsManifest.visitsCount, win.state.visits.length, 'Manifest must record accurate visits count');
+  assert.equal(win.localStorage.getItem('aahl_idb_primary_v2'), '1', 'aahl_idb_primary_v2 flag must be set');
+
+  // 5. Smart 90-day Active Window Loading on Firestore Pull
+  win.state.settings.fbProject = 'aahl-lab';
+  win.state.settings.activeWindowDays = 90;
+  fetchLog.length = 0;
+  await se.pullCollectionsFromFirebase(false);
+  const visitsWindowQuery = fetchLog.find(x => x.url.includes(':runQuery') && x.body.includes('"collectionId":"visits"') && x.body.includes('GREATER_THAN_OR_EQUAL'));
+  const patientsFullQuery = fetchLog.find(x => x.url.includes('/patients?pageSize='));
+  assert.ok(visitsWindowQuery, 'Non-forced Firestore pull with activeWindowDays=90 must query visits with updatedAt >= 90d window');
+  assert.ok(patientsFullQuery, 'Patients directory must remain complete for search & duplicate detection');
+});
+
+
 
 
 

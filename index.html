@@ -3,16 +3,16 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>AAHL Lab — Clinical Laboratory Information System (LIS v4.71)</title>
+<title>AAHL Lab — Clinical Laboratory Information System (LIS v4.72)</title>
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles/tokens.css?v=4.71">
-<link rel="stylesheet" href="styles.css?v=4.71">
-<script src="catalog.js?v=4.71"></script>
+<link rel="stylesheet" href="styles/tokens.css?v=4.72">
+<link rel="stylesheet" href="styles.css?v=4.72">
+<script src="catalog.js?v=4.72"></script>
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#0f172a">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -21,7 +21,7 @@
   <link rel="apple-touch-icon" href="icon-192.png">
 </head>
 <body class="aahl-locked">
-<!-- ==================== AAHL LAB CLINICAL DUOTONE ICON SPRITE (LIS v4.71) ==================== -->
+<!-- ==================== AAHL LAB CLINICAL DUOTONE ICON SPRITE (LIS v4.72) ==================== -->
 <svg id="aahlIconSprite" xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
   <defs>
     <!-- Operations -->
@@ -239,7 +239,7 @@
         <div class="sb-brand-info sb-text">
           <div class="sb-brand-row">
             <h1 id="hdrLabName">AAHL Lab</h1>
-            <span class="badge-lis">LIS v4.71</span>
+            <span class="badge-lis">LIS v4.72</span>
           </div>
           <div class="sb-brand-sub">Command Pro · Live Sync</div>
         </div>
@@ -520,6 +520,7 @@
               <input type="text" id="visitSearch" placeholder="Search patient name, phone, Visit #, Patient ID, or doctor...">
               <button type="button" class="visit-search-clear" id="visitSearchClear" title="Clear search">×</button>
             </div>
+            <button type="button" class="btn-outline btn-sm" id="btnSearchArchiveVisits" style="display:none;white-space:nowrap;border-color:#0d9488;color:#0d9488" title="بحث في الأرشيف المحلي والسحابي عند الطلب">🗄️ بحث في الأرشيف</button>
             <div class="pill-row" id="visitStatusPills">
               <button type="button" class="pill active" data-st="all">All Visits</button>
               <button type="button" class="pill" data-st="today">Today</button>
@@ -2086,7 +2087,7 @@
             </div>
           </div>
 
-          <!-- System Health, Offline Outbox & Firebase Diagnostics Monitor (LIS v4.71) -->
+          <!-- System Health, Offline Outbox & Firebase Diagnostics Monitor (LIS v4.72) -->
           <div class="card" id="systemDiagnosticsCard" style="margin-top:14px;border:1.5px solid rgba(16,185,129,0.35)">
             <div class="card-hdr">
               <div class="card-title">🩺 لوحة صحة النظام، طابور المزامنة الأوفلاين وفحص Firebase</div>
@@ -2097,7 +2098,7 @@
               </div>
             </div>
             <div class="diag-grid">
-              <div class="diag-tile"><div class="diag-lbl">الإصدار والمشروع</div><div class="diag-val" id="diagAppVersionLbl">LIS v4.71</div></div>
+              <div class="diag-tile"><div class="diag-lbl">الإصدار والمشروع</div><div class="diag-val" id="diagAppVersionLbl">LIS v4.72</div></div>
               <div class="diag-tile"><div class="diag-lbl">الوحدات المعمارية (Modules)</div><div class="diag-val" id="diagModulesLbl">—</div></div>
               <div class="diag-tile"><div class="diag-lbl">طابور المزامنة الأوفلاين (Outbox)</div><div class="diag-val" id="diagOutboxLbl">—</div></div>
               <div class="diag-tile"><div class="diag-lbl">سجل التنبيهات والأخطاء</div><div class="diag-val" id="diagErrorsLbl">—</div></div>
@@ -2132,8 +2133,12 @@
                 <div class="muted" style="font-size:11.5px">حالة الاتصال الحالية</div>
                 <strong id="netOnlineLbl" style="font-size:14px">—</strong>
               </div>
+              <div style="background:rgba(15,23,42,0.06);border:1px solid var(--border);border-radius:10px;padding:10px 12px">
+                <div class="muted" style="font-size:11.5px">الأرشيف المحلي (IndexedDB)</div>
+                <strong id="idbArchiveCountLbl" style="font-size:14px">0 شهر (الكل نشط)</strong>
+              </div>
             </div>
-            <div id="pwaHintMsg" class="muted" style="font-size:12px">البيانات تُحفظ تلقائياً في IndexedDB بسعة ضخمة (تستحمل عشرات الآلاف من الزيارات) وتعمل 100% بدون إنترنت، وتُزامَن تلقائياً مع السحابة فور عودة الاتصال.</div>
+            <div id="pwaHintMsg" class="muted" style="font-size:12px">البيانات تُحفظ تفاضلياً (Per-Record v2) في IndexedDB بسعة ضخمة (تستحمل 50,000+ زيارة بدون تهنيج أو امتلاء localStorage) وتعمل 100% بدون إنترنت، وتُزامَن تلقائياً مع السحابة فور عودة الاتصال.</div>
           </div>
 
           <!-- Local Time-Machine (14-Day Snapshots) & AES-256 Encrypted Vault -->
@@ -2193,11 +2198,11 @@
             </div>
           </div>
 
-          <!-- Monthly Cloud Archiving -->
+          <!-- Smart Window Loading & Monthly/Yearly Archiving (Offline + Cloud) -->
           <div class="card" style="margin-top:14px">
             <div class="card-hdr">
-              <div class="card-title">🗄️ مساحة السحابة والأرشفة الشهرية التلقائية (Firebase Cloud Archive)</div>
-              <button type="button" class="btn-outline btn-sm" id="refreshCloudSizeBtn">🔄 فحص المساحة</button>
+              <div class="card-title">🗄️ التحميل الذكي والأرشفة التلقائية (IndexedDB + Firebase Archive)</div>
+              <button type="button" class="btn-outline btn-sm" id="refreshCloudSizeBtn">🔄 فحص المساحة والأرشيف</button>
             </div>
             <div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:6px">
               <span id="cloudSizeLabel">حجم قاعدة البيانات الحالية: —</span>
@@ -2206,9 +2211,22 @@
             <div style="height:10px;background:#e2e8f0;border-radius:999px;overflow:hidden;margin-bottom:12px">
               <div id="cloudSizeBar" style="height:100%;width:0%;background:#0d9488;transition:width 0.3s"></div>
             </div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px;padding:10px 12px;background:rgba(13,148,136,0.06);border:1px solid rgba(13,148,136,0.22);border-radius:10px">
+              <label for="setActiveWindowDays" style="font-size:12.5px;font-weight:700">⚡ النافذة النشطة للمزامنة السريعة:</label>
+              <select id="setActiveWindowDays" style="min-width:190px">
+                <option value="30">آخر 30 يوم (أسرع أداء)</option>
+                <option value="60">آخر 60 يوم</option>
+                <option value="90" selected>آخر 90 يوم (موصى به)</option>
+                <option value="180">آخر 6 شهور (180 يوم)</option>
+                <option value="365">آخر سنة (365 يوم)</option>
+                <option value="0">كل الحالات (بدون تحديد)</option>
+              </select>
+              <span class="muted" style="font-size:11.5px">سجل المرضى يظل كاملاً دائماً، وأي زيارة أقدم يمكن البحث عنها واسترجاعها بضغطة زر.</span>
+            </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-              <button type="button" class="btn-primary btn-sm" id="archiveOldMonthsBtn">📦 أرشفة الشهور السابقة للسحابة الآن</button>
-              <select id="cloudArchiveMonthSel" style="min-width:170px"><option value="">— اختر شهراً مؤرشفاً —</option></select>
+              <button type="button" class="btn-primary btn-sm" id="archiveOldMonthsBtn">📦 أرشفة الشهور السابقة الآن</button>
+              <button type="button" class="btn-soft btn-sm" id="archivePrevYearBtn">📅 أرشفة السنة السابقة بالكامل</button>
+              <select id="cloudArchiveMonthSel" style="min-width:185px"><option value="">— اختر شهراً مؤرشفاً —</option></select>
               <button type="button" class="btn-outline btn-sm" id="loadCloudArchiveMonthBtn">📥 استرجاع الشهر للعرض</button>
               <span id="cloudArchiveStatus" class="muted" style="font-size:12px"></span>
             </div>
@@ -2935,26 +2953,26 @@ Detected (Low Viraemia)" style="font-size:13px;line-height:1.45"></textarea>
   <div class="vas-grid" id="visitActionSheetGrid"></div>
 </div>
 
-<script src="js/shared/config.js?v=4.71"></script>
-<script src="js/shared/event-bus.js?v=4.71"></script>
-<script src="js/shared/clinical-engine.js?v=4.71"></script>
-<script src="js/shared/pdf-share.js?v=4.71"></script>
-<script src="js/shared/diagnostics.js?v=4.71"></script>
-<script src="js/modules/sync-outbox.js?v=4.71"></script>
-<script src="js/cloud-auth.js?v=4.71"></script>
-<script src="js/qr-code.js?v=4.71"></script>
-<script src="js/modules/storage-pwa.js?v=4.71"></script>
-<script src="js/modules/command-center.js?v=4.71"></script>
-<script src="js/modules/elrahma-inbox.js?v=4.71"></script>
-<script src="js/modules/cdss-guard.js?v=4.71"></script>
-<script src="js/modules/hdd-backup.js?v=4.71"></script>
-<script src="js/modules/v4-vault-qtv.js?v=4.71"></script>
-<script src="js/modules/diagnostics-panel.js?v=4.71"></script>
-<script src="js/modules/camera-grabber.js?v=4.71"></script>
-<script src="js/modules/batch-registration.js?v=4.71"></script>
-<script src="js/modules/micro-bench-editor.js?v=4.71"></script>
-<script src="js/lis-core.js?v=4.71"></script>
+<script src="js/shared/config.js?v=4.72"></script>
+<script src="js/shared/event-bus.js?v=4.72"></script>
+<script src="js/shared/clinical-engine.js?v=4.72"></script>
+<script src="js/shared/pdf-share.js?v=4.72"></script>
+<script src="js/shared/diagnostics.js?v=4.72"></script>
+<script src="js/modules/sync-outbox.js?v=4.72"></script>
+<script src="js/cloud-auth.js?v=4.72"></script>
+<script src="js/qr-code.js?v=4.72"></script>
+<script src="js/modules/storage-pwa.js?v=4.72"></script>
+<script src="js/modules/command-center.js?v=4.72"></script>
+<script src="js/modules/elrahma-inbox.js?v=4.72"></script>
+<script src="js/modules/cdss-guard.js?v=4.72"></script>
+<script src="js/modules/hdd-backup.js?v=4.72"></script>
+<script src="js/modules/v4-vault-qtv.js?v=4.72"></script>
+<script src="js/modules/diagnostics-panel.js?v=4.72"></script>
+<script src="js/modules/camera-grabber.js?v=4.72"></script>
+<script src="js/modules/batch-registration.js?v=4.72"></script>
+<script src="js/modules/micro-bench-editor.js?v=4.72"></script>
+<script src="js/lis-core.js?v=4.72"></script>
 <div id="microPrintHost"></div>
-<script src="js/auth-gate.js?v=4.71"></script>
+<script src="js/auth-gate.js?v=4.72"></script>
 </body>
 </html>

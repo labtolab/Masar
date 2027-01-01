@@ -125,6 +125,7 @@
     fbProject: 'aahl-lab',
     fbNamespace: 'lis_labs/aahl-lab-v1',
     cloudSyncMode: 'collections',
+    activeWindowDays: 90,
     fbApiKey: '',
     ptControl: 12.5,
     ptIsi: 1.0,
@@ -933,7 +934,12 @@
     if(raw){
       try{
         const parsed = JSON.parse(raw);
-        if(parsed && Array.isArray(parsed.visits)){
+        if(parsed && parsed.idbPrimary === true){
+          state.settings = Object.assign({}, DEFAULT_SETTINGS, parsed.settings || {});
+          if(!state.settings.geminiApiKey){ try{ const lk = localStorage.getItem('aahl_gemini_key_local'); if(lk) state.settings.geminiApiKey = lk; }catch(e){} }
+          window._aahlPendingIdbRehydrate = true;
+          loadedFromStorage = true;
+        } else if(parsed && Array.isArray(parsed.visits)){
           state.settings = Object.assign({}, DEFAULT_SETTINGS, parsed.settings||{});
           state.catalog = (parsed.catalog && parsed.catalog.length) ? parsed.catalog : JSON.parse(JSON.stringify(DEFAULT_CATALOG));
           const existingCodes = new Set(state.catalog.map(t=>t.code));
@@ -1063,18 +1069,57 @@
   let mainCloudSyncTimer = null;
   let mainCloudPullDone = false;
 
+  const LS_HOT_VISIT_CAP = 400;
+  const LS_HOT_BYTE_CAP = 3200000;
+
   function saveState(skipCloudPush){
-    const _serialized = JSON.stringify(state);
-    try{ lsSet(STORAGE_KEY, _serialized); }catch(_lsErr){}
-    if(typeof window.aahlIdbPutState === 'function'){
-      window.aahlIdbPutState(_serialized);
+    const visitsCount = Array.isArray(state.visits) ? state.visits.length : 0;
+    const hasSmartIdb = typeof window.aahlIdbPutStateSmart === 'function';
+    let usedIdbPrimary = false;
+
+    if(hasSmartIdb){
+      window.aahlIdbPutStateSmart(state);
     }
+
+    if(hasSmartIdb && visitsCount > LS_HOT_VISIT_CAP){
+      usedIdbPrimary = true;
+    }else{
+      const _serialized = JSON.stringify(state);
+      if(hasSmartIdb && _serialized.length > LS_HOT_BYTE_CAP){
+        usedIdbPrimary = true;
+      }else{
+        try{
+          const ok = lsSet(STORAGE_KEY, _serialized);
+          if(!ok && hasSmartIdb) usedIdbPrimary = true;
+          else { try{ localStorage.removeItem('aahl_idb_primary_v2'); }catch(_){} }
+        }catch(_lsErr){
+          if(hasSmartIdb) usedIdbPrimary = true;
+        }
+        if(!hasSmartIdb && typeof window.aahlIdbPutState === 'function'){
+          window.aahlIdbPutState(_serialized);
+        }
+      }
+    }
+
+    if(usedIdbPrimary){
+      try{
+        localStorage.setItem('aahl_idb_primary_v2', '1');
+        lsSet(STORAGE_KEY, JSON.stringify({
+          idbPrimary: true,
+          savedAt: new Date().toISOString(),
+          visitsCount,
+          patientsCount: Array.isArray(state.patients) ? state.patients.length : 0,
+          settings: state.settings
+        }));
+      }catch(_){}
+    }
+
     if(typeof window.aahlBroadcastStateSync === 'function'){
       window.aahlBroadcastStateSync();
     }
     if(typeof window.updateL2LBadges === 'function') try{ window.updateL2LBadges(); }catch(e){}
     if(typeof window.rhScheduleAutoSync === 'function') try{ window.rhScheduleAutoSync(); }catch(e){}
-    if(window.AAHL && window.AAHL.events) window.AAHL.events.emit('state:saved', { visits: (state.visits || []).length });
+    if(window.AAHL && window.AAHL.events) window.AAHL.events.emit('state:saved', { visits: visitsCount, idbPrimary: usedIdbPrimary });
     if(!skipCloudPush){
       // Always record pending flag immediately so closing/switching mobile apps before debounce fires never loses unpushed edits
       try{ lsSet('aahl_pending_cloud_sync', '1'); }catch(_){}
@@ -1206,18 +1251,75 @@
     return { ok: true, items: out, incremental: false };
   }
 
+  function getActiveWindowDays(){
+    const raw = state && state.settings && state.settings.activeWindowDays;
+    if(raw === 0 || raw === '0') return 0;
+    const n = Number(raw);
+    return (Number.isFinite(n) && n > 0) ? Math.round(n) : 90;
+  }
+
+  async function fetchFirestoreVisitsForPatient(patientId){
+    const base = getCloudBaseDocUrl();
+    if(!base || !patientId) return { ok: false, items: [] };
+    const url = base + ':runQuery';
+    const body = {
+      structuredQuery: {
+        from: [{ collectionId: 'visits' }],
+        where: {
+          fieldFilter: {
+            field: { fieldPath: 'patientId' },
+            op: 'EQUAL',
+            value: { stringValue: String(patientId) }
+          }
+        },
+        limit: 200
+      }
+    };
+    try{
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      if(!res.ok) return { ok: false, status: res.status, items: [] };
+      const rows = await res.json();
+      const out = [];
+      if(Array.isArray(rows)){
+        for(const row of rows){
+          const d = row && row.document;
+          const raw = d && d.fields && d.fields.dataJson && d.fields.dataJson.stringValue;
+          if(raw){
+            try{ out.push(JSON.parse(raw)); }catch(_){}
+          }
+        }
+      }
+      return { ok: true, items: out };
+    }catch(_){
+      return { ok: false, items: [] };
+    }
+  }
+
   async function pullCollectionsFromFirebase(forceFull){
     const base = getCloudBaseDocUrl();
+    if(!base) return { reached: false, authRequired: false, hasData: false, cloudData: null };
     const lastPull = getLastColPullTs();
     const canIncremental = !forceFull && mainCloudPullDone && !!lastPull && (countRealVisits(state.visits) > 0 || (state.patients || []).length > 3);
     // 6-hour overlap defends against PC/mobile clock skew & timezone/DST drift on incremental pulls
     const sinceIso = canIncremental ? new Date(Math.max(0, (Date.parse(lastPull) || Date.now()) - 6 * 60 * 60 * 1000)).toISOString() : '';
+    const windowDays = getActiveWindowDays();
+    const windowSinceIso = (!forceFull && windowDays > 0) ? new Date(Date.now() - windowDays * 86400000).toISOString() : '';
 
     async function fetchSmart(colName){
       if(canIncremental && sinceIso){
         const inc = await fetchFirestoreCollectionSince(colName, sinceIso).catch(() => ({ ok: false, items: [] }));
         if(inc.ok && !inc.capped) return inc;
         if(inc.status === 401 || inc.status === 403) return inc;
+      }
+      // Smart Active Window Loading: pull only recent N days of visits on initial/non-forced pull (patients stay complete for search!)
+      if(colName === 'visits' && windowSinceIso){
+        const winRes = await fetchFirestoreCollectionSince('visits', windowSinceIso).catch(() => ({ ok: false, items: [] }));
+        if(winRes.ok && !winRes.capped) return Object.assign({}, winRes, { windowed: true, windowDays });
+        if(winRes.status === 401 || winRes.status === 403) return winRes;
       }
       return fetchFirestoreCollectionAll(colName).catch(() => ({ ok: false, items: [] }));
     }
@@ -2394,117 +2496,203 @@
     }
   }
 
+  const _cloudArchiveMonthCache = new Map();
+
   async function refreshCloudArchiveIndexUI(){
     updateCloudSizeMeterUI();
     const sel = document.getElementById('cloudArchiveMonthSel');
     const st = document.getElementById('cloudArchiveStatus');
-    if(!sel) return;
-    try{
-      const res = await fetch(getArchiveBaseUrl() + '/meta/archive_index?t=' + Date.now(), { cache: 'no-store' });
-      if(!res.ok){
-        if(st) st.textContent = 'لا توجد شهور مؤرشفة سحابياً بعد (كل زياراتك موجودة حالياً في القاعدة النشطة).';
-        return;
-      }
-      const doc = await res.json();
-      const raw = doc && doc.fields && doc.fields.monthsJson && doc.fields.monthsJson.stringValue;
-      const list = raw ? JSON.parse(raw) : [];
+    const monthMap = new Map(); // month -> { month, count, hasLocal, hasCloud }
+
+    // 1. Load local IndexedDB archived months (works 100% offline!)
+    if(window.AAHL && window.AAHL.scaleStorage && typeof window.AAHL.scaleStorage.listArchiveMonths === 'function'){
+      try{
+        const localList = await window.AAHL.scaleStorage.listArchiveMonths();
+        localList.forEach(item => {
+          monthMap.set(item.month, { month: item.month, count: item.count || 0, hasLocal: true, hasCloud: false });
+        });
+      }catch(_){}
+    }
+
+    // 2. Merge Cloud archived months if Firebase is configured
+    const archBase = getArchiveBaseUrl();
+    if(archBase){
+      try{
+        const res = await fetch(archBase + '/meta/archive_index?t=' + Date.now(), { cache: 'no-store' });
+        if(res.ok){
+          const doc = await res.json();
+          const raw = doc && doc.fields && doc.fields.monthsJson && doc.fields.monthsJson.stringValue;
+          const list = raw ? JSON.parse(raw) : [];
+          list.forEach(item => {
+            const cur = monthMap.get(item.month);
+            if(cur){
+              cur.count = Math.max(cur.count, item.count || 0);
+              cur.hasCloud = true;
+            }else{
+              monthMap.set(item.month, { month: item.month, count: item.count || 0, hasLocal: false, hasCloud: true });
+            }
+          });
+        }
+      }catch(_){}
+    }
+
+    const merged = Array.from(monthMap.values()).sort((a, b) => String(b.month).localeCompare(String(a.month)));
+    if(sel){
       let opts = '<option value="">-- اختر شهراً مؤرشفاً --</option>';
-      list.forEach(item => {
-        opts += `<option value="${esc(item.month)}">${esc(item.month)} (${item.count || 0} زيارة)</option>`;
+      merged.forEach(item => {
+        const badge = (item.hasLocal && item.hasCloud) ? '💾☁️' : (item.hasLocal ? '💾 محلي' : '☁️ سحابي');
+        opts += `<option value="${esc(item.month)}">${esc(item.month)} (${item.count || 0} زيارة · ${badge})</option>`;
       });
       sel.innerHTML = opts;
-      if(st) st.textContent = list.length ? `✅ يوجد ${list.length} شهر محفوظ في الأرشيف السحابي ويمكنك استرجاع أي شهر للعرض في أي وقت.` : 'لا توجد شهور مؤرشفة بعد.';
-    }catch(_){}
+    }
+    if(st){
+      const totalArchV = merged.reduce((s, x) => s + (x.count || 0), 0);
+      st.textContent = merged.length
+        ? `✅ يوجد ${merged.length} شهر مؤرشف (${totalArchV.toLocaleString('en-US')} زيارة) — يمكن البحث عنها أو استرجاعها في أي وقت.`
+        : 'لا توجد شهور مؤرشفة بعد (كل زياراتك موجودة حالياً في القاعدة النشطة).';
+    }
+    return merged;
   }
 
-  async function archiveOldMonthsToCloud(silent){
-    const cutoff = Date.now() - (30 * 86400000);
+  async function archiveOldMonthsToCloud(silent, opts){
+    const o = opts || {};
+    const curYear = new Date().getFullYear();
+    const prevYearOnly = !!o.prevYearOnly;
+    const defaultDays = getActiveWindowDays() > 0 ? getActiveWindowDays() : 90;
+    const olderThanDays = Number.isFinite(Number(o.olderThanDays)) && Number(o.olderThanDays) > 0
+      ? Number(o.olderThanDays)
+      : defaultDays;
+    const cutoff = Date.now() - (olderThanDays * 86400000);
+
     const oldVisits = (state.visits || []).filter(v => {
       if(!v || v.demo) return false;
       const ts = Date.parse(v.createdAt || '') || 0;
       const due = Math.max(0, (Number(v.net)||0) - (Number(v.paid)||0));
-      return ts > 0 && ts < cutoff && v.status === 'approved' && due <= 0;
+      if(v.status !== 'approved' || due > 0) return false;
+      if(prevYearOnly){
+        const y = parseInt(String(v.createdAt || '').slice(0, 4), 10);
+        return Number.isFinite(y) && y > 0 && y < curYear;
+      }
+      return ts > 0 && ts < cutoff;
     });
     if(!oldVisits.length){
-      if(!silent) toast('لا توجد حالات معتمدة ومسدد حسابها أقدم من 30 يوماً للأرشفة حالياً', 'info');
+      if(!silent){
+        toast(prevYearOnly
+          ? `لا توجد حالات معتمدة ومسدد حسابها من سنوات قبل ${curYear} للأرشفة حالياً`
+          : `لا توجد حالات معتمدة ومسدد حسابها أقدم من ${olderThanDays} يوماً للأرشفة حالياً`, 'info');
+      }
       return 0;
     }
+
     const byMonth = {};
     oldVisits.forEach(v => {
       const m = (v.createdAt || '').slice(0, 7) || 'older';
       if(!byMonth[m]) byMonth[m] = [];
       byMonth[m].push(v);
     });
+
     const base = getArchiveBaseUrl();
+    const hasLocalArchive = !!(window.AAHL && window.AAHL.scaleStorage && typeof window.AAHL.scaleStorage.saveArchiveMonth === 'function');
     const archivedIds = new Set();
+    const cloudArchivedIds = new Set();
     const indexUpdates = {};
+
     for(const month of Object.keys(byMonth)){
       const monthVisits = byMonth[month];
       const pIds = new Set(monthVisits.map(v => v.patientId));
       const monthPatients = (state.patients || []).filter(p => p && pIds.has(p.id));
-      const docUrl = `${base}/archives/${encodeURIComponent(month)}`;
-      let existingV = [], existingP = [];
-      try{
-        const r0 = await fetch(docUrl + '?t=' + Date.now(), { cache: 'no-store' });
-        if(r0.ok){
-          const d0 = await r0.json();
-          const raw0 = d0 && d0.fields && d0.fields.dataJson && d0.fields.dataJson.stringValue;
-          if(raw0){
-            const parsed0 = JSON.parse(raw0);
-            existingV = Array.isArray(parsed0.visits) ? parsed0.visits : [];
-            existingP = Array.isArray(parsed0.patients) ? parsed0.patients : [];
+      let savedLocal = false;
+      let savedCloud = false;
+
+      // 1. Always archive into Local IndexedDB first (works 100% offline & in commercial local edition!)
+      if(hasLocalArchive){
+        try{
+          await window.AAHL.scaleStorage.saveArchiveMonth(month, monthVisits, monthPatients);
+          savedLocal = true;
+        }catch(_){}
+      }
+
+      // 2. Also archive to Firebase Cloud if configured & online
+      if(base && navigator.onLine !== false){
+        const docUrl = `${base}/archives/${encodeURIComponent(month)}`;
+        let existingV = [], existingP = [];
+        try{
+          const r0 = await fetch(docUrl + '?t=' + Date.now(), { cache: 'no-store' });
+          if(r0.ok){
+            const d0 = await r0.json();
+            const raw0 = d0 && d0.fields && d0.fields.dataJson && d0.fields.dataJson.stringValue;
+            if(raw0){
+              const parsed0 = JSON.parse(raw0);
+              existingV = Array.isArray(parsed0.visits) ? parsed0.visits : [];
+              existingP = Array.isArray(parsed0.patients) ? parsed0.patients : [];
+            }
           }
-        }
-      }catch(_){}
-      const vMap = new Map(existingV.map(v => [v.id, v]));
-      monthVisits.forEach(v => vMap.set(v.id, v));
-      const pMap = new Map(existingP.map(p => [p.id, p]));
-      monthPatients.forEach(p => pMap.set(p.id, p));
-      const mergedV = Array.from(vMap.values());
-      const mergedP = Array.from(pMap.values());
-      const res = await fetch(docUrl, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          fields: {
-            month: { stringValue: month },
-            updatedAt: { stringValue: new Date().toISOString() },
-            visitCount: { integerValue: String(mergedV.length) },
-            dataJson: { stringValue: JSON.stringify({ visits: mergedV, patients: mergedP }) }
+        }catch(_){}
+        const vMap = new Map(existingV.map(v => [v.id, v]));
+        monthVisits.forEach(v => vMap.set(v.id, v));
+        const pMap = new Map(existingP.map(p => [p.id, p]));
+        monthPatients.forEach(p => pMap.set(p.id, p));
+        const mergedV = Array.from(vMap.values());
+        const mergedP = Array.from(pMap.values());
+        try{
+          const res = await fetch(docUrl, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              fields: {
+                month: { stringValue: month },
+                updatedAt: { stringValue: new Date().toISOString() },
+                visitCount: { integerValue: String(mergedV.length) },
+                dataJson: { stringValue: JSON.stringify({ visits: mergedV, patients: mergedP }) }
+              }
+            })
+          });
+          if(res.ok){
+            savedCloud = true;
+            indexUpdates[month] = mergedV.length;
+            _cloudArchiveMonthCache.set(month, { visits: mergedV, patients: mergedP });
           }
-        })
-      });
-      if(res.ok){
-        monthVisits.forEach(v => archivedIds.add(v.id));
-        indexUpdates[month] = mergedV.length;
+        }catch(_){}
+      }
+
+      if(savedLocal || savedCloud){
+        monthVisits.forEach(v => {
+          archivedIds.add(v.id);
+          if(savedCloud) cloudArchivedIds.add(v.id);
+        });
       }
     }
+
     if(!archivedIds.size){
-      if(!silent) toast('⚠️ تعذر الوصول للأرشيف السحابي — لم يتم نقل أي حالات', 'err');
+      if(!silent) toast('⚠️ تعذر الوصول للأرشيف المحلي أو السحابي — لم يتم نقل أي حالات', 'err');
       return 0;
     }
-    // Update archive_index
-    try{
-      const idxUrl = `${base}/meta/archive_index`;
-      let curIdx = [];
-      const ri = await fetch(idxUrl + '?t=' + Date.now(), { cache: 'no-store' });
-      if(ri.ok){
-        const di = await ri.json();
-        const rawi = di && di.fields && di.fields.monthsJson && di.fields.monthsJson.stringValue;
-        if(rawi) curIdx = JSON.parse(rawi);
-      }
-      const mMap = new Map(curIdx.map(x => [x.month, x.count]));
-      Object.keys(indexUpdates).forEach(m => mMap.set(m, indexUpdates[m]));
-      const nextIdx = Array.from(mMap.entries()).map(([month, count]) => ({ month, count })).sort((a,b) => b.month.localeCompare(a.month));
-      await fetch(idxUrl, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ fields: { updatedAt: { stringValue: new Date().toISOString() }, monthsJson: { stringValue: JSON.stringify(nextIdx) } } })
-      });
-    }catch(_){}
-    // Safely remove ONLY verified-archived visits from live active snapshot and Collections /visits/{id}
-    if(isCollectionsModeEnabled() && typeof deleteVisitFromFirebaseCloud === 'function'){
-      for(const vid of archivedIds){
+
+    // Update cloud archive_index if any months were uploaded to cloud
+    if(base && Object.keys(indexUpdates).length){
+      try{
+        const idxUrl = `${base}/meta/archive_index`;
+        let curIdx = [];
+        const ri = await fetch(idxUrl + '?t=' + Date.now(), { cache: 'no-store' });
+        if(ri.ok){
+          const di = await ri.json();
+          const rawi = di && di.fields && di.fields.monthsJson && di.fields.monthsJson.stringValue;
+          if(rawi) curIdx = JSON.parse(rawi);
+        }
+        const mMap = new Map(curIdx.map(x => [x.month, x.count]));
+        Object.keys(indexUpdates).forEach(m => mMap.set(m, indexUpdates[m]));
+        const nextIdx = Array.from(mMap.entries()).map(([month, count]) => ({ month, count })).sort((a,b) => b.month.localeCompare(a.month));
+        await fetch(idxUrl, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ fields: { updatedAt: { stringValue: new Date().toISOString() }, monthsJson: { stringValue: JSON.stringify(nextIdx) } } })
+        });
+      }catch(_){}
+    }
+
+    // Safely remove ONLY cloud-verified archived visits from Firestore /visits/{id}
+    if(cloudArchivedIds.size && isCollectionsModeEnabled() && typeof deleteVisitFromFirebaseCloud === 'function'){
+      for(const vid of cloudArchivedIds){
         try{ await deleteVisitFromFirebaseCloud(vid); }catch(_){}
       }
     }
@@ -2512,28 +2700,172 @@
     saveState();
     renderAll();
     refreshCloudArchiveIndexUI();
-    if(!silent) toast(`📦 تم أرشفة ${archivedIds.size} زيارة قديمة بأمان إلى الأرشيف السحابي وتخفيف حجم القاعدة!`, 'ok');
+    if(!silent){
+      const destLbl = cloudArchivedIds.size ? 'الأرشيف المحلي والسحابي' : 'الأرشيف المحلي (IndexedDB)';
+      toast(`📦 تم أرشفة ${archivedIds.size} زيارة قديمة بأمان إلى ${destLbl} وتخفيف القاعدة النشطة!`, 'ok');
+    }
     return archivedIds.size;
   }
 
+  async function archivePreviousYearSmart(silent){
+    return archiveOldMonthsToCloud(silent, { prevYearOnly: true });
+  }
+
   async function loadArchivedMonthFromCloud(month){
-    if(!month){ toast('اختر شهراً من القائمة أولاً', 'warn'); return; }
+    if(!month){ toast('اختر شهراً من القائمة أولاً', 'warn'); return 0; }
     try{
-      const res = await fetch(`${getArchiveBaseUrl()}/archives/${encodeURIComponent(month)}?t=${Date.now()}`, { cache: 'no-store' });
-      if(!res.ok){ toast(`تعذر تحميل أرشيف شهر ${month}`, 'err'); return; }
-      const doc = await res.json();
-      const raw = doc && doc.fields && doc.fields.dataJson && doc.fields.dataJson.stringValue;
-      if(!raw){ toast('الأرشيف فارغ', 'warn'); return; }
-      const data = JSON.parse(raw);
-      const m = mergeCloudSnapshotIntoState(data);
-      saveState();
+      let data = null;
+      let srcLbl = '';
+      // 1. Check Local IndexedDB Archive first (instant 0ms offline!)
+      if(window.AAHL && window.AAHL.scaleStorage && typeof window.AAHL.scaleStorage.getArchiveMonth === 'function'){
+        const localDoc = await window.AAHL.scaleStorage.getArchiveMonth(month);
+        if(localDoc && Array.isArray(localDoc.visits) && localDoc.visits.length){
+          data = { visits: localDoc.visits, patients: localDoc.patients || [] };
+          srcLbl = 'الأرشيف المحلي';
+        }
+      }
+      // 2. Fallback to Cloud Firestore Archive
+      if(!data){
+        const archBase = getArchiveBaseUrl();
+        if(!archBase){ toast(`الشهر ${month} غير موجود في الأرشيف المحلي`, 'warn'); return 0; }
+        const res = await fetch(`${archBase}/archives/${encodeURIComponent(month)}?t=${Date.now()}`, { cache: 'no-store' });
+        if(!res.ok){ toast(`تعذر تحميل أرشيف شهر ${month}`, 'err'); return 0; }
+        const doc = await res.json();
+        const raw = doc && doc.fields && doc.fields.dataJson && doc.fields.dataJson.stringValue;
+        if(!raw){ toast('الأرشيف فارغ', 'warn'); return 0; }
+        data = JSON.parse(raw);
+        srcLbl = 'الأرشيف السحابي';
+        _cloudArchiveMonthCache.set(month, data);
+      }
+      // Tag restored visits subtly so user sees they came from archive
+      const tagged = {
+        visits: (data.visits || []).map(v => Object.assign({}, v, { _fromArchive: true, _archiveMonth: month })),
+        patients: data.patients || []
+      };
+      const m = mergeCloudSnapshotIntoState(tagged);
+      saveState(true);
       renderAll();
       updateCloudSizeMeterUI();
-      toast(`☁️ تم استرجاع ${m.restoredVisits || (data.visits||[]).length} زيارة من أرشيف شهر ${month}`, 'ok');
+      const cnt = m.restoredVisits || tagged.visits.length;
+      toast(`🗄️ تم استرجاع ${cnt} زيارة من ${srcLbl} (${month})`, 'ok');
+      return cnt;
     }catch(err){
       toast('خطأ أثناء استرجاع الأرشيف: ' + (err.message || err), 'err');
+      return 0;
     }
   }
+
+  async function searchArchiveAndCloudHistory(rawQuery){
+    const qRaw = String(rawQuery != null ? rawQuery : (ui.visitSearch || '')).trim();
+    const q = normalizeSearchText(qRaw);
+    if(!q){
+      toast('اكتب اسم المريض أو رقم التليفون أو رقم الزيارة للبحث في الأرشيف', 'warn');
+      return { foundVisits: 0, sources: [] };
+    }
+
+    const foundVisitsMap = new Map();
+    const foundPatientsMap = new Map();
+    const sources = [];
+
+    // 1. Search Local IndexedDB Archives (100% offline-ready!)
+    if(window.AAHL && window.AAHL.scaleStorage && typeof window.AAHL.scaleStorage.searchLocalArchives === 'function'){
+      try{
+        const loc = await window.AAHL.scaleStorage.searchLocalArchives(qRaw, normalizeSearchText, 120);
+        if(loc && loc.visits && loc.visits.length){
+          loc.visits.forEach(v => foundVisitsMap.set(v.id, v));
+          (loc.patients || []).forEach(p => foundPatientsMap.set(p.id, p));
+          sources.push('IndexedDB');
+        }
+      }catch(_){}
+    }
+
+    // 2. Search Firestore Visits outside the Active Window for matching patients
+    const archBase = getArchiveBaseUrl();
+    if(archBase && navigator.onLine !== false){
+      const matchingPatients = (state.patients || []).filter(p =>
+        normalizeSearchText(`${p.name || ''} ${p.id || ''} ${p.phone || ''}`).includes(q)
+      ).slice(0, 8);
+      for(const mp of matchingPatients){
+        const res = await fetchFirestoreVisitsForPatient(mp.id);
+        if(res.ok && res.items.length){
+          res.items.forEach(v => {
+            if(v && v.id && !foundVisitsMap.has(v.id)){
+              foundVisitsMap.set(v.id, Object.assign({}, v, { _fromArchive: true }));
+            }
+          });
+          foundPatientsMap.set(mp.id, mp);
+          if(!sources.includes('Cloud Visits')) sources.push('Cloud Visits');
+        }
+      }
+
+      // 3. Search Cloud Archived Months (cached in memory per session)
+      try{
+        const idxRes = await fetch(archBase + '/meta/archive_index?t=' + Date.now(), { cache: 'no-store' });
+        if(idxRes.ok){
+          const idxDoc = await idxRes.json();
+          const rawIdx = idxDoc && idxDoc.fields && idxDoc.fields.monthsJson && idxDoc.fields.monthsJson.stringValue;
+          const months = rawIdx ? JSON.parse(rawIdx) : [];
+          for(const mObj of months.slice(0, 24)){
+            const mKey = mObj && mObj.month;
+            if(!mKey) continue;
+            let mData = _cloudArchiveMonthCache.get(mKey);
+            if(!mData){
+              const mr = await fetch(`${archBase}/archives/${encodeURIComponent(mKey)}?t=${Date.now()}`, { cache: 'no-store' });
+              if(!mr.ok) continue;
+              const md = await mr.json();
+              const mraw = md && md.fields && md.fields.dataJson && md.fields.dataJson.stringValue;
+              if(!mraw) continue;
+              mData = JSON.parse(mraw);
+              _cloudArchiveMonthCache.set(mKey, mData);
+            }
+            const pMap = new Map(((mData && mData.patients) || []).map(p => [String(p.id), p]));
+            for(const v of ((mData && mData.visits) || [])){
+              if(!v || !v.id || foundVisitsMap.has(v.id)) continue;
+              const p = pMap.get(String(v.patientId)) || {};
+              const hay = normalizeSearchText(`${p.name || ''} ${p.id || ''} ${p.phone || ''} ${v.id || ''} ${v.refDoc || ''}`);
+              if(hay.includes(q)){
+                foundVisitsMap.set(v.id, Object.assign({}, v, { _fromArchive: true, _archiveMonth: mKey }));
+                if(p && p.id) foundPatientsMap.set(p.id, p);
+                if(!sources.includes('Cloud Archive')) sources.push('Cloud Archive');
+              }
+            }
+          }
+        }
+      }catch(_){}
+    }
+
+    const hits = Array.from(foundVisitsMap.values());
+    if(!hits.length){
+      toast(`لم يتم العثور على زيارات إضافية في الأرشيف لـ «${qRaw}»`, 'info');
+      return { foundVisits: 0, sources };
+    }
+
+    // Merge into active view without pushing archived copies back to cloud
+    const existingIds = new Set((state.visits || []).map(v => v.id));
+    let newlyAdded = 0;
+    hits.forEach(v => {
+      if(!existingIds.has(v.id)){
+        state.visits.push(v);
+        existingIds.add(v.id);
+        newlyAdded++;
+      }
+    });
+    const existingPids = new Set((state.patients || []).map(p => p.id));
+    foundPatientsMap.forEach((p, pid) => {
+      if(!existingPids.has(pid)){
+        state.patients.push(p);
+        existingPids.add(pid);
+      }
+    });
+    state.visits.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+    ui.visitFilter = 'all';
+    document.querySelectorAll('#visitStatusPills .pill').forEach(x => x.classList.toggle('active', x.dataset.st === 'all'));
+    renderVisits();
+    toast(`🗄️ تم استرجاع ${hits.length} زيارة من الأرشيف (${sources.join(' + ')})`, 'ok');
+    return { foundVisits: hits.length, newlyAdded, sources };
+  }
+  window.refreshCloudArchiveIndexUI = refreshCloudArchiveIndexUI;
+  window.searchArchiveAndCloudHistory = searchArchiveAndCloudHistory;
 
   function applyBranding(){
     if(state.settings && state.settings.fbProject === 'culture-manager-lab'){ state.settings.fbProject = 'aahl-lab'; saveState(); }
@@ -2900,6 +3232,8 @@
     updateVisitFilterCounts();
     const clrBtn = document.getElementById('visitSearchClear');
     if(clrBtn) clrBtn.classList.toggle('show', !!ui.visitSearch.trim());
+    const archSearchBtn = document.getElementById('btnSearchArchiveVisits');
+    if(archSearchBtn) archSearchBtn.style.display = ui.visitSearch.trim().length >= 2 ? '' : 'none';
     const q = normalizeSearchText(ui.visitSearch);
     const map = getCatalogMap();
     updateBatchApproveNormalButton(map);
@@ -2936,7 +3270,10 @@
         const patMatches = (state.patients || []).filter(p => normalizeSearchText(`${p.name||''} ${p.id||''} ${p.phone||''}`).includes(q)).slice(0, 5);
         if(patMatches.length > 0){
           wrap.innerHTML = `<div style="padding:18px;border:1.5px solid var(--border);border-radius:12px;background:var(--card)">
-            <div style="font-weight:700;margin-bottom:6px">${tUI('No visits found, but matching registered patient(s) exist in Patients Directory:','لا توجد زيارات مطابقة حالياً، لكن يوجد مريض مسجل بالاسم في سجل المرضى:')}</div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px">
+              <div style="font-weight:700">${tUI('No active visits found, but matching registered patient(s) exist in Patients Directory:','لا توجد زيارات نشطة مطابقة، لكن يوجد مريض مسجل بالاسم في سجل المرضى:')}</div>
+              <button type="button" class="btn-outline btn-sm" data-action="search-archive" style="border-color:#0d9488;color:#0d9488">${tUI('🗄️ Search Old Archive / Cloud','🗄️ بحث في الأرشيف القديم / السحابة')}</button>
+            </div>
             <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">
               ${patMatches.map(p=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--border);border-radius:10px">
                 <div><strong dir="auto">${esc(p.name)}</strong> <span class="chip chip-teal">${esc(p.id)}</span> <span style="color:var(--muted);font-size:12.5px">${esc(p.age||'')} ${esc(p.ageUnit||'')} &bull; ${esc(p.sex||'')}${p.phone ? ' &bull; ' + esc(p.phone) : ''}</span></div>
@@ -2949,6 +3286,11 @@
           </div>`;
           return;
         }
+        wrap.innerHTML = `<div style="text-align:center;padding:30px;color:var(--muted)">
+          <div style="margin-bottom:10px">${tUI('No matching active visits found.', 'لا توجد زيارات نشطة مطابقة للبحث.')}</div>
+          <button type="button" class="btn-primary btn-sm" data-action="search-archive">${tUI('🗄️ Search Archived / Older Cloud Visits','🗄️ بحث في الأرشيف القديم والسحابة الآن')}</button>
+        </div>`;
+        return;
       }
       wrap.innerHTML = `<div style="text-align:center;padding:34px;color:var(--muted)">No matching visits found. Click <strong>+ New Visit</strong> to register a patient.</div>`;
       return;
@@ -4147,6 +4489,8 @@
     if(_aiInpFill) _aiInpFill.value = state.settings.geminiApiKey||'';
     const dChk = document.getElementById('setShowDelta');
     if(dChk) dChk.checked = state.settings.showDeltaOnReport !== false;
+    const winSel = document.getElementById('setActiveWindowDays');
+    if(winSel) winSel.value = String(getActiveWindowDays());
     renderBrandPreviews();
   }
 
@@ -7408,6 +7752,9 @@
         document.querySelectorAll('.filter-pill').forEach(b=>b.classList.toggle('active', b.dataset.filter==='all'));
         renderVisits();
       }
+      else if(act==='search-archive'){
+        searchArchiveAndCloudHistory(ui.visitSearch);
+      }
       else if(act==='new-visit-for'){
         const p = state.patients.find(x=>x.id===pid);
         if(p){
@@ -8460,9 +8807,25 @@
     pushEncryptedGeminiKey(_gk);
     const dChk = document.getElementById('setShowDelta');
     state.settings.showDeltaOnReport = dChk ? dChk.checked : true;
+    const _winSel = document.getElementById('setActiveWindowDays');
+    if(_winSel){
+      const wn = Number(_winSel.value);
+      state.settings.activeWindowDays = Number.isFinite(wn) && wn >= 0 ? Math.round(wn) : 90;
+    }
     saveState();
     applyBranding();
     toast('Settings saved', 'ok');
+  });
+  document.getElementById('setActiveWindowDays')?.addEventListener('change', (e)=>{
+    const wn = Number(e.target.value);
+    state.settings.activeWindowDays = Number.isFinite(wn) && wn >= 0 ? Math.round(wn) : 90;
+    saveState();
+    toast(state.settings.activeWindowDays > 0
+      ? `⚡ تم ضبط النافذة النشطة على آخر ${state.settings.activeWindowDays} يوماً`
+      : '⚡ تم ضبط التحميل على كل الحالات (بدون تحديد)', 'ok');
+  });
+  document.getElementById('btnSearchArchiveVisits')?.addEventListener('click', ()=>{
+    searchArchiveAndCloudHistory(ui.visitSearch);
   });
   document.getElementById('exportJsonBtn').addEventListener('click', ()=>{
     const safeCopy = JSON.parse(JSON.stringify(state));
@@ -8511,8 +8874,14 @@
   });
   document.getElementById('refreshCloudSizeBtn')?.addEventListener('click', refreshCloudArchiveIndexUI);
   document.getElementById('archiveOldMonthsBtn')?.addEventListener('click', async ()=>{
-    if(!confirm('سيتم نقل الحالات المعتمدة والمسددة الأقدم من 30 يوماً إلى الأرشيف الشهري السحابي بأمان (يمكنك استرجاعها في أي وقت). متابعة؟')) return;
-    await archiveOldMonthsToCloud(false);
+    const d = getActiveWindowDays() > 0 ? getActiveWindowDays() : 90;
+    if(!confirm(`سيتم نقل الحالات المعتمدة والمسددة الأقدم من ${d} يوماً إلى الأرشيف المحلي والسحابي بأمان (يمكنك البحث عنها واسترجاعها في أي وقت). متابعة؟`)) return;
+    await archiveOldMonthsToCloud(false, { olderThanDays: d });
+  });
+  document.getElementById('archivePrevYearBtn')?.addEventListener('click', async ()=>{
+    const prevYr = new Date().getFullYear() - 1;
+    if(!confirm(`سيتم أرشفة جميع الحالات المعتمدة والمسدد حسابها من عام ${prevYr} وما قبله إلى الأرشيف الشهري (محلياً وسحابياً) لتخفيف القاعدة النشطة. متابعة؟`)) return;
+    await archivePreviousYearSmart(false);
   });
   document.getElementById('loadCloudArchiveMonthBtn')?.addEventListener('click', async ()=>{
     const m = document.getElementById('cloudArchiveMonthSel')?.value || '';
@@ -16460,6 +16829,18 @@
       generateAutoDeptNote,
       buildVisitA4PagesHTML,
       runAutoFormulas
+    };
+    window.AAHL.scaleEngine = {
+      getActiveWindowDays,
+      fetchFirestoreVisitsForPatient,
+      pullCollectionsFromFirebase,
+      archiveOldMonthsToCloud,
+      archivePreviousYearSmart,
+      loadArchivedMonthFromCloud,
+      refreshCloudArchiveIndexUI,
+      searchArchiveAndCloudHistory,
+      saveState,
+      LS_HOT_VISIT_CAP
     };
     if(typeof window.AAHL.bootModules === 'function'){
       window.AAHL.bootModules({
